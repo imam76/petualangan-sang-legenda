@@ -30,6 +30,7 @@ Supaya orang lain di jaringan yang sama bisa ikut mencoba dari perangkatnya, jal
 | `bun run lint`      | Lint dan cek format (Biome).                    |
 | `bun run format`    | Memperbaiki format dan lint yang bisa otomatis. |
 | `bun run typecheck` | Pemeriksaan tipe TypeScript.                    |
+| `bun run sim [n]`   | Simulasi bot untuk menyetel tempo battle (n run, bawaan 500). |
 
 ## Struktur
 

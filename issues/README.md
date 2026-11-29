@@ -36,12 +36,12 @@ Satu wilayah bisa dimainkan di papan kartu; monster masih diselesaikan instan.
 
 Monster memicu battle turn-based pendek, lalu inti game diuji keseruannya.
 
-- [ ] [#12 Sistem efek dan trigger generik](012-sistem-efek-dan-trigger-generik.md) `core`
-- [ ] [#13 Stat hero dan sistem dadu](013-stat-hero-dan-sistem-dadu.md) `core` `battle`
-- [ ] [#14 Inti battle: giliran, 2 aksi, serang, bertahan, item](014-inti-battle-giliran-2-aksi-serang-bertahan-item.md) `battle` `core`
-- [ ] [#15 Niat musuh dan pola perilaku berbasis data](015-niat-musuh-dan-pola-perilaku-berbasis-data.md) `battle` `core`
-- [ ] [#16 Skill hero dan status effect](016-skill-hero-dan-status-effect.md) `battle` `core`
-- [ ] [#17 Bala bantuan: monster tetangga ikut battle](017-bala-bantuan-monster-tetangga-ikut-battle.md) `battle` `papan`
+- [x] [#12 Sistem efek dan trigger generik](012-sistem-efek-dan-trigger-generik.md) `core`
+- [x] [#13 Stat hero dan sistem dadu](013-stat-hero-dan-sistem-dadu.md) `core` `battle`
+- [x] [#14 Inti battle: giliran, 2 aksi, serang, bertahan, item](014-inti-battle-giliran-2-aksi-serang-bertahan-item.md) `battle` `core`
+- [x] [#15 Niat musuh dan pola perilaku berbasis data](015-niat-musuh-dan-pola-perilaku-berbasis-data.md) `battle` `core`
+- [x] [#16 Skill hero dan status effect](016-skill-hero-dan-status-effect.md) `battle` `core`
+- [x] [#17 Bala bantuan: monster tetangga ikut battle](017-bala-bantuan-monster-tetangga-ikut-battle.md) `battle` `papan`
 - [ ] [#18 UI battle](018-ui-battle.md) `battle` `ui`
 - [ ] [#19 Playtest inti (papan + battle) dan setel tempo](019-playtest-inti-papan-battle-dan-setel-tempo.md) `playtest`
 

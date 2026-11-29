@@ -3,7 +3,7 @@ id: 19
 title: "Playtest inti (papan + battle) dan setel tempo"
 milestone: "M2: Battle Mode"
 labels: [playtest]
-status: todo
+status: doing
 ---
 
 # #19 Playtest inti (papan + battle) dan setel tempo
@@ -21,3 +21,8 @@ status: todo
 - [ ] Ada keputusan tertulis: lanjut ke M3, atau perbaiki inti dulu.
 
 **Bergantung pada:** #18
+
+**Catatan pengerjaan**
+- Dikerjakan: alat ukur dan penyetelan lewat simulasi bot (`bun run sim`, `tests/sim.ts`) dan penjaga tempo otomatis (`tests/tempo.test.ts`). Angka konten disetel dan perubahannya dicatat di `docs/gdd.md`.
+- Belum dikerjakan karena butuh manusia: memainkan minimal 20 run sendiri, mengamati 2 atau 3 orang lain tanpa membantu, dan mencatat momen membosankan atau tidak adil. Bot tidak bisa menilai itu; waktu berpikir dan lama animasi di simulasi hanya perkiraan.
+- Karena itu kedua kriteria di atas belum tertutup. Kesimpulan sementara ada di `docs/gdd.md` (bagian Riwayat) dan perlu dikonfirmasi playtest.

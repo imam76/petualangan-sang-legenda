@@ -29,7 +29,7 @@ export class GameSession {
   }
 
   legalActions(): Action[] {
-    return legalActions(this.#state);
+    return legalActions(this.#state, this.content);
   }
 
   /** Terapkan action. Pendengar hanya dipanggil kalau action diterima. */

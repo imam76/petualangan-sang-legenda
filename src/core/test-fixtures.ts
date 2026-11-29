@@ -1,15 +1,114 @@
-import { type ContentDb, indexContent } from './content';
+import { type ContentDb, indexContent, type MonsterDef, type StatusDef } from './content';
 import { createGame } from './engine';
 import type { BoardRow, GameState, HeroState } from './state';
+
+/** Monster yang menyerang dengan `attack`-nya tiap giliran; bentuk paling sederhana untuk test. */
+const plain = (monster: Omit<MonsterDef, 'patterns' | 'xp' | 'coins'> & Partial<MonsterDef>) =>
+  ({
+    xp: monster.maxHp,
+    coins: 2,
+    patterns: [{ sequence: [{ kind: 'attack' }] }],
+    ...monster,
+  }) satisfies MonsterDef;
+
+/**
+ * Lima status dasar sesuai GDD, ditulis ulang di sini karena core tidak boleh
+ * mengimpor `src/data`. Test yang menguji statusnya sendiri memakai ini.
+ */
+export const fixtureStatuses: readonly StatusDef[] = [
+  {
+    id: 'racun',
+    name: 'Racun',
+    description: 'Kena damage tiap akhir giliran, menembus Perisai.',
+    defaultDuration: 3,
+    stacking: { potency: 'add', duration: 'max' },
+    rules: [
+      {
+        on: 'turnEnd',
+        effects: [{ type: 'damage', amount: { perPotency: 1 }, pierceShield: true }],
+      },
+    ],
+  },
+  {
+    id: 'pingsan',
+    name: 'Pingsan',
+    description: 'Melewatkan giliran berikutnya.',
+    defaultDuration: 1,
+    stacking: { potency: 'keep', duration: 'keep' },
+    skipsTurn: true,
+    followedBy: { status: 'tegar', duration: 1 },
+    rules: [],
+  },
+  {
+    id: 'tegar',
+    name: 'Tegar',
+    description: 'Kebal Pingsan.',
+    defaultDuration: 1,
+    stacking: { potency: 'keep', duration: 'keep' },
+    immuneTo: ['pingsan'],
+    rules: [],
+  },
+  {
+    id: 'lemah',
+    name: 'Lemah',
+    description: 'Damage serangan berkurang setengah.',
+    defaultDuration: 2,
+    stacking: { potency: 'keep', duration: 'add' },
+    outgoingDamage: -0.5,
+    rules: [],
+  },
+  {
+    id: 'rentan',
+    name: 'Rentan',
+    description: 'Damage serangan yang diterima bertambah setengah.',
+    defaultDuration: 2,
+    stacking: { potency: 'keep', duration: 'add' },
+    incomingDamage: 0.5,
+    rules: [],
+  },
+];
 
 /** Konten kecil untuk test core. Tidak dipakai game. */
 export const fixtureDb: ContentDb = {
   monsters: [
-    { id: 'tikus', name: 'Tikus', tier: 'normal', maxHp: 5, attack: 2 },
-    { id: 'serigala', name: 'Serigala', tier: 'normal', maxHp: 9, attack: 4 },
-    { id: 'beruang', name: 'Beruang', tier: 'elite', maxHp: 15, attack: 7 },
-    { id: 'raja', name: 'Raja', tier: 'boss', maxHp: 40, attack: 9 },
-    { id: 'boneka', name: 'Boneka Latihan', tier: 'boss', maxHp: 1, attack: 1 },
+    plain({ id: 'tikus', name: 'Tikus', tier: 'normal', maxHp: 5, attack: 2, xp: 3, coins: 2 }),
+    plain({
+      id: 'serigala',
+      name: 'Serigala',
+      tier: 'normal',
+      maxHp: 9,
+      attack: 4,
+      xp: 5,
+      coins: 3,
+    }),
+    plain({
+      id: 'beruang',
+      name: 'Beruang',
+      tier: 'elite',
+      maxHp: 15,
+      attack: 7,
+      xp: 12,
+      coins: 8,
+      patterns: [
+        {
+          sequence: [
+            { kind: 'defend', shield: 3 },
+            { kind: 'attack' },
+            { kind: 'heavyAttack', damage: 12 },
+          ],
+        },
+      ],
+    }),
+    plain({ id: 'raja', name: 'Raja', tier: 'boss', maxHp: 40, attack: 9, xp: 30, coins: 20 }),
+    plain({
+      id: 'boneka',
+      name: 'Boneka Latihan',
+      tier: 'boss',
+      maxHp: 1,
+      attack: 1,
+      xp: 1,
+      coins: 1,
+    }),
   ],
   cards: [
     { id: 'm_tikus', name: 'Tikus', kind: 'monster', monsterId: 'tikus' },
@@ -21,8 +120,18 @@ export const fixtureDb: ContentDb = {
     { id: 'perisai', name: 'Perisai', kind: 'shield', shield: 3 },
     { id: 'koin', name: 'Koin', kind: 'coin', coins: 4 },
   ],
-  items: [],
+  items: [
+    {
+      id: 'ramuan_botol',
+      name: 'Ramuan Botol',
+      kind: 'consumable',
+      rarity: 'common',
+      price: 10,
+      use: [{ type: 'heal', amount: 8 }],
+    },
+  ],
   skills: [],
+  statuses: fixtureStatuses,
   regions: [
     {
       // Wilayah biasa: campuran semua jenis kartu.

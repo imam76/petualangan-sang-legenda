@@ -3,7 +3,7 @@ id: 14
 title: "Inti battle: giliran, 2 aksi, serang, bertahan, item"
 milestone: "M2: Battle Mode"
 labels: [battle, core]
-status: todo
+status: done
 ---
 
 # #14 Inti battle: giliran, 2 aksi, serang, bertahan, item
@@ -19,7 +19,7 @@ status: todo
 - Menggantikan penyelesaian instan monster di #8.
 
 **Selesai jika**
-- [ ] Battle melawan satu monster bisa diselesaikan lewat action di test, tanpa UI.
-- [ ] HP setelah battle sama dengan HP yang tampil di papan.
+- [x] Battle melawan satu monster bisa diselesaikan lewat action di test, tanpa UI.
+- [x] HP setelah battle sama dengan HP yang tampil di papan.
 
 **Bergantung pada:** #8, #12, #13

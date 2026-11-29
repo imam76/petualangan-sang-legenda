@@ -27,7 +27,10 @@ describe('describeStep', () => {
   test('monster: damage ke HP', () => {
     expect(
       describeStep(
-        [picked('m_serigala'), { type: 'heroDamaged', amount: 4, absorbed: 0, hp: 16, shield: 0 }],
+        [
+          picked('m_serigala'),
+          { type: 'heroDamaged', amount: 4, absorbed: 0, hp: 16, shield: 0, tempShield: 0 },
+        ],
         fixture,
       ),
     ).toEqual({ log: 'Serigala menyerang: 4 damage.', popup: '-4 HP', tone: 'bad' });
@@ -36,7 +39,10 @@ describe('describeStep', () => {
   test('monster: sebagian atau seluruh damage diserap Perisai', () => {
     expect(
       describeStep(
-        [picked('m_serigala'), { type: 'heroDamaged', amount: 4, absorbed: 1, hp: 17, shield: 0 }],
+        [
+          picked('m_serigala'),
+          { type: 'heroDamaged', amount: 4, absorbed: 1, hp: 17, shield: 0, tempShield: 0 },
+        ],
         fixture,
       ),
     ).toEqual({
@@ -46,7 +52,10 @@ describe('describeStep', () => {
     });
     expect(
       describeStep(
-        [picked('m_serigala'), { type: 'heroDamaged', amount: 4, absorbed: 4, hp: 20, shield: 2 }],
+        [
+          picked('m_serigala'),
+          { type: 'heroDamaged', amount: 4, absorbed: 4, hp: 20, shield: 2, tempShield: 0 },
+        ],
         fixture,
       ),
     ).toEqual({
@@ -61,7 +70,7 @@ describe('describeStep', () => {
       describeStep(
         [
           picked('m_raja'),
-          { type: 'heroDamaged', amount: 9, absorbed: 0, hp: 0, shield: 0 },
+          { type: 'heroDamaged', amount: 9, absorbed: 0, hp: 0, shield: 0, tempShield: 0 },
           { type: 'runEnded', outcome: 'lost' },
         ],
         fixture,

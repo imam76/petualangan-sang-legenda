@@ -34,3 +34,24 @@ export const FONT_FAMILY = 'Alegreya';
 
 /** Huruf cadangan untuk layar loading, sebelum huruf game selesai dimuat. */
 export const FALLBACK_FONT_FAMILY = 'Georgia, serif';
+
+/** Warna lencana niat musuh per tingkat ancaman: dasar, bingkai, dan ikon. */
+export const INTENT_COLORS = {
+  danger: { base: 0x4a1d24, border: 0xd9655b, icon: 0xffb3a8 },
+  warn: { base: 0x4a3a17, border: 0xe8a94a, icon: 0xffd98a },
+  info: { base: 0x1f3550, border: 0x5b9bd9, icon: 0xb8dcff },
+  neutral: { base: 0x2b2640, border: 0x8b84a8, icon: 0xd5d0e6 },
+} as const;
+
+/** Warna lencana status menurut id; status lain memakai warna cadangan. */
+export const STATUS_COLORS: Record<string, number> = {
+  racun: 0x6fbf5f,
+  pingsan: 0xe8c36a,
+  tegar: 0x9aa7b8,
+  lemah: 0x7e9ad9,
+  rentan: 0xe8864a,
+};
+export const STATUS_COLOR_FALLBACK = 0xa79fb5;
+
+/** Warna latar scene battle. */
+export const BATTLE_BACKDROP = 0x241518;

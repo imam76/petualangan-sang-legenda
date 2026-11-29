@@ -3,7 +3,7 @@ id: 18
 title: "UI battle"
 milestone: "M2: Battle Mode"
 labels: [battle, ui]
-status: todo
+status: doing
 ---
 
 # #18 UI battle
@@ -18,7 +18,11 @@ status: todo
 - Bisa dimainkan dengan mouse dan sentuhan.
 
 **Selesai jika**
-- [ ] Satu battle dengan bala bantuan bisa dimainkan penuh lewat UI.
+- [x] Satu battle dengan bala bantuan bisa dimainkan penuh lewat UI.
 - [ ] Pemain baru bisa menjelaskan apa yang akan dilakukan musuh giliran berikutnya tanpa diberi tahu.
 
 **Bergantung pada:** #5, #15, #16, #17
+
+**Catatan pengerjaan**
+- Selesai dan diverifikasi di browser (Brave headless, mouse dan sentuhan): tata letak, lencana niat di atas tiap musuh, tombol aksi dengan sisa aksi, cooldown dan keterangan (arahkan, atau tahan lama di layar sentuh), animasi dadu, angka damage, log, pratinjau dan konfirmasi di papan, serta transisi masuk dan kembali ke papan.
+- Kriteria kedua butuh pemain baru yang mengamati tanpa dibantu, jadi baru bisa ditutup lewat playtest di #19. Teks lencana niat sudah dijaga test supaya angkanya sama dengan yang terjadi.

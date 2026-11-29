@@ -3,7 +3,7 @@ id: 12
 title: "Sistem efek dan trigger generik"
 milestone: "M2: Battle Mode"
 labels: [core]
-status: todo
+status: done
 ---
 
 # #12 Sistem efek dan trigger generik
@@ -17,7 +17,7 @@ status: todo
 - Urutan eksekusi deterministik saat beberapa efek terpicu bersamaan.
 
 **Selesai jika**
-- [ ] Contoh "pulih 1 HP tiap mengambil kartu koin" dan "racun: 2 damage tiap akhir giliran" berjalan hanya dengan data.
-- [ ] Test untuk urutan eksekusi dan efek berantai, dengan batas kedalaman supaya tidak berputar tanpa henti.
+- [x] Contoh "pulih 1 HP tiap mengambil kartu koin" dan "racun: 2 damage tiap akhir giliran" berjalan hanya dengan data.
+- [x] Test untuk urutan eksekusi dan efek berantai, dengan batas kedalaman supaya tidak berputar tanpa henti.
 
 **Bergantung pada:** #2, #4

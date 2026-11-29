@@ -17,7 +17,10 @@ export interface HeroDragHost {
   reachable(): ReadonlySet<number>;
   /** Tempat kartu hero berada saat diam. */
   home(): Point;
-  /** Lepasan di kartu terjangkau. Mengembalikan `false` kalau core menolak. */
+  /**
+   * Lepasan di kartu terjangkau. Mengembalikan `false` kalau langkahnya tidak
+   * berjalan (core menolak, atau papan membuka pratinjau dulu): kartu hero pulang.
+   */
   pick(column: number): boolean;
   /** Lepasan di kartu baris terdepan yang tak terjangkau. */
   rejected(column: number): void;

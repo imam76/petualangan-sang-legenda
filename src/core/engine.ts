@@ -1,10 +1,33 @@
 import type { Action, ActionError, ActionResult, GameEvent } from './actions';
+import { checkBattleAction, performBattleAction, startBattle } from './battle';
+import { addCoins, gainShield, HERO_REF, healCombatant, type MutableState } from './combat';
 import type { CardDef, ContentIndex } from './content';
 import { generateRegionDeck } from './deck';
-import { cloneAsDraft, type Draft } from './draft';
+import { cloneAsDraft } from './draft';
+import { runTriggers } from './effect-runner';
+import type { Occurrence } from './effects';
+import { advanceBoard, endRun } from './flow';
 import { createRng } from './rng';
-import { BOARD_COLUMNS, CENTER_COLUMN, HERO_BASE_MAX_HP, VISIBLE_ROWS } from './rules';
-import type { GameState, RunOutcome } from './state';
+import {
+  BOARD_COLUMNS,
+  CENTER_COLUMN,
+  HERO_BASE_MAX_HP,
+  HERO_BASE_STATS,
+  INVENTORY_LIMIT,
+  VISIBLE_ROWS,
+} from './rules';
+import type { GameState, HeroStats } from './state';
+
+/** Bekal awal hero. Nantinya ditentukan kelas dan latar belakang (#24, #25). */
+export interface HeroStart {
+  /** Stat yang berbeda dari `HERO_BASE_STATS`. */
+  readonly stats?: Partial<HeroStats>;
+  readonly maxHp?: number;
+  /** Item habis pakai di inventory, paling banyak `INVENTORY_LIMIT`. */
+  readonly consumables?: readonly string[];
+  /** Skill yang dikuasai. */
+  readonly skills?: readonly string[];
+}
 
 export interface GameConfig {
   /**
@@ -14,6 +37,8 @@ export interface GameConfig {
   readonly seed: string;
   /** Wilayah yang dimainkan. */
   readonly regionId: string;
+  /** Bekal awal hero; tanpa ini hero membawa stat dasar dan tangan kosong. */
+  readonly hero?: HeroStart;
 }
 
 /** State awal sebuah run baru: dek wilayah disusun dan tiga baris pertama dibuka. */
@@ -23,6 +48,22 @@ export function createGame(config: GameConfig, content: ContentIndex): GameState
   const deck = generateRegionDeck(region, content, rng);
   const rows = deck.splice(0, VISIBLE_ROWS);
 
+  const start = config.hero ?? {};
+  const consumables = [...(start.consumables ?? [])];
+  if (consumables.length > INVENTORY_LIMIT) {
+    throw new Error(
+      `Hero tidak boleh membawa lebih dari ${INVENTORY_LIMIT} item habis pakai, tetapi bekalnya ${consumables.length}`,
+    );
+  }
+  for (const itemId of consumables) {
+    if (content.item(itemId).kind !== 'consumable') {
+      throw new Error(`Bekal awal "${itemId}" bukan item habis pakai`);
+    }
+  }
+  const skills = [...(start.skills ?? [])];
+  for (const skillId of skills) content.skill(skillId);
+  const maxHp = start.maxHp ?? HERO_BASE_MAX_HP;
+
   return {
     seed: config.seed,
     rng,
@@ -31,23 +72,75 @@ export function createGame(config: GameConfig, content: ContentIndex): GameState
     regionId: region.id,
     depth: 0,
     hero: {
-      hp: HERO_BASE_MAX_HP,
-      maxHp: HERO_BASE_MAX_HP,
+      hp: maxHp,
+      maxHp,
       shield: 0,
       coins: 0,
+      xp: 0,
       column: CENTER_COLUMN,
+      stats: { ...HERO_BASE_STATS, ...start.stats },
+      items: [],
+      consumables,
+      skills,
+      statuses: [],
     },
     board: { rows, deck },
+    battle: null,
     stats: { cardsTaken: 0, monstersDefeated: 0 },
   };
 }
+
+function checkPickCard(
+  state: GameState,
+  action: Extract<Action, { type: 'pickCard' }>,
+): ActionError | null {
+  const column: unknown = action.column;
+  if (
+    typeof column !== 'number' ||
+    !Number.isInteger(column) ||
+    column < 0 ||
+    column >= BOARD_COLUMNS
+  ) {
+    return {
+      code: 'invalid_column',
+      message: `Kolom harus bilangan bulat 0 sampai ${BOARD_COLUMNS - 1}, tetapi nilainya ${String(column)}.`,
+    };
+  }
+  if (!state.board.rows[0]?.[column]) {
+    return {
+      code: 'empty_slot',
+      message: `Tidak ada kartu di kolom ${column} pada baris terdepan.`,
+    };
+  }
+  if (Math.abs(column - state.hero.column) > 1) {
+    return {
+      code: 'out_of_reach',
+      message: `Kolom ${column} tidak terjangkau dari kolom ${state.hero.column}; hero hanya bisa memilih kolomnya sendiri atau kolom di sebelahnya.`,
+    };
+  }
+  return null;
+}
+
+/** Jenis action yang sah di papan (`exploring`) dan di battle. */
+const BOARD_ACTIONS: readonly Action['type'][] = ['pickCard'];
+const BATTLE_ACTIONS: readonly Action['type'][] = [
+  'attack',
+  'defend',
+  'useItem',
+  'useSkill',
+  'endTurn',
+];
 
 /**
  * Periksa apakah `action` sah pada `state`. Mengembalikan `null` kalau sah,
  * atau alasan penolakannya. Action bisa datang dari jaringan, jadi bentuknya
  * ikut diperiksa saat berjalan dan tidak hanya mengandalkan tipe.
  */
-export function checkAction(state: GameState, action: Action): ActionError | null {
+export function checkAction(
+  state: GameState,
+  action: Action,
+  content: ContentIndex,
+): ActionError | null {
   const raw: unknown = action;
   if (typeof raw !== 'object' || raw === null || typeof (raw as Action).type !== 'string') {
     return {
@@ -55,56 +148,52 @@ export function checkAction(state: GameState, action: Action): ActionError | nul
       message: 'Action harus berupa objek dengan `type` bertipe string.',
     };
   }
-
-  switch (action.type) {
-    case 'pickCard': {
-      if (state.phase === 'ended') {
-        return {
-          code: 'run_ended',
-          message: 'Run sudah berakhir; tidak ada kartu lagi yang bisa dipilih.',
-        };
-      }
-      const column: unknown = action.column;
-      if (
-        typeof column !== 'number' ||
-        !Number.isInteger(column) ||
-        column < 0 ||
-        column >= BOARD_COLUMNS
-      ) {
-        return {
-          code: 'invalid_column',
-          message: `Kolom harus bilangan bulat 0 sampai ${BOARD_COLUMNS - 1}, tetapi nilainya ${String(column)}.`,
-        };
-      }
-      if (!state.board.rows[0]?.[column]) {
-        return {
-          code: 'empty_slot',
-          message: `Tidak ada kartu di kolom ${column} pada baris terdepan.`,
-        };
-      }
-      if (Math.abs(column - state.hero.column) > 1) {
-        return {
-          code: 'out_of_reach',
-          message: `Kolom ${column} tidak terjangkau dari kolom ${state.hero.column}; hero hanya bisa memilih kolomnya sendiri atau kolom di sebelahnya.`,
-        };
-      }
-      return null;
-    }
-    default:
-      return {
-        code: 'unknown_action',
-        message: `Jenis action tidak dikenal: "${(raw as { type: string }).type}".`,
-      };
+  if (![...BOARD_ACTIONS, ...BATTLE_ACTIONS].includes(action.type)) {
+    return {
+      code: 'unknown_action',
+      message: `Jenis action tidak dikenal: "${(raw as { type: string }).type}".`,
+    };
   }
+
+  if (state.phase === 'ended') {
+    return {
+      code: 'run_ended',
+      message: 'Run sudah berakhir; tidak ada action yang bisa dilakukan lagi.',
+    };
+  }
+  if (state.phase === 'battle') return checkBattleAction(state, action, content);
+
+  if (action.type === 'pickCard') return checkPickCard(state, action);
+  return {
+    code: 'not_in_battle',
+    message: `Action "${action.type}" hanya bisa dipakai saat battle; sekarang hero sedang menjelajah.`,
+  };
 }
 
 /** Semua action yang sah saat ini. Kosong kalau run sudah berakhir. */
-export function legalActions(state: GameState): Action[] {
-  const candidates: Action[] = Array.from({ length: BOARD_COLUMNS }, (_, column) => ({
-    type: 'pickCard',
-    column,
-  }));
-  return candidates.filter((action) => checkAction(state, action) === null);
+export function legalActions(state: GameState, content: ContentIndex): Action[] {
+  const candidates: Action[] = [];
+  if (state.phase === 'exploring') {
+    for (let column = 0; column < BOARD_COLUMNS; column++) {
+      candidates.push({ type: 'pickCard', column });
+    }
+  } else if (state.phase === 'battle' && state.battle) {
+    const slots = state.battle.enemies.filter((enemy) => enemy.hp > 0).map((enemy) => enemy.slot);
+    for (const target of slots) candidates.push({ type: 'attack', target });
+    candidates.push({ type: 'defend' });
+    for (const itemId of new Set(state.hero.consumables)) {
+      candidates.push({ type: 'useItem', itemId });
+    }
+    for (const skillId of state.hero.skills) {
+      if (content.skill(skillId).target === 'enemy') {
+        for (const target of slots) candidates.push({ type: 'useSkill', skillId, target });
+      } else {
+        candidates.push({ type: 'useSkill', skillId });
+      }
+    }
+    candidates.push({ type: 'endTurn' });
+  }
+  return candidates.filter((action) => checkAction(state, action, content) === null);
 }
 
 /**
@@ -112,30 +201,18 @@ export function legalActions(state: GameState): Action[] {
  * hasilnya state baru beserta daftar event, atau penolakan dengan alasannya.
  */
 export function applyAction(state: GameState, action: Action, content: ContentIndex): ActionResult {
-  const error = checkAction(state, action);
+  const error = checkAction(state, action, content);
   if (error) return { ok: false, error };
 
   const draft = cloneAsDraft(state);
   const events: GameEvent[] = [];
-  reduce(draft, action, content, events);
+  if (action.type === 'pickCard') pickCard(draft, action.column, content, events);
+  else performBattleAction(draft, content, action, events);
   return { ok: true, state: draft, events };
 }
 
-function reduce(
-  state: Draft<GameState>,
-  action: Action,
-  content: ContentIndex,
-  events: GameEvent[],
-): void {
-  switch (action.type) {
-    case 'pickCard':
-      pickCard(state, action.column, content, events);
-      return;
-  }
-}
-
 function pickCard(
-  state: Draft<GameState>,
+  state: MutableState,
   column: number,
   content: ContentIndex,
   events: GameEvent[],
@@ -147,75 +224,37 @@ function pickCard(
   events.push({ type: 'cardPicked', column, cardId });
   state.stats.cardsTaken += 1;
 
-  resolveCard(state, card, content, events);
+  // Kartunya selesai lebih dulu; aturan item dan status baru menyala sesudahnya.
+  const occurrences = resolveCard(state, card, events);
+  occurrences.push({ type: 'cardTaken', cardKind: card.kind });
+  runTriggers(state, occurrences, content, events);
   if (state.hero.hp === 0) {
     endRun(state, 'lost', events);
     return;
   }
 
-  state.hero.column = column;
-  events.push({ type: 'heroMoved', column });
-
-  // Baris terdepan dibuang seluruhnya, baris lain turun, dan satu baris baru ditarik.
-  state.board.rows.shift();
-  state.depth += 1;
-  const drawn = state.board.deck.shift() ?? null;
-  if (drawn) state.board.rows.push(drawn);
-  events.push({ type: 'boardAdvanced', drawn });
-
-  // Papan kosong berarti boss, kartu terakhir wilayah, sudah dilewati.
-  if (state.board.rows.length === 0) {
-    endRun(state, 'won', events);
+  // Kartu monster membuka battle; papan baru maju setelah hero menang.
+  if (card.kind === 'monster') {
+    startBattle(state, content, column, events);
+    return;
   }
+  advanceBoard(state, column, events);
 }
 
-function resolveCard(
-  state: Draft<GameState>,
-  card: CardDef,
-  content: ContentIndex,
-  events: GameEvent[],
-): void {
-  const hero = state.hero;
+/** Selesaikan kartu non-monster. Mengembalikan kejadian yang dipicunya, untuk dilaporkan ke mesin efek. */
+function resolveCard(state: MutableState, card: CardDef, events: GameEvent[]): Occurrence[] {
   switch (card.kind) {
-    case 'monster': {
-      // Sementara battle (#14) belum ada, monster diselesaikan seketika:
-      // hero kena damage sebesar `attack`, lalu monster dianggap kalah.
-      const monster = content.monster(card.monsterId);
-      damageHero(state, monster.attack, events);
-      if (hero.hp > 0) {
-        state.stats.monstersDefeated += 1;
-        events.push({ type: 'monsterDefeated', monsterId: monster.id });
-      }
-      return;
-    }
-    case 'potion': {
-      const amount = Math.min(card.heal, hero.maxHp - hero.hp);
-      hero.hp += amount;
-      events.push({ type: 'heroHealed', amount, hp: hero.hp });
-      return;
-    }
+    case 'monster':
+      // Monster diselesaikan lewat battle (`startBattle`), bukan di sini.
+      return [];
+    case 'potion':
+      healCombatant(state, HERO_REF, card.heal, events);
+      return [];
     case 'shield':
-      hero.shield += card.shield;
-      events.push({ type: 'shieldGained', amount: card.shield, shield: hero.shield });
-      return;
+      gainShield(state, HERO_REF, card.shield, events);
+      return [];
     case 'coin':
-      hero.coins += card.coins;
-      events.push({ type: 'coinsGained', amount: card.coins, coins: hero.coins });
-      return;
+      addCoins(state, card.coins, events);
+      return [];
   }
-}
-
-/** Damage ke hero: Perisai menyerap lebih dulu, sisanya mengurangi HP sampai paling rendah 0. */
-function damageHero(state: Draft<GameState>, amount: number, events: GameEvent[]): void {
-  const hero = state.hero;
-  const absorbed = Math.min(hero.shield, amount);
-  hero.shield -= absorbed;
-  hero.hp = Math.max(0, hero.hp - (amount - absorbed));
-  events.push({ type: 'heroDamaged', amount, absorbed, hp: hero.hp, shield: hero.shield });
-}
-
-function endRun(state: Draft<GameState>, outcome: RunOutcome, events: GameEvent[]): void {
-  state.phase = 'ended';
-  state.outcome = outcome;
-  events.push({ type: 'runEnded', outcome });
 }

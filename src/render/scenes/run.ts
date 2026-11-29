@@ -1,6 +1,7 @@
 import { Container } from 'pixi.js';
-import { CENTER_COLUMN, type GameEvent, type GameState } from '../../core';
+import { CENTER_COLUMN, type GameEvent, type GameState, previewBattle } from '../../core';
 import { Animator, easeInOutCubic } from '../animator';
+import { BattlePreviewPanel } from '../board/battle-preview';
 import { CardView } from '../board/card-view';
 import { describeStep, type FeedbackTone } from '../board/describe';
 import { HeroCardView } from '../board/hero-card';
@@ -53,6 +54,14 @@ export function createRunScene(context: SceneContext): Scene {
   const { content } = session;
   const region = content.region(session.state.regionId);
 
+  /** Kolom kartu yang bisa dipilih sekarang, dari core. */
+  const reachableColumns = () =>
+    new Set(
+      session
+        .legalActions()
+        .flatMap((action) => (action.type === 'pickCard' ? [action.column] : [])),
+    );
+
   const view = new Container();
   const cardLayer = new Container();
   const popupLayer = new Container();
@@ -70,6 +79,8 @@ export function createRunScene(context: SceneContext): Scene {
   let rows: (CardView | null)[][] = [];
   let animating = false;
   let destroyed = false;
+  /** Pratinjau battle yang sedang terbuka; selama itu papan tidak menerima pilihan lain. */
+  let previewPanel: BattlePreviewPanel | null = null;
 
   const place = (card: CardView, slot: Slot, column: number) => {
     card.view.position.set(columnX(column, slot.scale), slot.y);
@@ -115,10 +126,39 @@ export function createRunScene(context: SceneContext): Scene {
     );
   };
 
+  const closePreview = () => {
+    const panel = previewPanel;
+    previewPanel = null;
+    if (panel) {
+      popupLayer.removeChild(panel.view);
+      destroyView(panel.view);
+    }
+  };
+
+  /**
+   * Pilih kartu di `column`. Kartu monster membuka pratinjau dulu dan baru
+   * dikirim ke core setelah pemain mengonfirmasi; kartu lain langsung dikirim.
+   * Mengembalikan `true` kalau langkah benar-benar berjalan.
+   */
+  const choose = (column: number): boolean => {
+    if (previewPanel) return false;
+    const preview = previewBattle(session.state, content, column);
+    if (!preview) return session.dispatch({ type: 'pickCard', column }).ok;
+    previewPanel = new BattlePreviewPanel(preview, content, {
+      onConfirm: () => {
+        closePreview();
+        if (!animating && !destroyed) session.dispatch({ type: 'pickCard', column });
+      },
+      onCancel: closePreview,
+    });
+    popupLayer.addChild(previewPanel.view);
+    return false;
+  };
+
   const createCard = (cardId: string, column: number): CardView => {
     const card = new CardView(content.card(cardId), content);
     card.onTap = () => {
-      if (!animating && !destroyed) session.dispatch({ type: 'pickCard', column });
+      if (!animating && !destroyed) choose(column);
     };
     card.onBlockedTap = () => {
       if (!animating && !destroyed) explainBlocked(card);
@@ -147,7 +187,7 @@ export function createRunScene(context: SceneContext): Scene {
 
   /** Tandai kartu baris terdepan yang bisa dipilih; sisanya redup atau menunggu. */
   const refreshModes = () => {
-    const reachable = new Set(session.legalActions().map((action) => action.column));
+    const reachable = reachableColumns();
     rows.forEach((row, rowIndex) => {
       row.forEach((card, column) => {
         if (!card) return;
@@ -195,6 +235,13 @@ export function createRunScene(context: SceneContext): Scene {
       cardLayer.addChild(pickedCard.view);
       await animator.run(110, (progress) => pickedCard.view.scale.set(1 + 0.14 * progress));
       if (destroyed) return;
+    }
+
+    // Kartu monster membuka battle; papan menunggu sampai battle selesai.
+    if (events.some((event) => event.type === 'battleStarted')) {
+      await animator.wait(180);
+      if (!destroyed) context.goTo('battle');
+      return;
     }
 
     hud.sync(state);
@@ -288,11 +335,11 @@ export function createRunScene(context: SceneContext): Scene {
     heroCard,
     {
       toDesign: (global) => view.toLocal(global),
-      enabled: () => !animating && !destroyed,
+      enabled: () => !animating && !destroyed && previewPanel === null,
       frontRow: () => rows[0] ?? [],
-      reachable: () => new Set(session.legalActions().map((action) => action.column)),
+      reachable: reachableColumns,
       home: () => ({ x: columnX(session.state.hero.column), y: HERO_Y }),
-      pick: (column) => session.dispatch({ type: 'pickCard', column }).ok,
+      pick: choose,
       rejected: (column) => {
         const card = rows[0]?.[column];
         if (card) explainBlocked(card);
@@ -308,6 +355,13 @@ export function createRunScene(context: SceneContext): Scene {
   rebuild(session.state);
   hud.sync(session.state);
   refreshModes();
+  // Hasil battle yang baru selesai tampil sebagai catatan pertama di HUD.
+  const note = context.takeNote();
+  if (note) hud.setLog(note.text, note.tone);
+  const onKey = (event: KeyboardEvent) => {
+    if (event.key === 'Escape') closePreview();
+  };
+  window.addEventListener('keydown', onKey);
 
   const unsubscribe = session.subscribe((state, events) => {
     void playStep(state, events);
@@ -326,6 +380,7 @@ export function createRunScene(context: SceneContext): Scene {
       unsubscribe();
       window.removeEventListener('pointercancel', abortDrag);
       window.removeEventListener('blur', abortDrag);
+      window.removeEventListener('keydown', onKey);
       animator.clear();
     },
   };

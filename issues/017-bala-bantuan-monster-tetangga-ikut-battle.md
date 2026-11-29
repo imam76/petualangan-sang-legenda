@@ -3,7 +3,7 @@ id: 17
 title: "Bala bantuan: monster tetangga ikut battle"
 milestone: "M2: Battle Mode"
 labels: [battle, papan]
-status: todo
+status: done
 ---
 
 # #17 Bala bantuan: monster tetangga ikut battle
@@ -17,7 +17,7 @@ status: todo
 - Battle mendukung lebih dari satu musuh dan pemilihan target.
 
 **Selesai jika**
-- [ ] Test: monster yang sendirian dan monster yang diapit dua monster menghasilkan battle yang berbeda.
-- [ ] Pratinjau selalu cocok dengan isi battle sebenarnya.
+- [x] Test: monster yang sendirian dan monster yang diapit dua monster menghasilkan battle yang berbeda.
+- [x] Pratinjau selalu cocok dengan isi battle sebenarnya.
 
 **Bergantung pada:** #14, #15

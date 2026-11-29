@@ -1,0 +1,341 @@
+import {
+  type Action,
+  applyAction,
+  type ContentIndex,
+  createGame,
+  type GameEvent,
+  type GameState,
+  type HeroStart,
+  intentDamage,
+  legalActions,
+  previewBattle,
+} from '../src/core';
+
+/**
+ * Bot dan pengukur tempo untuk menyetel angka (#19). Bot bermain seperti
+ * pemain yang wajar tetapi tidak jenius: mengobati diri saat HP rendah, memilih
+ * kartu yang tidak terlalu berbahaya, bertahan kalau serangan musuh bisa
+ * mematikan, dan memakai skill yang cocok. Hasilnya patokan kasar, bukan
+ * pengganti playtest dengan manusia.
+ */
+
+/** Perkiraan detik yang dihabiskan pemain untuk satu keputusan (berpikir dan menekan tombol). */
+export const THINK_SECONDS = { boardPick: 4, battleAction: 2.5 };
+
+/**
+ * Perkiraan lama animasi tiap event dalam detik, mengikuti `scenes/battle.ts`
+ * (tanpa mempercepat). Event yang tidak tercantum dianggap seketika.
+ */
+const ANIMATION_SECONDS: Partial<Record<GameEvent['type'], number>> = {
+  diceRolled: 1.0,
+  heroAttacked: 0.11,
+  enemyDamaged: 0.3,
+  heroDamaged: 0.3,
+  heroHealed: 0.24,
+  shieldGained: 0.22,
+  tempShieldGained: 0.22,
+  enemyShieldGained: 0.22,
+  enemyDefeated: 0.34,
+  enemyActed: 0.23,
+  enemyJoined: 0.3,
+  statusApplied: 0.22,
+  statusResisted: 0.2,
+  coinsGained: 0.16,
+  xpGained: 0.16,
+  skillUsed: 0.11,
+  itemUsed: 0.11,
+  defended: 0.11,
+  turnSkipped: 0.98,
+  battleEnded: 1.2,
+};
+
+export function animationSeconds(events: readonly GameEvent[]): number {
+  let total = 0;
+  for (const event of events) {
+    total += ANIMATION_SECONDS[event.type] ?? 0;
+    // Spanduk "Ronde N" tampil mulai ronde ke-2.
+    if (event.type === 'roundStarted' && event.round >= 2) total += 0.8;
+  }
+  return total;
+}
+
+function must(state: GameState, action: Action, content: ContentIndex) {
+  const result = applyAction(state, action, content);
+  if (!result.ok) throw new Error(`Bot memilih action yang ditolak: ${result.error.message}`);
+  return result;
+}
+
+/** Seberapa menarik kartu di `column` untuk pemain yang berhati-hati. Makin tinggi makin baik. */
+function scoreCard(state: GameState, content: ContentIndex, column: number): number {
+  const cardId = state.board.rows[0]?.[column];
+  if (!cardId) return Number.NEGATIVE_INFINITY;
+  const card = content.card(cardId);
+  const hpRatio = state.hero.hp / state.hero.maxHp;
+  switch (card.kind) {
+    case 'potion':
+      return hpRatio < 0.5 ? 9 : hpRatio < 0.8 ? 4 : 1;
+    case 'shield':
+      return 3;
+    case 'coin':
+      return 2;
+    case 'monster': {
+      const preview = previewBattle(state, content, column);
+      if (!preview) return Number.NEGATIVE_INFINITY;
+      const enemies = [preview.main, ...preview.reinforcements].map((enemy) =>
+        content.monster(enemy.monsterId),
+      );
+      // Perkiraan HP yang hilang: tiap musuh memukul sekitar dua kali sebelum kalah, elite lebih lama.
+      const danger = enemies.reduce(
+        (sum, monster) => sum + monster.attack * (monster.tier === 'normal' ? 2 : 3),
+        0,
+      );
+      // Pemain yang sehat mau bertarung demi hadiah; yang terluka menghindar.
+      return 3 + 1.5 * enemies.length - danger * (1.45 - hpRatio);
+    }
+  }
+}
+
+function chooseBoardAction(state: GameState, content: ContentIndex): Action {
+  const picks = legalActions(state, content).flatMap((action) =>
+    action.type === 'pickCard' ? [action] : [],
+  );
+  const best = picks.reduce((a, b) =>
+    scoreCard(state, content, b.column) > scoreCard(state, content, a.column) ? b : a,
+  );
+  return best;
+}
+
+function chooseBattleAction(state: GameState, content: ContentIndex): Action {
+  const battle = state.battle;
+  const legal = legalActions(state, content);
+  if (!battle) return legal[0] as Action;
+  const { hero } = state;
+  const has = (predicate: (action: Action) => boolean) => legal.find(predicate);
+
+  // Serangan yang akan datang di giliran musuh berikutnya. Musuh pingsan tidak menyerang.
+  const incoming = battle.enemies.reduce((sum, enemy) => {
+    const stunned = enemy.statuses.some((status) => content.status(status.id).skipsTurn === true);
+    return sum + (stunned ? 0 : (intentDamage(content, hero, enemy) ?? 0));
+  }, 0);
+  const cover = hero.shield + battle.tempShield;
+
+  const potion = has((action) => action.type === 'useItem');
+  if (potion && (hero.hp <= 10 || (hero.hp + cover <= incoming + 2 && hero.hp <= 15)))
+    return potion;
+
+  const defend = has((action) => action.type === 'defend');
+  if (defend && incoming - cover >= hero.hp - 2) return defend;
+
+  const target = [...battle.enemies].sort((a, b) => a.hp - b.hp || a.slot - b.slot)[0];
+  const skill = (id: string, slot?: number) =>
+    has(
+      (action) =>
+        action.type === 'useSkill' &&
+        action.skillId === id &&
+        (slot === undefined || action.target === slot),
+    );
+  const threat = [...battle.enemies].sort(
+    (a, b) => (intentDamage(content, hero, b) ?? 0) - (intentDamage(content, hero, a) ?? 0),
+  )[0];
+
+  const stunTarget =
+    threat &&
+    (intentDamage(content, hero, threat) ?? 0) >= 5 &&
+    !threat.statuses.some((status) => status.id === 'pingsan' || status.id === 'tegar');
+  if (stunTarget && threat) {
+    const stun = skill('hantaman_perisai', threat.slot);
+    if (stun) return stun;
+  }
+  if (battle.enemies.length >= 2) {
+    const roar = skill('raungan_perang');
+    if (roar && battle.enemies.some((enemy) => !enemy.statuses.some((s) => s.id === 'lemah'))) {
+      return roar;
+    }
+  }
+  if (target) {
+    const slash = skill('tebasan_kuat', target.slot);
+    if (slash && target.hp > 6) return slash;
+    const venom = skill('tusukan_berbisa', target.slot);
+    if (venom && target.hp > 10 && !target.statuses.some((status) => status.id === 'racun')) {
+      return venom;
+    }
+    const strike = has((action) => action.type === 'attack' && action.target === target.slot);
+    if (strike) return strike;
+  }
+  return has((action) => action.type === 'endTurn') ?? (legal[0] as Action);
+}
+
+export function chooseAction(state: GameState, content: ContentIndex): Action {
+  return state.phase === 'battle'
+    ? chooseBattleAction(state, content)
+    : chooseBoardAction(state, content);
+}
+
+export interface BattleReport {
+  /** Tingkat musuh utama. */
+  readonly tier: 'normal' | 'elite' | 'boss';
+  /** Jumlah musuh yang akhirnya terlibat (utama dan bala bantuan). */
+  readonly enemies: number;
+  /** Ronde terakhir battle: sama dengan jumlah giliran hero. */
+  readonly rounds: number;
+  readonly heroActions: number;
+  readonly hpLost: number;
+  readonly won: boolean;
+  /** Perkiraan lama dalam detik (animasi ditambah waktu berpikir). */
+  readonly seconds: number;
+}
+
+export interface RunReport {
+  readonly outcome: 'won' | 'lost';
+  readonly battles: readonly BattleReport[];
+  readonly boardPicks: number;
+  readonly seconds: number;
+  readonly finalHp: number;
+}
+
+/** Mainkan satu run sampai selesai dan catat tiap battle. */
+export function playRun(
+  seed: string,
+  content: ContentIndex,
+  regionId: string,
+  hero?: HeroStart,
+): RunReport {
+  let state = createGame({ seed, regionId, ...(hero ? { hero } : {}) }, content);
+  const battles: BattleReport[] = [];
+  let boardPicks = 0;
+  let seconds = 0;
+  let current: {
+    tier: BattleReport['tier'];
+    enemies: number;
+    rounds: number;
+    actions: number;
+    startHp: number;
+    seconds: number;
+  } | null = null;
+
+  for (let step = 0; state.phase !== 'ended' && step < 2000; step++) {
+    const action = chooseAction(state, content);
+    const beforePhase = state.phase;
+    const result = must(state, action, content);
+    const time = animationSeconds(result.events);
+
+    for (const event of result.events) {
+      if (event.type === 'battleStarted') {
+        const main = content.monster(event.enemies[0]?.monsterId ?? '');
+        current = {
+          tier: main.tier,
+          enemies: event.enemies.length + event.reinforcements.length,
+          rounds: 1,
+          actions: 0,
+          startHp: state.hero.hp,
+          seconds: 0,
+        };
+      }
+      if (current && event.type === 'roundStarted')
+        current.rounds = Math.max(current.rounds, event.round);
+      if (current && event.type === 'enemyJoined' && event.cause === 'summon') current.enemies += 1;
+    }
+
+    if (action.type === 'pickCard') {
+      boardPicks += 1;
+      seconds += THINK_SECONDS.boardPick;
+    } else if (current) {
+      current.actions += 1;
+      current.seconds += THINK_SECONDS.battleAction + time;
+    }
+    seconds += time;
+
+    const next = result.state;
+    if (current && beforePhase === 'battle' && next.phase !== 'battle') {
+      const won = result.events.some(
+        (event) => event.type === 'battleEnded' && event.outcome === 'won',
+      );
+      battles.push({
+        tier: current.tier,
+        enemies: current.enemies,
+        rounds: current.rounds,
+        heroActions: current.actions,
+        hpLost: Math.max(0, current.startHp - next.hero.hp),
+        won,
+        seconds: current.seconds,
+      });
+      seconds += current.seconds - time;
+      current = null;
+    } else if (current && next.phase === 'battle') {
+      // Waktu battle dihitung per langkah di atas.
+    }
+    state = next;
+  }
+
+  return {
+    outcome: state.outcome === 'won' ? 'won' : 'lost',
+    battles,
+    boardPicks,
+    seconds: Math.round(seconds),
+    finalHp: state.hero.hp,
+  };
+}
+
+export interface Summary {
+  readonly runs: number;
+  readonly winRate: number;
+  readonly normal: {
+    count: number;
+    meanRounds: number;
+    p90Rounds: number;
+    meanSeconds: number;
+    p95Seconds: number;
+    maxSeconds: number;
+  };
+  readonly elite: { count: number; meanRounds: number; meanSeconds: number };
+  readonly boss: { count: number; meanRounds: number; meanSeconds: number };
+  readonly meanBattlesPerRun: number;
+  readonly meanRunSeconds: number;
+}
+
+const mean = (values: readonly number[]) =>
+  values.length === 0 ? 0 : values.reduce((a, b) => a + b, 0) / values.length;
+
+function percentile(values: readonly number[], p: number): number {
+  if (values.length === 0) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))] ?? 0;
+}
+
+export function summarize(reports: readonly RunReport[]): Summary {
+  const all = reports.flatMap((report) => report.battles);
+  const of = (tier: BattleReport['tier']) => all.filter((battle) => battle.tier === tier);
+  const normal = of('normal');
+  const elite = of('elite');
+  const boss = of('boss');
+  return {
+    runs: reports.length,
+    winRate: reports.filter((report) => report.outcome === 'won').length / reports.length,
+    normal: {
+      count: normal.length,
+      meanRounds: mean(normal.map((b) => b.rounds)),
+      p90Rounds: percentile(
+        normal.map((b) => b.rounds),
+        0.9,
+      ),
+      meanSeconds: mean(normal.map((b) => b.seconds)),
+      p95Seconds: percentile(
+        normal.map((b) => b.seconds),
+        0.95,
+      ),
+      maxSeconds: Math.max(0, ...normal.map((b) => b.seconds)),
+    },
+    elite: {
+      count: elite.length,
+      meanRounds: mean(elite.map((b) => b.rounds)),
+      meanSeconds: mean(elite.map((b) => b.seconds)),
+    },
+    boss: {
+      count: boss.length,
+      meanRounds: mean(boss.map((b) => b.rounds)),
+      meanSeconds: mean(boss.map((b) => b.seconds)),
+    },
+    meanBattlesPerRun: mean(reports.map((report) => report.battles.length)),
+    meanRunSeconds: mean(reports.map((report) => report.seconds)),
+  };
+}

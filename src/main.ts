@@ -1,9 +1,10 @@
 import { createGame, GameSession } from './core';
-import { loadContent } from './data';
+import { heroStart, loadContent } from './data';
 import { createGameApp } from './render/app';
 import { initAssets, loadAudio, loadBundle } from './render/assets';
 import { SceneManager } from './render/scene';
-import type { SceneContext, SceneId } from './render/scenes/context';
+import { createBattleScene } from './render/scenes/battle';
+import type { SceneContext, SceneId, SceneNote } from './render/scenes/context';
 import { createLoadingScene } from './render/scenes/loading';
 import { createPlaceholderScene } from './render/scenes/placeholder';
 import { createResultScene } from './render/scenes/result';
@@ -53,6 +54,7 @@ async function start(): Promise<void> {
   window.addEventListener('keydown', startAudio, { once: true });
 
   let session: GameSession | null = null;
+  let note: SceneNote | null = null;
   let loadProgress = 0;
   const pinnedSeed = seedFromUrl();
 
@@ -65,9 +67,21 @@ async function start(): Promise<void> {
     },
     pinnedSeed,
     startNewRun(seed) {
-      const config = { seed: seed ?? pinnedSeed ?? randomSeed(), regionId: firstRegion.id };
+      const config = {
+        seed: seed ?? pinnedSeed ?? randomSeed(),
+        regionId: firstRegion.id,
+        hero: heroStart,
+      };
       session = new GameSession(content, createGame(config, content));
       return session;
+    },
+    setNote(next) {
+      note = next;
+    },
+    takeNote() {
+      const taken = note;
+      note = null;
+      return taken;
     },
   };
 
@@ -80,7 +94,7 @@ async function start(): Promise<void> {
     loading: () => createLoadingScene(() => loadProgress),
     title: () => createTitleScene(context),
     run: () => createRunScene(context),
-    battle: () => createPlaceholderScene(context, 'Battle', 0x2b1a1a),
+    battle: () => createBattleScene(context),
     event: () => createPlaceholderScene(context, 'Event', 0x1d1a2e),
     result: () => createResultScene(context),
   });

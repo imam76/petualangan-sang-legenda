@@ -30,6 +30,7 @@ export class Hud {
   readonly #hpFill = new Graphics();
   readonly #shieldText: Text;
   readonly #coinsText: Text;
+  readonly #xpText: Text;
   readonly #log: Text;
 
   constructor(regionName: string, regionLength: number, seed: string) {
@@ -82,6 +83,9 @@ export class Hud {
     this.#coinsText = createLabel('', { size: 32, align: 'left' });
     this.#coinsText.position.set(HP_BAR.x + 46, 466);
 
+    this.#xpText = createLabel('', { size: 30, align: 'left', color: COLORS.textMuted });
+    this.#xpText.position.set(HP_BAR.x + 46, 518);
+
     this.#log = createLabel(
       'Seret kartu hero ke kartu di baris terdepan, atau ketuk kartunya. Pilih di kolom hero atau di sebelahnya.',
       {
@@ -92,7 +96,7 @@ export class Hud {
       },
     );
     this.#log.anchor.set(0, 0);
-    this.#log.position.set(LEFT, 560);
+    this.#log.position.set(LEFT, 578);
 
     const seedLabel = createLabel(`Seed: ${seed}`, {
       size: 26,
@@ -116,6 +120,7 @@ export class Hud {
       this.#shieldText,
       coinIcon,
       this.#coinsText,
+      this.#xpText,
       this.#log,
       seedLabel,
     );
@@ -136,7 +141,7 @@ export class Hud {
         .fill(COLORS.gold);
     }
 
-    const { hp, maxHp, shield, coins } = state.hero;
+    const { hp, maxHp, shield, coins, xp } = state.hero;
     this.#hpText.text = `HP ${hp} / ${maxHp}`;
     this.#hpFill.clear();
     if (hp > 0) {
@@ -148,6 +153,7 @@ export class Hud {
     }
     this.#shieldText.text = `Perisai ${shield}`;
     this.#coinsText.text = `Koin ${coins}`;
+    this.#xpText.text = `XP ${xp}`;
   }
 
   setLog(text: string, tone: FeedbackTone): void {

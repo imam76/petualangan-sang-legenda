@@ -3,7 +3,7 @@ id: 15
 title: "Niat musuh dan pola perilaku berbasis data"
 milestone: "M2: Battle Mode"
 labels: [battle, core]
-status: todo
+status: done
 ---
 
 # #15 Niat musuh dan pola perilaku berbasis data
@@ -16,7 +16,7 @@ status: todo
 - Jenis niat awal: serang, serang berat (butuh satu giliran ancang-ancang), bertahan, pasang status, panggil bantuan.
 
 **Selesai jika**
-- [ ] Tiga monster contoh punya pola yang terasa berbeda saat dilawan.
-- [ ] Test: niat yang ditampilkan selalu sama dengan aksi yang benar-benar dilakukan.
+- [x] Tiga monster contoh punya pola yang terasa berbeda saat dilawan.
+- [x] Test: niat yang ditampilkan selalu sama dengan aksi yang benar-benar dilakukan.
 
 **Bergantung pada:** #14

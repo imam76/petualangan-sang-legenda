@@ -1,4 +1,11 @@
 import type { GameSession } from '../../core';
+import type { FeedbackTone } from '../board/describe';
+
+/** Pesan singkat dari satu scene untuk scene berikutnya, misalnya hasil battle untuk catatan di papan. */
+export interface SceneNote {
+  readonly text: string;
+  readonly tone: FeedbackTone;
+}
 
 export type SceneId = 'loading' | 'title' | 'run' | 'battle' | 'event' | 'result';
 
@@ -14,4 +21,8 @@ export interface SceneContext {
    * dari alamat halaman kalau ada, atau seed acak.
    */
   startNewRun(seed?: string): GameSession;
+  /** Titipkan pesan untuk scene berikutnya. */
+  setNote(note: SceneNote | null): void;
+  /** Ambil pesan titipan (sekali pakai). */
+  takeNote(): SceneNote | null;
 }

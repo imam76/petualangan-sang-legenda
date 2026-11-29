@@ -3,7 +3,7 @@ id: 16
 title: "Skill hero dan status effect"
 milestone: "M2: Battle Mode"
 labels: [battle, core]
-status: todo
+status: done
 ---
 
 # #16 Skill hero dan status effect
@@ -17,7 +17,7 @@ status: todo
 - Empat skill contoh yang nanti menjadi milik kelas pertama (#24).
 
 **Selesai jika**
-- [ ] Tiap status punya test durasi dan penumpukan.
-- [ ] Skill yang sedang cooldown tidak bisa dipakai.
+- [x] Tiap status punya test durasi dan penumpukan.
+- [x] Skill yang sedang cooldown tidak bisa dipakai.
 
 **Bergantung pada:** #12, #14

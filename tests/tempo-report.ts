@@ -1,0 +1,27 @@
+import { heroStart, loadContent } from '../src/data';
+import { playRun, summarize } from './sim';
+
+/** Cetak ringkasan tempo dari ratusan run bot: `bun run sim [jumlah]`. */
+const content = loadContent();
+const [region] = content.db.regions;
+if (!region) throw new Error('Konten tanpa wilayah');
+const count = Number(process.argv[2] ?? 500);
+const reports = Array.from({ length: count }, (_, i) =>
+  playRun(`tempo-${i}`, content, region.id, heroStart),
+);
+const s = summarize(reports);
+const f = (n: number) => n.toFixed(2);
+console.log(`Wilayah ${region.id}, ${s.runs} run bot`);
+console.log(`Run menang: ${(s.winRate * 100).toFixed(1)}%`);
+console.log(
+  `Battle per run: ${f(s.meanBattlesPerRun)}; lama run (perkiraan): ${(s.meanRunSeconds / 60).toFixed(1)} menit`,
+);
+console.log(
+  `Biasa : ${s.normal.count} battle, ${f(s.normal.meanRounds)} giliran (p90 ${s.normal.p90Rounds}), ${f(s.normal.meanSeconds)} dtk (p95 ${f(s.normal.p95Seconds)}, maks ${f(s.normal.maxSeconds)})`,
+);
+console.log(
+  `Elite : ${s.elite.count} battle, ${f(s.elite.meanRounds)} giliran, ${f(s.elite.meanSeconds)} dtk`,
+);
+console.log(
+  `Boss  : ${s.boss.count} battle, ${f(s.boss.meanRounds)} giliran, ${f(s.boss.meanSeconds)} dtk`,
+);

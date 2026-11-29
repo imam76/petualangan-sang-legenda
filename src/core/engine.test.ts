@@ -29,11 +29,16 @@ function expectRejected(state: GameState, action: Action, code: ActionErrorCode)
   return result.error;
 }
 
-const legalColumns = (state: GameState) => legalActions(state).map((action) => action.column);
+const legalColumns = (state: GameState) =>
+  legalActions(state, fixture).flatMap((action) =>
+    action.type === 'pickCard' ? [action.column] : [],
+  );
 
 type Policy = (legal: Action[], step: number) => Action | undefined;
 const firstLegal: Policy = (legal) => legal[0];
-const lastLegal: Policy = (legal) => legal.at(-1);
+/** Di papan memilih kolom paling kanan; di battle menyerang musuh paling kanan (bukan selalu mengakhiri giliran). */
+const lastLegal: Policy = (legal) =>
+  legal.filter((action) => action.type === 'attack').at(-1) ?? legal.at(-1);
 const alternating: Policy = (legal, step) => legal[step % legal.length];
 
 /** Mainkan run sampai selesai memakai `policy` untuk memilih di antara action yang sah. */
@@ -44,7 +49,7 @@ function playToEnd(seed: string, regionId: string, policy: Policy = firstLegal) 
   const events: GameEvent[][] = [];
   for (let step = 0; state.phase !== 'ended'; step++) {
     if (step > 1000) throw new Error('Run tidak pernah berakhir');
-    const action = policy(legalActions(state), step);
+    const action = policy(legalActions(state, fixture), step);
     if (!action) throw new Error('Run belum berakhir tetapi tidak ada action sah');
     const result = mustApply(state, action);
     state = result.state;
@@ -65,9 +70,22 @@ describe('state awal', () => {
     }
     // 10 baris biasa + 1 baris boss, dikurangi 3 yang sudah terbuka.
     expect(state.board.deck).toHaveLength(8);
-    expect(state.hero).toEqual({ hp: 30, maxHp: 30, shield: 0, coins: 0, column: 1 });
+    expect(state.hero).toEqual({
+      hp: 30,
+      maxHp: 30,
+      shield: 0,
+      coins: 0,
+      xp: 0,
+      column: 1,
+      stats: { strength: 2, agility: 1, wit: 1, charisma: 1 },
+      items: [],
+      consumables: [],
+      skills: [],
+      statuses: [],
+    });
     expect(state.depth).toBe(0);
     expect(state.phase).toBe('exploring');
+    expect(state.battle).toBeNull();
     expect(state.stats).toEqual({ cardsTaken: 0, monstersDefeated: 0 });
   });
 
@@ -154,7 +172,10 @@ describe('maju di papan (#7)', () => {
 
   test('papan selalu terisi 3 baris sampai dek wilayah habis', () => {
     for (const policy of [firstLegal, lastLegal, alternating]) {
-      const { states, final } = playToEnd('penuh', 'padang', policy);
+      const run = playToEnd('penuh', 'padang', policy);
+      // State di tengah battle (kartu boss sudah dipilih tetapi papan belum maju) bukan satu langkah papan.
+      const states = run.states.filter((state) => state.phase !== 'battle');
+      const final = run.final;
       const totalRows = fixture.region('padang').length + 1;
 
       expect(states).toHaveLength(totalRows + 1);
@@ -177,69 +198,39 @@ describe('maju di papan (#7)', () => {
 });
 
 describe('kartu dasar (#8)', () => {
-  test('monster: HP berkurang sebesar attack-nya dan monster tercatat kalah', () => {
+  test('monster: memilih kartunya membuka battle dan papan belum maju', () => {
     const state = stateWith({ frontRow: ['koin', 'm_serigala', 'koin'], hero: { hp: 20 } });
     const { state: next, events } = mustApply(state, pick(1));
-    expect(next.hero.hp).toBe(16);
-    expect(next.stats).toEqual({ cardsTaken: 1, monstersDefeated: 1 });
-    expect(events.slice(1, 3)).toEqual([
-      { type: 'heroDamaged', amount: 4, absorbed: 0, hp: 16, shield: 0 },
-      { type: 'monsterDefeated', monsterId: 'serigala' },
-    ]);
+    expect(next.phase).toBe('battle');
+    expect(next.battle).not.toBeNull();
+    // Kartu belum selesai: hero tidak bergerak, baris tidak dibuang, HP tidak berubah.
+    expect(next.depth).toBe(0);
+    expect(next.hero.column).toBe(state.hero.column);
+    expect(next.board).toEqual(state.board);
+    expect(next.hero.hp).toBe(20);
+    expect(next.stats).toEqual({ cardsTaken: 1, monstersDefeated: 0 });
+    expect(events.map((event) => event.type)).toContain('battleStarted');
   });
 
-  test('monster: Perisai menyerap damage sebelum HP', () => {
-    const front = ['koin', 'm_serigala', 'koin'];
-
-    const partial = mustApply(stateWith({ frontRow: front, hero: { hp: 20, shield: 1 } }), pick(1));
-    expect(partial.state.hero).toMatchObject({ hp: 17, shield: 0 });
-    expect(partial.events[1]).toEqual({
-      type: 'heroDamaged',
-      amount: 4,
-      absorbed: 1,
-      hp: 17,
-      shield: 0,
-    });
-
-    const full = mustApply(stateWith({ frontRow: front, hero: { hp: 20, shield: 6 } }), pick(1));
-    expect(full.state.hero).toMatchObject({ hp: 20, shield: 2 });
-    expect(full.events[1]).toEqual({
-      type: 'heroDamaged',
-      amount: 4,
-      absorbed: 4,
-      hp: 20,
-      shield: 2,
-    });
+  test('monster: tidak ada lagi damage instan dari kartunya (digantikan battle, #14)', () => {
+    const state = stateWith({ frontRow: ['koin', 'm_serigala', 'koin'], hero: { hp: 20 } });
+    const { events } = mustApply(state, pick(1));
+    expect(events.some((event) => event.type === 'heroDamaged')).toBe(false);
   });
 
-  test('monster: hero kalah saat HP mencapai 0, dan papan tidak bergerak', () => {
-    for (const hp of [4, 1]) {
-      const state = stateWith({
-        frontRow: ['koin', 'm_serigala', 'koin'],
-        hero: { hp, column: 0 },
-      });
-      const { state: next, events } = mustApply(state, pick(1));
+  test('saat battle, memilih kartu ditolak sampai battle selesai', () => {
+    const state = stateWith({ frontRow: ['koin', 'm_serigala', 'koin'] });
+    const { state: fighting } = mustApply(state, pick(1));
+    const error = expectRejected(fighting, pick(0), 'in_battle');
+    expect(error.message).toContain('Battle sedang berlangsung');
+  });
 
-      expect(next.hero.hp).toBe(0);
-      expect(next.phase).toBe('ended');
-      expect(next.outcome).toBe('lost');
-      expect(next.hero.column).toBe(0);
-      expect(next.depth).toBe(0);
-      expect(next.board).toEqual(state.board);
-      expect(next.stats).toEqual({ cardsTaken: 1, monstersDefeated: 0 });
-      expect(events.map((event) => event.type)).toEqual(['cardPicked', 'heroDamaged', 'runEnded']);
-      expect(events.at(-1)).toEqual({ type: 'runEnded', outcome: 'lost' });
+  test('di papan, action battle ditolak dengan alasan yang jelas', () => {
+    const state = stateWith({ frontRow: ['koin', 'm_serigala', 'koin'] });
+    for (const action of [{ type: 'defend' }, { type: 'endTurn' }, { type: 'attack', target: 1 }]) {
+      const error = expectRejected(state, action as Action, 'not_in_battle');
+      expect(error.message).toContain('hanya bisa dipakai saat battle');
     }
-  });
-
-  test('monster: Perisai bisa menyelamatkan hero dari damage yang mematikan', () => {
-    const state = stateWith({
-      frontRow: ['koin', 'm_serigala', 'koin'],
-      hero: { hp: 1, shield: 4 },
-    });
-    const { state: next } = mustApply(state, pick(1));
-    expect(next.hero).toMatchObject({ hp: 1, shield: 0 });
-    expect(next.phase).toBe('exploring');
   });
 
   test('potion: memulihkan HP tanpa melebihi HP maksimum', () => {
@@ -272,31 +263,6 @@ describe('kartu dasar (#8)', () => {
     expect(next.hero.coins).toBe(11);
     expect(events[1]).toEqual({ type: 'coinsGained', amount: 4, coins: 11 });
     expect(next.stats).toEqual({ cardsTaken: 1, monstersDefeated: 0 });
-  });
-
-  test('boss: bertahan dari boss memenangkan run', () => {
-    const state = stateWith({ rows: [[null, 'm_raja', null]], deck: [], hero: { hp: 10 } });
-    const { state: next, events } = mustApply(state, pick(1));
-    expect(next.hero.hp).toBe(1);
-    expect(next.phase).toBe('ended');
-    expect(next.outcome).toBe('won');
-    expect(next.board.rows).toEqual([]);
-    expect(events.map((event) => event.type)).toEqual([
-      'cardPicked',
-      'heroDamaged',
-      'monsterDefeated',
-      'heroMoved',
-      'boardAdvanced',
-      'runEnded',
-    ]);
-    expect(events.at(-2)).toEqual({ type: 'boardAdvanced', drawn: null });
-  });
-
-  test('boss: kalah dari boss mengakhiri run sebagai kekalahan', () => {
-    const state = stateWith({ rows: [[null, 'm_raja', null]], deck: [], hero: { hp: 9 } });
-    const { state: next } = mustApply(state, pick(1));
-    expect(next.outcome).toBe('lost');
-    expect(next.board.rows).toEqual([[null, 'm_raja', null]]);
   });
 });
 
@@ -391,7 +357,7 @@ describe('applyAction', () => {
 describe('legalActions', () => {
   test('setiap action yang didaftar diterima applyAction, di tiap langkah run', () => {
     for (const state of playToEnd('sah', 'hutan', alternating).states) {
-      for (const action of legalActions(state)) {
+      for (const action of legalActions(state, fixture)) {
         expect(applyAction(state, action, fixture).ok).toBe(true);
       }
     }
@@ -400,8 +366,8 @@ describe('legalActions', () => {
   test('selalu ada minimal satu pilihan selama run berjalan, dan kosong setelah berakhir', () => {
     const { states, final } = playToEnd('pilihan', 'hutan', lastLegal);
     for (const state of states.slice(0, -1)) {
-      expect(legalActions(state).length).toBeGreaterThanOrEqual(1);
+      expect(legalActions(state, fixture).length).toBeGreaterThanOrEqual(1);
     }
-    expect(legalActions(final)).toEqual([]);
+    expect(legalActions(final, fixture)).toEqual([]);
   });
 });

@@ -1,0 +1,58 @@
+import { describe, expect, test } from 'bun:test';
+import { heroStart, loadContent } from '../src/data';
+import { playRun, summarize } from './sim';
+
+/**
+ * Penjaga tempo (#19): angka konten di `src/data` tidak boleh diam-diam
+ * melanggar target di docs/gdd.md. Yang diukur adalah bot (tests/sim.ts), jadi
+ * ini patokan kasar; keputusan akhir tetap pada playtest dengan manusia.
+ *
+ * Lama dalam detik adalah perkiraan: animasi dihitung dari tabel durasi dan
+ * waktu berpikir diasumsikan, bukan diukur dari pemain sungguhan.
+ */
+const content = loadContent();
+const [region] = content.db.regions;
+if (!region) throw new Error('Konten tanpa wilayah');
+
+const RUNS = 250;
+const reports = Array.from({ length: RUNS }, (_, i) =>
+  playRun(`tempo-${i}`, content, region.id, heroStart),
+);
+const summary = summarize(reports);
+
+describe('tempo battle (#19, target di #3)', () => {
+  test('battle biasa rata-rata 2 sampai 4 giliran dan 9 dari 10 selesai dalam 5 giliran', () => {
+    expect(summary.normal.count).toBeGreaterThan(1000);
+    expect(summary.normal.meanRounds).toBeGreaterThanOrEqual(2);
+    expect(summary.normal.meanRounds).toBeLessThanOrEqual(4);
+    expect(summary.normal.p90Rounds).toBeLessThanOrEqual(5);
+  });
+
+  test('battle biasa di bawah 60 detik: rata-rata jauh di bawahnya, dan 95 persen di bawahnya', () => {
+    expect(summary.normal.meanSeconds).toBeLessThan(40);
+    expect(summary.normal.p95Seconds).toBeLessThan(60);
+  });
+
+  test('elite dan boss lebih panjang dari battle biasa tetapi tidak berlarut-larut', () => {
+    expect(summary.elite.meanRounds).toBeGreaterThan(summary.normal.meanRounds);
+    expect(summary.boss.meanRounds).toBeGreaterThan(summary.normal.meanRounds);
+    expect(summary.elite.meanRounds).toBeLessThanOrEqual(6);
+    expect(summary.boss.meanRounds).toBeLessThanOrEqual(8);
+  });
+});
+
+describe('beban satu wilayah (#19)', () => {
+  test('pemain yang bermain wajar bertarung berkali-kali di satu wilayah', () => {
+    expect(summary.meanBattlesPerRun).toBeGreaterThanOrEqual(5);
+  });
+
+  test('tidak terlalu mudah dan tidak terlalu sulit: bot menang di sebagian besar run, tetapi tidak semuanya', () => {
+    expect(summary.winRate).toBeGreaterThanOrEqual(0.5);
+    expect(summary.winRate).toBeLessThanOrEqual(0.9);
+  });
+
+  test('hero bisa mati di battle biasa, bukan hanya di boss', () => {
+    const lostAt = reports.flatMap((report) => report.battles.filter((battle) => !battle.won));
+    expect(lostAt.some((battle) => battle.tier === 'normal' || battle.tier === 'elite')).toBe(true);
+  });
+});
