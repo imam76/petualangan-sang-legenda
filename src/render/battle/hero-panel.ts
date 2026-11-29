@@ -1,6 +1,7 @@
 import { Container, Graphics } from 'pixi.js';
-import type { ContentIndex } from '../../core';
-import { drawHeroToken, drawIcon } from '../board/icons';
+import type { ContentIndex, Portrait } from '../../core';
+import { drawIcon } from '../board/icons';
+import { PortraitView } from '../portrait';
 import { CARD_COLORS, COLORS } from '../theme';
 import { createLabel } from '../ui';
 import { ChipRow, statusChip } from './chips';
@@ -23,6 +24,8 @@ export class HeroPanel {
   readonly #tempShieldIcon;
   readonly #coinsText;
   readonly #xpText;
+  readonly #title;
+  readonly #portrait = new PortraitView(62);
   readonly #statuses = new ChipRow(PANEL_WIDTH, 'left', 22);
   readonly #portraitRing = new Graphics();
   #shownHp = 1;
@@ -33,17 +36,14 @@ export class HeroPanel {
   constructor(content: ContentIndex) {
     this.#content = content;
 
-    const title = createLabel('Hero', { size: 56, bold: true, color: COLORS.gold, align: 'left' });
-    title.position.set(PANEL_LEFT, 80);
+    this.#title = createLabel('Hero', { size: 56, bold: true, color: COLORS.gold, align: 'left' });
+    this.#title.position.set(PANEL_LEFT, 80);
 
     this.#portraitRing.position.set(PANEL_LEFT + 60, 212);
-    const portrait = new Graphics()
+    this.#portrait.view.position.set(PANEL_LEFT + 60, 212);
+    const portraitFrame = new Graphics()
       .circle(PANEL_LEFT + 60, 212, 62)
-      .fill(COLORS.panel)
       .stroke({ color: COLORS.gold, width: 4 });
-    const figure = drawHeroToken(COLORS.gold, COLORS.panel);
-    figure.position.set(PANEL_LEFT + 60, 208);
-    figure.scale.set(0.95);
 
     const hpTrack = new Graphics()
       .roundRect(HP_BAR.x, HP_BAR.y, HP_BAR.width, HP_BAR.height, 10)
@@ -74,10 +74,10 @@ export class HeroPanel {
     this.#statuses.view.position.set(PANEL_LEFT, 408);
 
     this.view.addChild(
-      title,
+      this.#title,
       this.#portraitRing,
-      portrait,
-      figure,
+      this.#portrait.view,
+      portraitFrame,
       hpTrack,
       this.#hpFill,
       this.#hpText,
@@ -101,8 +101,17 @@ export class HeroPanel {
     this.#tempShieldIcon.alpha = dim;
     this.#tempShieldText.alpha = dim;
     this.#coinsText.text = `Koin ${hero.coins}`;
-    this.#xpText.text = `XP ${hero.xp}`;
+    this.#xpText.text = `Lv ${hero.level}  XP ${hero.xp}`;
     this.#statuses.set(hero.statuses.map((status) => statusChip(this.#content, status)));
+  }
+
+  /** Nama dan portrait hero; tidak berubah selama battle. */
+  setIdentity(name: string, portrait: Portrait | null): void {
+    this.#title.text = name;
+    this.#title.scale.set(1);
+    // Nama panjang dikecilkan supaya tetap di dalam panel.
+    if (this.#title.width > PANEL_WIDTH) this.#title.scale.set(PANEL_WIDTH / this.#title.width);
+    this.#portrait.set(portrait);
   }
 
   snapHp(): void {

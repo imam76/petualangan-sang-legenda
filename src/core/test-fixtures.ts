@@ -3,8 +3,11 @@ import { createGame } from './engine';
 import type { BoardRow, GameState, HeroState } from './state';
 
 /** Monster yang menyerang dengan `attack`-nya tiap giliran; bentuk paling sederhana untuk test. */
-const plain = (monster: Omit<MonsterDef, 'patterns' | 'xp' | 'coins'> & Partial<MonsterDef>) =>
+const plain = (
+  monster: Omit<MonsterDef, 'patterns' | 'xp' | 'coins' | 'level'> & Partial<MonsterDef>,
+) =>
   ({
+    level: 1,
     xp: monster.maxHp,
     coins: 2,
     patterns: [{ sequence: [{ kind: 'attack' }] }],
@@ -67,6 +70,36 @@ export const fixtureStatuses: readonly StatusDef[] = [
     rules: [],
   },
 ];
+
+/** Satu pilihan untuk tiap lapis portrait; cukup agar konten sah. */
+export const fixturePortraitParts: ContentDb['portraitParts'] = [
+  { id: 'kulit_uji', name: 'Kulit Uji', layer: 'skin' },
+  { id: 'wajah_uji', name: 'Wajah Uji', layer: 'face' },
+  { id: 'baju_uji', name: 'Baju Uji', layer: 'outfit' },
+  { id: 'rambut_uji', name: 'Rambut Uji', layer: 'hair' },
+  { id: 'hiasan_uji', name: 'Hiasan Uji', layer: 'accessory' },
+];
+
+/**
+ * Kurva level yang sangat tinggi, supaya test yang tidak bicara soal level tidak
+ * tanpa sengaja naik level. Test level memakai kurvanya sendiri.
+ */
+export const fixtureProgression: ContentDb['progression'] = {
+  xpToLevel: [1000, 2000, 3000, 4000],
+  hpPerLevel: 5,
+  perkChoices: 3,
+  quickWinLevelGap: 3,
+  quickWinXpPercent: 50,
+};
+
+export const fixtureShop: ContentDb['shop'] = {
+  stockSize: 3,
+  healAmount: 10,
+  healPrice: 10,
+  uncursePrice: 20,
+  charismaDiscountPercent: 10,
+  maxDiscountPercent: 30,
+};
 
 /** Konten kecil untuk test core. Tidak dipakai game. */
 export const fixtureDb: ContentDb = {
@@ -132,6 +165,12 @@ export const fixtureDb: ContentDb = {
   ],
   skills: [],
   statuses: fixtureStatuses,
+  perks: [],
+  classes: [],
+  backgrounds: [],
+  portraitParts: fixturePortraitParts,
+  progression: fixtureProgression,
+  shop: fixtureShop,
   regions: [
     {
       // Wilayah biasa: campuran semua jenis kartu.

@@ -39,6 +39,7 @@ Supaya orang lain di jaringan yang sama bisa ikut mencoba dari perangkatnya, jal
 | `src/core`    | Aturan game sebagai logika murni: state, action, RNG ber-seed, skema dan validasi data. |
 | `src/data`    | Konten: kartu, monster, item, skill, wilayah.                                           |
 | `src/render`  | Tampilan PixiJS: scene, skala layar, pemuat aset.                                       |
+| `src/platform` | Penyimpanan milik platform (browser: localStorage). Electron dan Android menyusul di M9. |
 | `src/net`     | Jaringan untuk co-op (diisi di M6).                                                     |
 | `tests`       | Test lintas-lapisan, termasuk pemeriksa aturan lapisan.                                 |
 | `public`      | Aset statis (gambar, audio).                                                            |
@@ -55,4 +56,8 @@ Aturan ini diperiksa otomatis oleh `tests/architecture.test.ts` dan `tsconfig.co
 
 ## Menambah konten
 
-Tambahkan entri di file yang sesuai di `src/data`. Data divalidasi saat game dimulai dan saat `bun test`: id ganda, rujukan ke id yang tidak ada, dan angka di luar batas akan dilaporkan beserta entri yang bermasalah.
+Tambahkan entri di file yang sesuai di `src/data`: `monsters.ts`, `cards.ts`, `items.ts`, `perks.ts`, `skills.ts`, `statuses.ts`, `regions.ts`, dan `classes.ts` (kelas, latar belakang, bagian portrait). Menambah kelas, perk, atau item tidak butuh perubahan kode. Angka kurva level dan aturan toko ada di `progression.ts`. Data divalidasi saat game dimulai dan saat `bun test`: id ganda, rujukan ke id yang tidak ada, dan angka di luar batas akan dilaporkan beserta entri yang bermasalah.
+
+## Simpan otomatis
+
+Run disimpan otomatis ke localStorage setelah tiap action, dan tombol Lanjutkan di layar judul memuatnya. Mengubah bentuk state run berarti menaikkan `SAVE_VERSION` di `src/core/rules.ts` dan menambah satu migrasi di `src/core/save.ts`.

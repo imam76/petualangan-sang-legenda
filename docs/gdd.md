@@ -20,7 +20,7 @@ Dokumen acuan aturan game. Angka bertanda *(awal)* adalah titik berangkat yang d
 
 ## Struktur run
 
-Satu run terdiri dari 3 wilayah berurutan. Tiap wilayah adalah satu papan kartu dengan panjang tetap yang ditutup boss. Run baru memakai seed acak; seed yang sama menghasilkan run yang sama. Hero memulai run dengan HP penuh, Perisai 0, koin 0, XP 0, dan 1 Ramuan di inventory *(awal)*; sampai kelas ada (#24), hero juga menguasai empat skill contoh.
+Satu run terdiri dari 3 wilayah berurutan. Tiap wilayah adalah satu papan kartu dengan panjang tetap yang ditutup boss. Run baru memakai seed acak; seed yang sama menghasilkan run yang sama. Hero memulai run dari kelas, latar belakang, nama, dan tampilan yang dipilih pemain di layar buat hero: HP penuh, Perisai 0, koin 0, XP 0, level 1, serta equipment, skill, dan item habis pakai milik kelasnya (Petarung: Pedang Latih, empat skill, 1 Ramuan).
 
 ## Papan
 
@@ -28,7 +28,7 @@ Satu run terdiri dari 3 wilayah berurutan. Tiap wilayah adalah satu papan kartu 
 - Tiap langkah, pemain memilih satu kartu di **baris terdepan**, di kolom hero atau kolom di sebelahnya. Dari kolom tengah ada 3 pilihan, dari kolom tepi ada 2. Pemain harus memilih; tidak ada langkah lewat. Cara memilih: seret kartu hero lalu lepas di kartu tujuan, atau klik atau tap kartu tujuan langsung. Melepas di kartu yang tak terjangkau atau di luar papan tidak mengubah apa pun.
 - Setelah kartu diselesaikan: hero pindah ke kolom kartu itu, baris terdepan dibuang seluruhnya, baris lain turun, dan satu baris baru ditarik dari dek wilayah ke baris terjauh.
 - Papan selalu berisi 3 baris sampai dek wilayah habis. Baris biasa selalu berisi 3 kartu.
-- Panjang wilayah 12 baris *(awal)*. Sesudahnya muncul **baris boss**: satu kartu boss di kolom tengah, yang selalu terjangkau dari kolom mana pun.
+- Panjang wilayah 14 baris *(awal)*. Sesudahnya muncul **baris boss**: satu kartu boss di kolom tengah, yang selalu terjangkau dari kolom mana pun.
 
 ### Jenis kartu
 
@@ -38,14 +38,16 @@ Satu run terdiri dari 3 wilayah berurutan. Tiap wilayah adalah satu papan kartu 
 | Potion  | Langsung memulihkan HP sebesar nilainya, tidak melebihi HP maksimum.                       |
 | Perisai | Menambah Perisai sebesar nilainya.                                                         |
 | Koin    | Menambah koin sebesar nilainya.                                                            |
+| Peti    | Memberi satu item yang diundi dari daftar isi peti. Peti yang isinya terkutuk semua ditandai "Terkutuk!". |
+| Pedagang | Membuka toko; papan menunggu sampai toko ditinggalkan (lihat Progresi).                  |
 
-Jenis lain (event, pedagang, harta) masuk di milestone berikutnya. Kartu monster tidak langsung selesai: memilihnya membuka pratinjau, lalu battle (lihat Battle). Papan baru maju, dan baris terdepan baru dibuang, setelah hero menang; kartu lain di baris itu ikut hilang.
+Kartu event masuk di M4. Kartu monster tidak langsung selesai: memilihnya membuka pratinjau, lalu battle (lihat Battle). Papan baru maju, dan baris terdepan baru dibuang, setelah hero menang; kartu lain di baris itu ikut hilang.
 
 ### Dek wilayah
 
 - Isi dek ditentukan data wilayah: daftar kartu dan bobot kemunculannya.
 - Kesulitan naik seiring kedalaman: kartu yang berat baru masuk ke dek mulai baris tertentu, diatur per kartu di data wilayah. Dua baris pertama tidak memuat elite *(awal)*.
-- Tidak ada baris yang berisi tiga elite.
+- Tidak ada baris yang berisi tiga elite, dan tiap baris memuat paling banyak satu pedagang.
 - Kartu potion muncul minimal sekali tiap 4 baris *(awal)*.
 
 ## Stat dan dadu
@@ -57,8 +59,9 @@ Jenis lain (event, pedagang, harta) masuk di milestone berikutnya. Kartu monster
 | Akal       | Memperkuat skill. Skill check pengetahuan dan siasat.                  |
 | Karisma    | Skill check sosial di kartu event dan tawar-menawar dengan pedagang.   |
 
-- Nilai stat langsung dipakai sebagai modifier. Hero baru punya nilai 0 sampai 3 per stat *(awal)*, ditentukan kelas dan latar belakang. Sebelum kelas ada (#24), semua hero memulai dengan Kekuatan 2, Kelincahan 1, Akal 1, Karisma 1. Stat tidak turun di bawah 0.
-- Selain stat, hero punya **HP maksimum** (30 *(awal)*) dan **Perisai**.
+- Nilai stat langsung dipakai sebagai modifier. Hero baru punya nilai 0 sampai 3 per stat *(awal)*: stat kelas ditambah bonus latar belakang. Hero tanpa kelas (test dan simulasi) memulai dengan Kekuatan 2, Kelincahan 1, Akal 1, Karisma 1. Stat tidak turun di bawah 0.
+- **Stat efektif** (yang dipakai semua aturan) adalah stat dasar ditambah bonus dari item aktif dan perk, tidak pernah di bawah 0. Bonus tidak mengubah stat dasar, jadi melepas item mengembalikan stat persis seperti semula.
+- Selain stat, hero punya **HP maksimum** (30 untuk Petarung *(awal)*) dan **Perisai**.
 - **Perisai** menyerap damage sebelum HP, tidak punya batas atas, dan bertahan sampai habis terserap, termasuk dari satu battle ke battle berikutnya.
 - **Notasi dadu:** `NdS+M` berarti lempar N dadu bersisi S, jumlahkan, lalu tambah M. Contoh: `1d6+2`. N boleh dihilangkan (`d20`), M boleh negatif atau dihilangkan. Batasnya N 1 sampai 10, S 2 sampai 100, M -99 sampai 99. Semua lemparan memakai RNG ber-seed dan dicatat sebagai event supaya bisa dianimasikan; dalam data, kata `weapon` berarti dadu senjata hero.
 - **Skill check:** `1d20 + stat` melawan angka kesulitan (DC); berhasil kalau hasilnya sama dengan atau lebih dari DC. DC mudah 8, sedang 12, sulit 16 *(awal)*. Angka 1 dan 20 tidak punya aturan khusus.
@@ -73,7 +76,7 @@ Memilih kartu monster menampilkan pratinjau (musuh utama dan siapa yang akan men
 
 | Aksi     | Efek                                                                                                   |
 | -------- | ------------------------------------------------------------------------------------------------------ |
-| Serang   | Damage ke satu musuh sebesar dadu senjata + Kekuatan. Senjata awal `1d6` *(awal)*.                      |
+| Serang   | Damage ke satu musuh sebesar dadu senjata + Kekuatan. Dadu senjata yang terpasang; tanpa senjata `1d6` *(awal)*. |
 | Bertahan | Mendapat Perisai sementara sebesar 2 + Kelincahan *(awal)*, yang hilang di awal giliran hero berikutnya. Bertahan dua kali menumpuk. |
 | Item     | Memakai satu item habis pakai dari inventory. Ramuan memulihkan 8 HP *(awal)*. Efeknya ditulis di data item. |
 | Skill    | Memakai skill kelas. Tiap skill punya biaya aksi (0 sampai 2), cooldown, dan target sendiri.            |
@@ -89,7 +92,7 @@ Memilih kartu monster menampilkan pratinjau (musuh utama dan siapa yang akan men
   - *Panggil bantuan*: monster yang disebut masuk ke kolom yang kosong (bukan kolom yang dipesan bala bantuan) dan baru bergerak di ronde berikutnya. Tanpa kolom kosong, aksi ini dilewati dan musuh memilih aksi lain.
 - **Pola perilaku** ditulis di data monster sebagai daftar pola. Mesin memakai pola pertama yang syaratnya terpenuhi, jadi pola khusus ditulis lebih dulu dan pola terakhir tanpa syarat. Syarat: HP di bawah sekian persen, dan/atau mulai ronde tertentu (dihitung terhadap ronde tempat niat itu *dijalankan*). Satu pola berupa *urutan tetap* (berulang dari awal setelah habis) atau *pilihan berbobot* (undian dengan RNG ber-seed). Berganti pola memulai urutan dari langkah pertama.
 - **Bala bantuan.** Monster yang bersebelahan langsung dengan kartu terpilih, di baris yang sama, masuk battle di awal ronde ke-2 dengan niatnya langsung terlihat dan bergerak di ronde itu juga. Tiap musuh menempati kolom papan kartunya, yang sekaligus menjadi sasaran serangan. Satu battle memuat paling banyak 3 musuh. Battle belum selesai selama masih ada bala bantuan yang menunggu, walau musuh utama sudah kalah. Bala bantuan yang dikalahkan ikut memberi hadiah.
-- **Hadiah.** Tiap musuh yang kalah memberi koin, XP, dan kemungkinan drop (peluang dalam persen, tiap drop diundi sendiri). Item habis pakai yang jatuh masuk inventory; kalau inventory penuh, item itu terbuang. XP baru dihitung sekarang; naik level masuk di #20.
+- **Hadiah.** Tiap musuh yang kalah memberi koin, XP, dan kemungkinan drop (peluang dalam persen, tiap drop diundi sendiri). Item habis pakai yang jatuh masuk inventory; kalau inventory penuh, item itu terbuang. XP menaikkan level (lihat Progresi).
 - **Menang:** semua musuh kalah dan tidak ada bala bantuan yang menunggu. Hero lalu kembali ke papan: pindah ke kolom kartu yang dipilih, dan baris terdepan dibuang. Mengalahkan boss memenangkan run.
 - **Kalah:** HP hero 0. Run berakhir.
 - HP dan Perisai terbawa masuk dan keluar battle. Perisai sementara dan status hilang saat battle selesai.
@@ -122,16 +125,16 @@ Memilih kartu monster menampilkan pratinjau (musuh utama dan siapa yang akan men
 Semua aturan berbentuk "saat X terjadi, lakukan Y" (status, item pasif, perk, skill) memakai satu mesin dan ditulis sebagai data, bukan kode per item. Sebuah aturan terdiri dari satu trigger dan daftar efek.
 
 - **Trigger:** awal giliran, akhir giliran, saat menyerang, saat kena damage, saat mengambil kartu (boleh dibatasi ke satu jenis kartu), saat masuk wilayah, saat battle mulai, saat battle selesai.
-- **Efek:** damage (boleh menembus Perisai, dan boleh bersifat serangan), pulihkan HP, tambah Perisai, tambah Perisai sementara, tambah koin, ubah stat, pasang atau cabut status, beri item. Stat yang bisa diubah: HP maksimum dan keempat stat hero. HP maksimum yang ditambah ikut menambah HP, yang dikurangi memotong HP, dan tidak pernah di bawah 1; stat hero tidak turun di bawah 0.
+- **Efek:** damage (boleh menembus Perisai, dan boleh bersifat serangan), pulihkan HP, tambah Perisai, tambah Perisai sementara, tambah koin, ubah stat, pasang atau cabut status, beri item, tambah XP. Stat yang bisa diubah: HP maksimum dan keempat stat hero. HP maksimum yang ditambah ikut menambah HP, yang dikurangi memotong HP, dan tidak pernah di bawah 1; stat hero tidak turun di bawah 0.
 - **Sasaran efek:** pemilik sendiri (bawaan), lawan yang dipilih, atau semua lawan. Bagi pemilik hero, lawan adalah musuh (yang sedang diserang untuk trigger "saat menyerang", yang dipilih untuk skill); bagi pemilik musuh, lawannya hero. Efek koin, stat, dan item selalu mengenai hero.
 - **Jumlah efek:** angka tetap; kelipatan **potensi** status pemiliknya (racun berpotensi 3 memberi 3 damage per akhir giliran); lemparan dadu ditambah stat hero (misalnya `1d6` + Kekuatan); atau angka tetap ditambah stat (Bertahan: 2 + Kelincahan). Stat hanya dihitung untuk hero.
 - **Memasang status yang sudah ada** menumpuk sesuai aturan status itu (lihat Status); potensi paling tinggi 99 dan durasi paling tinggi 99 *(awal)*.
-- **Pemilik aturan** adalah item yang dimiliki hero dan status yang menempel pada hero atau musuh. Aturan item menyala untuk kejadian hero; aturan status musuh hanya menyala pada giliran musuh itu.
+- **Pemilik aturan** adalah item aktif hero (jimat dan equipment terpasang), perk hero, dan status yang menempel pada hero atau musuh. Aturan item dan perk menyala untuk kejadian hero; aturan status musuh hanya menyala pada giliran musuh itu.
 
 **Urutan eksekusi** selalu sama untuk state yang sama:
 
 1. Kejadian diproses antre. Efek yang memicu kejadian baru (misalnya damage memicu "saat kena damage") tidak langsung menjalankannya; kejadian itu antre di belakang yang sudah menunggu.
-2. Untuk satu kejadian: item lebih dulu menurut urutan didapat, lalu status menurut urutan terpasang. Di tiap pemilik, aturan berjalan menurut urutan di data, dan di tiap aturan, efek berjalan berurutan.
+2. Untuk satu kejadian: item aktif lebih dulu (jimat menurut urutan didapat, lalu senjata, zirah, aksesori), lalu perk menurut urutan dipilih, lalu status menurut urutan terpasang. Di tiap pemilik, aturan berjalan menurut urutan di data, dan di tiap aturan, efek berjalan berurutan.
 3. Daftar aturan yang menyala ditetapkan saat kejadiannya diproses. Pemilik yang sudah lepas sebelum gilirannya (misalnya status dicabut efek di depannya) tidak menyala. Status yang baru terpasang baru ikut kejadian berikutnya.
 4. **Batas rantai:** 8 lapis *(awal)*. Efek yang memicu efek yang memicu efek seterusnya dihentikan setelah lapis ke-8, supaya aturan yang saling memicu tidak berputar tanpa henti.
 5. **Hero tumbang menghentikan semuanya.** Begitu HP hero 0, tidak ada aturan atau efek lagi yang berjalan.
@@ -140,13 +143,45 @@ Semua trigger sudah dipicu kecuali "saat masuk wilayah", yang menunggu peta (#45
 
 ## Progresi
 
-- **XP dan level.** XP didapat dari battle dan event. Naik level menambah HP maksimum, lalu pemain memilih 1 dari 3 perk acak.
-- **Item.** Inventory memuat paling banyak 3 item habis pakai *(awal)*. Equipment terdiri dari senjata (menentukan dadu Serang), zirah, dan aksesori. Item didapat dari papan, drop battle, event, dan pedagang.
-- **Kelas dan latar belakang.** Kelas menentukan stat awal, HP awal, equipment awal, dan 4 skill. Latar belakang memberi bonus stat kecil dan membuka pilihan khusus di kartu event.
-- **Lewati cepat.** Monster biasa yang levelnya 3 atau lebih di bawah hero *(awal)*, dan tidak membawa bala bantuan, dikalahkan seketika dengan XP yang dikurangi. Elite dan boss tidak pernah dilewati.
-- **Antar-run.** Kalah mengakhiri run, tetapi unlock dan koleksi tetap tersimpan (#49).
+### XP, level, dan perk
 
-Rincian angka tiap sistem di atas ditetapkan saat issue-nya dikerjakan (#20 sampai #25).
+- **XP** didapat dari battle (tiap musuh yang kalah) dan, lewat efek `gainXp`, dari perk dan nanti event. **Level** dimulai dari 1; ambang XP kumulatif untuk level 2 sampai 10 adalah 8, 20, 36, 56, 80, 110, 145, 185, 230 *(awal)*, ditulis di data (`ProgressionDef.xpToLevel`).
+- Tiap naik level, HP maksimum dan HP bertambah 4 *(awal)*, dan satu **poin perk** menunggu dipilih. XP besar bisa menaikkan beberapa level sekaligus. Hero yang sudah tumbang tidak hidup lagi karena naik level.
+- **Tawaran perk:** begitu hero kembali ke papan (bukan di tengah battle atau toko), 3 perk acak ditawarkan dan pemain memilih satu; efeknya langsung berlaku. Selama tawaran terbuka, tidak ada action lain yang sah. Tawaran tidak memuat perk yang sudah dimiliki atau perk kelas lain; kalau yang tersisa kurang dari 3, semuanya ditawarkan, dan kalau tidak ada lagi, poinnya hangus. Undian berbobot kelangkaan: biasa 6, langka 3, legendaris 1 *(awal)*, memakai RNG run.
+- **Perk** adalah data yang memakai sistem efek: aturan "saat X terjadi, lakukan Y" (`rules`), efek sekali jalan saat dipilih (`gain`), bonus stat, dan/atau skill tambahan. Perk punya kelangkaan dan boleh dibatasi ke satu kelas. Ada 18 perk contoh (13 di antaranya aturan, bukan sekadar angka); sebagian besar mengubah cara bermain (misalnya racun tiap menyerang, Perisai tiap akhir giliran, musuh Rentan di awal battle), hanya sedikit yang sekadar menambah angka.
+
+### Item dan equipment
+
+- Lima jenis item: **habis pakai** (dipakai di battle, paling banyak 3 *(awal)*), **jimat** (pasif, selalu aktif selama dibawa, paling banyak 4 *(awal)*), dan tiga jenis **equipment**: senjata, zirah, aksesori. Satu item terpasang per slot, dan hanya yang terpasang yang aktif. Equipment cadangan disimpan di **tas** (paling banyak 3 *(awal)*) dan tidak aktif.
+- **Senjata menentukan dadu Serang** (misalnya `1d8+1`). Item dan perk bisa memberi efek pasif, mengubah stat, atau menambah skill.
+- Item yang didapat dari peti, drop battle, toko, atau efek: habis pakai masuk inventory; jimat masuk daftar jimat; equipment langsung dipasang kalau slotnya kosong, kalau tidak masuk tas. Kalau tempatnya penuh, item terbuang dan pemain diberi tahu. Memasang, melepas, dan membuang item hanya di papan dan di toko, tidak di battle.
+- **Kelangkaan:** biasa, langka, legendaris. Harga dasar mengikuti kelangkaan: biasa 8 sampai 30 koin, langka 35 sampai 60, legendaris 100 sampai 140.
+- **Item terkutuk** punya untung dan rugi (misalnya koin tambahan tetapi kehilangan HP tiap battle). Tidak bisa dilepas, diganti, atau dibuang; satu-satunya jalan adalah membayar penghapus kutukan di pedagang, dan itemnya ikut lenyap. Item terkutuk tidak dijual; mereka datang dari Peti Gelap.
+- Ada 25 item contoh (3 terkutuk).
+
+### Pedagang
+
+- Memilih kartu pedagang membuka toko. Stok **4 item** diundi dari seed run, wilayah, dan kedalaman (bukan dari RNG yang berjalan) lalu disimpan di state, jadi stok tidak berubah kalau toko dibuka ulang atau run dimuat dari save. Item terkutuk dan item yang tidak dijual tidak masuk stok; kelangkaan memengaruhi peluang muncul.
+- Selain item, toko menjual **pemulihan 12 HP seharga 15 koin** dan **penghapus kutukan seharga 30 koin** *(awal)* per item terkutuk.
+- **Harga** = harga dasar dikurangi potongan Karisma: 5% per poin Karisma efektif, paling banyak 30% *(awal)*; tidak pernah di bawah 1 koin. Karisma dari item yang baru dipasang ikut menurunkan harga.
+- Pembelian ditolak dengan alasan yang jelas kalau koin kurang, barang sudah terjual, tidak ada tempat untuk barangnya, HP sudah penuh (pemulihan), atau item bukan terkutuk. Meninggalkan toko memindahkan hero ke kolom pedagang dan memajukan papan seperti kartu biasa.
+
+### Kelas, latar belakang, dan tampilan
+
+- **Kelas** (`ClassDef`) menentukan stat awal, HP awal, equipment awal, item habis pakai awal, dan tepat 4 skill; perk khusus kelas ditandai `classId` di perk. Menambah kelas cukup dengan data. Kelas pertama: **Petarung** (HP 30, Kekuatan 2, Kelincahan 1, Akal 1, Karisma 1, Pedang Latih, 1 Ramuan; empat skill contoh dari #16 kini milik kelas ini).
+- **Latar belakang** memberi bonus stat kecil (+1 satu stat): Pemburu (Kelincahan), Pedagang Keliling (Karisma), Bekas Prajurit (Kekuatan), Cendekiawan (Akal). Pilihan khusus di kartu event yang dibuka latar belakang masuk bersama sistem event (M4).
+- **Tampilan:** portrait berlapis dari 5 lapis (kulit, wajah, pakaian, rambut, hiasan) dengan 3 pilihan tiap lapis; tiap lapis adalah gambar terpisah yang ditumpuk. Nama hero paling banyak 16 huruf; kosong berarti "Hero". Kelas, latar belakang, nama, dan portrait tersimpan di state run, dan hero terakhir diingat untuk run berikutnya.
+
+### Lewati cepat
+
+Monster biasa yang levelnya 3 atau lebih di bawah level hero *(awal)*, dan tidak membawa bala bantuan, dikalahkan seketika tanpa pratinjau dan battle: koin dan drop penuh, XP 50% *(awal)*, dan papan maju. Elite dan boss tidak pernah dilewati. Kartu yang akan dilewati ditandai pita hijau LEWATI di papan. Level monster ada di data (`MonsterDef.level`).
+
+### Simpan dan lanjutkan
+
+- Run disimpan otomatis setelah tiap action, dan run baru langsung menggantikan save lama. Tombol Lanjutkan di layar judul memuat save; menutup tab di tengah battle lalu membukanya melanjutkan di giliran yang sama (state RNG ikut tersimpan, jadi hasilnya persis sama dengan tanpa menutup).
+- Save adalah state run berbungkus nomor versi skema (`SAVE_VERSION`), ditulis lewat satu antarmuka `SaveStore` (browser memakai localStorage; Electron dan Android menyusul di M9). Bentuk state yang berubah menaikkan versi dan menambah satu fungsi migrasi.
+- Save yang rusak ditangani tanpa crash: pesan di layar judul, dan hanya save yang benar-benar rusak yang dibuang. Save dari versi game lain atau yang tidak cocok dengan konten dibiarkan. Run yang berakhir menghapus save-nya.
+- **Antar-run.** Kalah mengakhiri run, tetapi unlock dan koleksi tetap tersimpan (#49).
 
 ## Co-op
 
@@ -171,6 +206,15 @@ Aturan dua pemain ditulis di sini saat #39 dikerjakan.
 | DC                | Angka kesulitan yang harus disamai atau dilampaui skill check.                    |
 | Status            | Efek sementara pada hero atau musuh: Racun, Pingsan, Lemah, Rentan.               |
 | Perk              | Kemampuan pasif yang dipilih saat naik level.                                     |
+| Level             | Tingkat hero; naik tiap XP melewati ambang, menambah HP dan satu pilihan perk.    |
+| Jimat             | Item pasif yang selalu aktif selama dibawa; jumlahnya terbatas.                    |
+| Equipment         | Senjata, zirah, dan aksesori; hanya yang terpasang yang aktif.                    |
+| Tas               | Tempat equipment cadangan; barang di dalamnya tidak aktif.                        |
+| Terkutuk          | Item beruntung sekaligus merugikan yang tidak bisa dilepas sampai kutukannya dihapus di pedagang. |
+| Peti              | Kartu papan yang memberi satu item acak.                                          |
+| Pedagang          | Kartu papan yang membuka toko: item, pemulihan HP, dan penghapus kutukan.         |
+| Lewati cepat      | Kemenangan seketika atas monster biasa yang jauh di bawah level hero.             |
+| Latar belakang    | Asal hero; memberi bonus stat kecil.                                              |
 | Trigger           | Kejadian yang menyalakan sebuah aturan, misalnya akhir giliran atau mengambil kartu. |
 | Potensi           | Kekuatan sebuah status; menumpuk kalau status yang sama dipasang lagi.            |
 | Seed              | Kode yang menentukan seluruh keacakan sebuah run.                                 |
@@ -188,3 +232,6 @@ Aturan dua pemain ditulis di sini saat #39 dikerjakan.
 - 29 November 2026: M2 (#19, simulasi bot). 500 run bot (`bun run sim`) pada Hutan Awal. Sebelum disetel, battle biasa hanya 2,0 giliran dan bot menang 100%, jadi konten contoh terlalu mudah. Sesudah disetel: battle biasa 2,8 giliran (9 dari 10 selesai dalam 4) dan sekitar 26 detik (95 persen di bawah 40 detik); elite 5,0 giliran; boss 6,8 giliran dan sekitar 63 detik; bot menang 75% dengan 6,7 battle per run. Yang diubah (konten, bukan aturan): HP tikus 8 ke 10 dan serangan 2 ke 3; HP serigala 13 ke 17, serangan 3 ke 4, amukan 4 ke 5, terkam 8 ke 10; HP beruang 26 ke 28, serangan 5 ke 6, Rentan 2 ke 3 giliran, serang berat 11 ke 14; HP boss 45 ke 44, serangan 6 ke 8, serangan fase dua 8 ke 10, serang berat fase dua 14 ke 18, Lemah 2 ke 3 giliran, serang berat fase satu 12 ke 16; bobot dek tikus 5 ke 7, serigala 5 ke 7, Perisai 2 ke 1, koin 4 ke 2. `tests/tempo.test.ts` menjaga angka-angka ini.
 - Yang belum dikerjakan di #19, karena butuh manusia: 20 run sendiri, 2 atau 3 pengamat tanpa bantuan, dan catatan momen membosankan atau tidak adil. Lama satu wilayah sekitar 15 menit juga belum bisa dinilai: simulasi memperkirakan sekitar 6 menit dengan waktu berpikir 2,5 detik per aksi. Pemain nyata lebih lambat, tetapi selisihnya cukup besar sehingga panjang wilayah atau jumlah battle kemungkinan perlu ditambah; putuskan setelah ada data pemain.
 - Rekomendasi sementara untuk #19 (belum keputusan): lanjut ke M3, karena XP dan koin baru berguna setelah progresi ada (sekarang bot pun lebih baik menghindari monster kalau tidak perlu), dengan syarat playtest manusia lebih dulu menguji tempo dan keterbacaan niat musuh. Kalau dua dari tiga pengamat tidak bisa menjelaskan niat musuh tanpa dibantu, perbaiki tampilan niat sebelum M3.
+- 29 November 2026: keputusan #19: lanjut ke M3, dikonfirmasi pemilik proyek. Yang belum tertutup di #18 dan #19 (playtest manusia: 20 run, 2 sampai 3 pengamat, keterbacaan niat musuh) tetap terbuka dan menjadi syarat sebelum M5.
+- 29 November 2026: M3 (#20 sampai #26). Ditetapkan: kurva level 10 tingkat, HP +4 per level, 3 perk per tawaran dan tawaran hanya di papan; 18 perk, 25 item (3 terkutuk), slot (jimat 4, tas 3, habis pakai 3), stat efektif = dasar + bonus; toko 4 item dengan stok dari seed turunan, potongan Karisma 5% per poin (maks 30%); kelas, latar belakang, dan portrait sebagai data; lewati cepat selisih 3 level dengan XP 50%; save berversi dengan simpan otomatis tiap action.
+- 29 November 2026: M3, penyetelan ulang tempo. Progresi membuat bot jauh lebih kuat (bot menang 100%, HP per level saja menaikkan kemenangan dari 77% ke 96%), jadi konten contoh wilayah 1 diperberat supaya kesulitan naik bersama kedalaman, bukan di awal: wilayah 14 baris (dari 12); Beruang Buas HP 28 ke 42, serangan 6 ke 10, serang berat 14 ke 22, baru muncul dari baris 6 dengan bobot 6; Penjaga Gerbang HP 44 ke 62, serangan 8 ke 13, serangan fase satu dan dua serta serang beratnya ×1,6 (16 ke 26, 10 ke 16, 18 ke 29); bobot dek tikus dan serigala 7 ke 9, pedagang 1, peti kayu 1, peti besi 1, peti gelap 1. Tikus dan serigala tidak diubah, jadi awal run tetap seperti hasil #19. Hasil 400 run bot: menang 82%, 6,7 battle per run, battle biasa 2,75 giliran (9 dari 10 selesai dalam 4) dan sekitar 25 detik, elite 5,1 giliran, boss 6 giliran, level akhir rata-rata 5,4, 3,3 perk, 3,6 item, toko dikunjungi 0,55 kali per run. `tests/tempo.test.ts` menjaga angka-angka ini, termasuk progresi. Lama satu wilayah diperkirakan 6 menit dengan waktu berpikir bot; target 15 menit untuk pemain nyata tetap perlu dinilai lewat playtest (#19, #38).

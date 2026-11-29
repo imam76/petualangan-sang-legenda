@@ -1,12 +1,16 @@
 import type { SourceKind, StatName, TriggerType } from './effects';
+import type { EquipSlot } from './rules';
 import type { BoardRow, CombatantRef, GameState, Intent, RunOutcome } from './state';
 
 /**
  * Semua hal yang bisa dilakukan pemain. Action adalah data polos supaya bisa
  * disimpan, diulang, dan dikirim lewat jaringan.
  *
- * Di papan hanya `pickCard` yang sah. Begitu kartu monster dipilih, battle
- * dimulai dan hanya action battle (di bawahnya) yang sah sampai battle selesai.
+ * Di papan sah `pickCard` dan mengatur tas (`equip`, `unequip`, `discard`).
+ * Begitu kartu monster dipilih, battle dimulai dan hanya action battle yang sah
+ * sampai battle selesai. Kartu pedagang membuka toko, dan hanya action toko
+ * (dan mengatur tas) yang sah sampai toko ditinggalkan. Selama ada tawaran
+ * perk, satu-satunya yang sah adalah `choosePerk`.
  */
 export type Action =
   | {
@@ -39,6 +43,44 @@ export type Action =
   | {
       /** Akhiri giliran hero; sisa aksi hangus. */
       readonly type: 'endTurn';
+    }
+  | {
+      /** Pilih satu dari perk yang sedang ditawarkan sesudah naik level. */
+      readonly type: 'choosePerk';
+      readonly perkId: string;
+    }
+  | {
+      /** Pasang equipment dari tas; yang terpasang di slot itu pindah ke tas. Tidak di battle. */
+      readonly type: 'equip';
+      readonly itemId: string;
+    }
+  | {
+      /** Lepas equipment ke tas. Tidak di battle, dan tidak untuk item terkutuk. */
+      readonly type: 'unequip';
+      readonly slot: EquipSlot;
+    }
+  | {
+      /** Buang satu item dari tas, jimat, atau inventory. Tidak di battle, dan tidak untuk item terkutuk. */
+      readonly type: 'discard';
+      readonly itemId: string;
+    }
+  | {
+      /** Beli item ke-`index` dari stok toko. */
+      readonly type: 'buy';
+      readonly index: number;
+    }
+  | {
+      /** Beli pemulihan HP di toko. */
+      readonly type: 'buyHeal';
+    }
+  | {
+      /** Hapus kutukan satu item terkutuk milik hero; item itu lenyap. */
+      readonly type: 'buyUncurse';
+      readonly itemId: string;
+    }
+  | {
+      /** Tinggalkan toko: hero pindah ke kolom pedagang dan papan maju. */
+      readonly type: 'leaveShop';
     };
 
 /** Untuk apa sebuah lemparan dadu dipakai. */
@@ -127,6 +169,39 @@ export type GameEvent =
       readonly value: number;
     }
   | { readonly type: 'itemGained'; readonly itemId: string }
+  | { readonly type: 'itemEquipped'; readonly itemId: string; readonly slot: EquipSlot }
+  | { readonly type: 'itemUnequipped'; readonly itemId: string; readonly slot: EquipSlot }
+  | {
+      /** Item meninggalkan hero: dibuang pemain, atau lenyap bersama kutukannya. */
+      readonly type: 'itemRemoved';
+      readonly itemId: string;
+      readonly reason: 'discard' | 'uncursed';
+    }
+  | {
+      /** Naik level: HP maksimum dan HP bertambah, dan satu perk menunggu dipilih. */
+      readonly type: 'levelUp';
+      readonly level: number;
+      readonly maxHp: number;
+      readonly hp: number;
+    }
+  | { readonly type: 'perkOffered'; readonly choices: readonly string[] }
+  | { readonly type: 'perkChosen'; readonly perkId: string }
+  | {
+      /** Monster dilewati cepat (#21): hero menang tanpa battle, dengan XP yang dikurangi. */
+      readonly type: 'battleSkipped';
+      readonly column: number;
+      readonly monsterId: string;
+    }
+  | { readonly type: 'shopOpened'; readonly column: number; readonly stock: readonly string[] }
+  | { readonly type: 'shopClosed' }
+  | { readonly type: 'itemBought'; readonly itemId: string; readonly price: number }
+  | {
+      readonly type: 'shopHealed';
+      readonly amount: number;
+      readonly price: number;
+      readonly hp: number;
+    }
+  | { readonly type: 'coinsSpent'; readonly amount: number; readonly coins: number }
   | {
       /** Inventory penuh, jadi item habis pakai yang baru didapat terbuang. */
       readonly type: 'itemDiscarded';
@@ -237,7 +312,23 @@ export type ActionErrorCode =
   | 'unknown_skill'
   | 'skill_on_cooldown'
   | 'not_enough_actions'
-  | 'item_not_owned';
+  | 'item_not_owned'
+  | 'perk_pending'
+  | 'no_perk_offer'
+  | 'invalid_perk'
+  | 'in_shop'
+  | 'not_in_shop'
+  | 'item_not_carried'
+  | 'cursed'
+  | 'invalid_slot'
+  | 'slot_empty'
+  | 'bag_full'
+  | 'invalid_offer'
+  | 'sold_out'
+  | 'not_enough_coins'
+  | 'no_room'
+  | 'hp_full'
+  | 'not_cursed';
 
 export interface ActionError {
   /** Kode stabil untuk dicek program. */

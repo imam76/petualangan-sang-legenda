@@ -236,6 +236,8 @@ export function describeEvent(event: GameEvent, context: LogContext): LogLine | 
       return line(`+${event.amount} koin.`, 'good');
     case 'xpGained':
       return line(`+${event.amount} XP.`, 'good');
+    case 'levelUp':
+      return line(`Naik ke level ${event.level}! HP maksimum ${event.maxHp}.`, 'good');
     case 'itemGained':
       return line(`Mendapat ${content.item(event.itemId).name}.`, 'good');
     case 'itemDiscarded':

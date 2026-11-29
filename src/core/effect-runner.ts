@@ -1,6 +1,7 @@
 import type { DicePurpose, GameEvent } from './actions';
 import {
   addCoins,
+  addXp,
   applyStatusTo,
   combatantOf,
   dealDamage,
@@ -19,6 +20,7 @@ import {
 import type { ContentIndex } from './content';
 import type { Effect, Occurrence, Rule, SourceKind } from './effects';
 import { HERO_STAT_NAMES } from './effects';
+import { activeItemIds } from './hero';
 import { EFFECT_CHAIN_LIMIT } from './rules';
 import type { CombatantRef } from './state';
 
@@ -62,9 +64,10 @@ function applyEffect(
 ): Occurrence[] {
   const hero = state.hero;
   const produced: Occurrence[] = [];
-  const amountOf = (amount: Parameters<typeof resolveAmount>[1]) =>
+  const amountOf = (amount: Parameters<typeof resolveAmount>[2]) =>
     resolveAmount(
       state,
+      content,
       amount,
       { owner: context.owner, potency: context.potency, purpose: context.purpose },
       events,
@@ -171,6 +174,9 @@ function applyEffect(
     case 'giveItem':
       grantItem(state, content, effect.itemId, events);
       return produced;
+    case 'gainXp':
+      addXp(state, content, amountOf(effect.amount), events);
+      return produced;
   }
 }
 
@@ -204,8 +210,9 @@ interface Source {
 
 /**
  * Pemilik aturan yang ikut sebuah kejadian, dalam urutan tetap. Untuk giliran
- * musuh hanya status musuh itu yang ikut. Selain itu hero: item (urut dari yang
- * pertama didapat), lalu status (urut dari yang pertama terpasang). Urutan
+ * musuh hanya status musuh itu yang ikut. Selain itu hero: item aktif (jimat
+ * urut didapat, lalu equipment terpasang), lalu perk (urut dipilih), lalu
+ * status (urut dari yang pertama terpasang). Urutan
  * inilah yang menentukan siapa menyala lebih dulu saat beberapa aturan cocok.
  */
 function activeSources(
@@ -230,8 +237,11 @@ function activeSources(
     );
   }
   return [
-    ...state.hero.items.map(
+    ...activeItemIds(state.hero).map(
       (id): Source => ({ kind: 'item', id, owner: HERO_REF, rules: content.item(id).rules ?? [] }),
+    ),
+    ...state.hero.perks.map(
+      (id): Source => ({ kind: 'perk', id, owner: HERO_REF, rules: content.perk(id).rules ?? [] }),
     ),
     ...state.hero.statuses.map(
       (status): Source => ({
@@ -246,7 +256,8 @@ function activeSources(
 
 /** Potensi pemilik aturan sekarang, atau `null` kalau ia sudah tidak aktif. Item selalu berpotensi 1. */
 function currentPotency(state: MutableState, source: Source): number | null {
-  if (source.kind === 'item') return state.hero.items.includes(source.id) ? 1 : null;
+  if (source.kind === 'item') return activeItemIds(state.hero).includes(source.id) ? 1 : null;
+  if (source.kind === 'perk') return state.hero.perks.includes(source.id) ? 1 : null;
   const statuses =
     source.owner.side === 'hero'
       ? state.hero.statuses

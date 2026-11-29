@@ -1,10 +1,19 @@
 import type { HeroStart } from '../core';
 
 /**
- * Bekal awal hero: 1 Ramuan di inventory dan empat skill contoh. Sampai
- * kelas (#24) dan latar belakang (#25) ada, semua hero memulai dengan ini.
+ * Hero bawaan untuk test dan simulasi: Petarung berlatar Pedagang Keliling.
+ * Layar buat hero menyusun bekal pemain dengan cara yang sama (kelas, latar
+ * belakang, nama, dan portrait), jadi semua jalur memakai aturan yang satu.
  */
 export const heroStart: HeroStart = {
-  consumables: ['ramuan_penyembuh'],
-  skills: ['tebasan_kuat', 'hantaman_perisai', 'raungan_perang', 'tusukan_berbisa'],
+  name: 'Hero',
+  classId: 'petarung',
+  backgroundId: 'pedagang_keliling',
+  portrait: {
+    skin: 'kulit_sawo',
+    face: 'wajah_bulat',
+    outfit: 'baju_merah',
+    hair: 'rambut_pendek',
+    accessory: 'hiasan_polos',
+  },
 };

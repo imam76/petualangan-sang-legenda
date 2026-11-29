@@ -19,7 +19,19 @@ export const CARD_COLORS = {
   potion: { base: 0x1c4234, band: 0x2c6b52, icon: 0xb9f0d4 },
   shield: { base: 0x203a57, band: 0x325c8a, icon: 0xc0dcf7 },
   coin: { base: 0x4d3f17, band: 0x80691f, icon: 0xf7e2a0 },
+  merchant: { base: 0x143b40, band: 0x23707a, icon: 0xa8ece8 },
+  treasure: { base: 0x3f2a18, band: 0x9a5b2a, icon: 0xf5c08a },
 } as const;
+
+/** Warna per kelangkaan item dan perk. */
+export const RARITY_COLORS = {
+  common: { label: 'Biasa', color: 0xc9c2d6 },
+  rare: { label: 'Langka', color: 0x6db3f2 },
+  legendary: { label: 'Legendaris', color: 0xf2b84b },
+} as const;
+
+/** Warna untuk hal terkutuk. */
+export const CURSE_COLOR = 0xc77dff;
 
 /** Kartu hero bukan kartu papan, jadi warnanya terpisah: ungu keemasan dengan bingkai lavender. */
 export const HERO_CARD_COLORS = {

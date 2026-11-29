@@ -1,15 +1,17 @@
 import type { DicePurpose, GameEvent } from './actions';
-import type { ContentIndex } from './content';
+import { type ContentIndex, slotOf } from './content';
 import { parseDice, rollDice, rollSkillCheck } from './dice';
 import type { Draft } from './draft';
 import type { Amount, HeroStatName } from './effects';
+import { heroStat, weaponDiceOf } from './hero';
 import { nextInt } from './rng';
 import {
-  HERO_WEAPON_DICE,
+  BAG_LIMIT,
   INVENTORY_LIMIT,
   MAX_STATUS_DURATION,
   MAX_STATUS_POTENCY,
   MIN_ATTACK_DAMAGE,
+  RELIC_LIMIT,
   SKILL_CHECK_DICE,
   WEAPON_DICE,
 } from './rules';
@@ -49,9 +51,14 @@ export function foesOf(state: MutableState, ref: CombatantRef): CombatantRef[] {
     .map((enemy) => enemyRef(enemy.slot));
 }
 
-/** Nilai stat hero; musuh tidak punya stat sehingga selalu 0. */
-export function statOf(state: MutableState, ref: CombatantRef, stat: HeroStatName): number {
-  return ref.side === 'hero' ? state.hero.stats[stat] : 0;
+/** Nilai stat efektif hero (termasuk bonus item dan perk); musuh tidak punya stat sehingga selalu 0. */
+export function statOf(
+  state: MutableState,
+  content: ContentIndex,
+  ref: CombatantRef,
+  stat: HeroStatName,
+): number {
+  return ref.side === 'hero' ? heroStat(state.hero, content, stat) : 0;
 }
 
 // Banyaknya efek
@@ -65,29 +72,27 @@ export interface AmountContext {
   readonly purpose: DicePurpose;
 }
 
-/** Dadu senjata hero. Menunggu equipment (#22); sementara selalu dadu awal. */
-export function weaponDice(): string {
-  return HERO_WEAPON_DICE;
-}
-
 /**
  * Hitung banyaknya sebuah efek. Dadu dilempar lewat RNG state dan dicatat
  * sebagai event `diceRolled`. Hasilnya tidak pernah negatif.
  */
 export function resolveAmount(
   state: MutableState,
+  content: ContentIndex,
   amount: Amount,
   context: AmountContext,
   events: GameEvent[],
 ): number {
   if (typeof amount === 'number') return amount;
   if ('perPotency' in amount) return amount.perPotency * context.potency;
-  if ('flat' in amount) return Math.max(0, amount.flat + statOf(state, context.owner, amount.stat));
+  if ('flat' in amount) {
+    return Math.max(0, amount.flat + statOf(state, content, context.owner, amount.stat));
+  }
 
-  const notation = amount.dice === WEAPON_DICE ? weaponDice() : amount.dice;
+  const notation = amount.dice === WEAPON_DICE ? weaponDiceOf(state.hero, content) : amount.dice;
   const spec = parseDice(notation);
   const roll = rollDice(state.rng, spec);
-  const bonus = amount.stat ? statOf(state, context.owner, amount.stat) : 0;
+  const bonus = amount.stat ? statOf(state, content, context.owner, amount.stat) : 0;
   const total = roll.total + bonus;
   events.push({
     type: 'diceRolled',
@@ -106,11 +111,12 @@ export function resolveAmount(
  */
 export function performSkillCheck(
   state: MutableState,
+  content: ContentIndex,
   stat: HeroStatName,
   dc: number,
   events: GameEvent[],
 ): boolean {
-  const modifier = statOf(state, HERO_REF, stat);
+  const modifier = statOf(state, content, HERO_REF, stat);
   const result = rollSkillCheck(state.rng, modifier, dc);
   const spec = parseDice(SKILL_CHECK_DICE);
   events.push({
@@ -295,14 +301,46 @@ export function addCoins(state: MutableState, amount: number, events: GameEvent[
   events.push({ type: 'coinsGained', amount, coins: state.hero.coins });
 }
 
-export function addXp(state: MutableState, amount: number, events: GameEvent[]): void {
-  state.hero.xp += amount;
-  events.push({ type: 'xpGained', amount, xp: state.hero.xp });
+/** Kurangi koin hero. Pemanggil sudah memastikan koinnya cukup. */
+export function spendCoins(state: MutableState, amount: number, events: GameEvent[]): void {
+  state.hero.coins = Math.max(0, state.hero.coins - amount);
+  events.push({ type: 'coinsSpent', amount, coins: state.hero.coins });
 }
 
 /**
- * Beri hero sebuah item. Item habis pakai masuk inventory (terbuang kalau
- * sudah penuh); item lain masuk daftar item pasif.
+ * Tambah XP. Tiap ambang `ProgressionDef.xpToLevel` yang terlewati menaikkan
+ * level satu kali: HP maksimum dan HP bertambah, dan satu poin perk menunggu
+ * dipilih (ditawarkan begitu hero kembali ke papan).
+ */
+export function addXp(
+  state: MutableState,
+  content: ContentIndex,
+  amount: number,
+  events: GameEvent[],
+): void {
+  const hero = state.hero;
+  hero.xp += amount;
+  events.push({ type: 'xpGained', amount, xp: hero.xp });
+
+  const { xpToLevel, hpPerLevel } = content.db.progression;
+  const maxLevel = xpToLevel.length + 1;
+  while (
+    hero.level < maxLevel &&
+    hero.xp >= (xpToLevel[hero.level - 1] ?? Number.POSITIVE_INFINITY)
+  ) {
+    hero.level += 1;
+    hero.maxHp += hpPerLevel;
+    // Hero yang sudah tumbang tidak boleh hidup lagi karena naik level.
+    if (hero.hp > 0) hero.hp += hpPerLevel;
+    hero.perkPoints += 1;
+    events.push({ type: 'levelUp', level: hero.level, maxHp: hero.maxHp, hp: hero.hp });
+  }
+}
+
+/**
+ * Beri hero sebuah item. Item habis pakai masuk inventory; jimat masuk daftar
+ * jimat; equipment langsung dipasang kalau slotnya kosong, kalau tidak masuk
+ * tas. Kalau tempatnya penuh, item terbuang.
  */
 export function grantItem(
   state: MutableState,
@@ -310,11 +348,30 @@ export function grantItem(
   itemId: string,
   events: GameEvent[],
 ): void {
-  if (content.item(itemId).kind !== 'consumable') {
-    state.hero.items.push(itemId);
+  const hero = state.hero;
+  const item = content.item(itemId);
+  const slot = slotOf(item.kind);
+
+  if (item.kind === 'consumable') {
+    if (hero.consumables.length >= INVENTORY_LIMIT) {
+      events.push({ type: 'itemDiscarded', itemId });
+      return;
+    }
+    hero.consumables.push(itemId);
     events.push({ type: 'itemGained', itemId });
-  } else if (state.hero.consumables.length < INVENTORY_LIMIT) {
-    state.hero.consumables.push(itemId);
+  } else if (slot !== null) {
+    if (hero.equipment[slot] === null) {
+      hero.equipment[slot] = itemId;
+      events.push({ type: 'itemGained', itemId });
+      events.push({ type: 'itemEquipped', itemId, slot });
+    } else if (hero.bag.length < BAG_LIMIT) {
+      hero.bag.push(itemId);
+      events.push({ type: 'itemGained', itemId });
+    } else {
+      events.push({ type: 'itemDiscarded', itemId });
+    }
+  } else if (hero.items.length < RELIC_LIMIT) {
+    hero.items.push(itemId);
     events.push({ type: 'itemGained', itemId });
   } else {
     events.push({ type: 'itemDiscarded', itemId });
@@ -461,10 +518,35 @@ export function skipsTurn(
 // Hadiah
 
 /**
- * Selesaikan musuh yang HP-nya 0: catat kekalahannya, beri hadiah (koin, XP,
- * dan drop yang diundi), lalu keluarkan dari battle. Berjalan dalam urutan
- * slot supaya undian drop selalu sama untuk state yang sama. Bala bantuan yang
- * kalah memberi hadiah yang sama dengan musuh utama.
+ * Beri hadiah sebuah monster yang kalah: koin, XP (dikalikan `xpPercent`), dan
+ * drop yang diundi satu per satu. Kemenangan penuh memakai 100 persen;
+ * kemenangan instan (#21) lebih kecil, tetapi tetap memberi minimal 1 XP kalau
+ * monsternya memberi XP.
+ */
+export function grantRewards(
+  state: MutableState,
+  content: ContentIndex,
+  monsterId: string,
+  xpPercent: number,
+  events: GameEvent[],
+): void {
+  const monster = content.monster(monsterId);
+  if (monster.coins > 0) addCoins(state, monster.coins, events);
+  const xp =
+    xpPercent >= 100 || monster.xp === 0
+      ? monster.xp
+      : Math.max(1, Math.floor((monster.xp * xpPercent) / 100));
+  if (xp > 0) addXp(state, content, xp, events);
+  for (const drop of monster.drops ?? []) {
+    if (nextInt(state.rng, 1, 100) <= drop.chance) grantItem(state, content, drop.itemId, events);
+  }
+}
+
+/**
+ * Selesaikan musuh yang HP-nya 0: catat kekalahannya, beri hadiah, lalu
+ * keluarkan dari battle. Berjalan dalam urutan slot supaya undian drop selalu
+ * sama untuk state yang sama. Bala bantuan yang kalah memberi hadiah yang sama
+ * dengan musuh utama.
  */
 export function settleDefeats(
   state: MutableState,
@@ -478,12 +560,6 @@ export function settleDefeats(
     battle.enemies.splice(battle.enemies.indexOf(enemy), 1);
     events.push({ type: 'enemyDefeated', slot: enemy.slot, monsterId: enemy.monsterId });
     state.stats.monstersDefeated += 1;
-
-    const monster = content.monster(enemy.monsterId);
-    if (monster.coins > 0) addCoins(state, monster.coins, events);
-    if (monster.xp > 0) addXp(state, monster.xp, events);
-    for (const drop of monster.drops ?? []) {
-      if (nextInt(state.rng, 1, 100) <= drop.chance) grantItem(state, content, drop.itemId, events);
-    }
+    grantRewards(state, content, enemy.monsterId, 100, events);
   }
 }

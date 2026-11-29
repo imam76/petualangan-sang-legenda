@@ -1,10 +1,19 @@
-import { createGame, GameSession } from './core';
+import {
+  AutoSaver,
+  createGame,
+  GameSession,
+  type GameState,
+  type HeroStart,
+  parseSave,
+} from './core';
 import { heroStart, loadContent } from './data';
+import { LocalStorageSaveStore, loadHeroDraft, storeHeroDraft } from './platform/save-store';
 import { createGameApp } from './render/app';
 import { initAssets, loadAudio, loadBundle } from './render/assets';
 import { SceneManager } from './render/scene';
 import { createBattleScene } from './render/scenes/battle';
 import type { SceneContext, SceneId, SceneNote } from './render/scenes/context';
+import { createCreateScene } from './render/scenes/create';
 import { createLoadingScene } from './render/scenes/loading';
 import { createPlaceholderScene } from './render/scenes/placeholder';
 import { createResultScene } from './render/scenes/result';
@@ -58,22 +67,74 @@ async function start(): Promise<void> {
   let loadProgress = 0;
   const pinnedSeed = seedFromUrl();
 
+  // Simpan otomatis tiap action. Penyimpanan yang gagal hanya dicatat; permainan tetap berjalan.
+  const store = new LocalStorageSaveStore();
+  const saver = new AutoSaver(store, (error) => console.warn('Save gagal ditulis:', error));
+  let hasSave = (await store.read()) !== null;
+  let heroDraft: HeroStart | null = loadHeroDraft();
+  let detachSaver: (() => void) | null = null;
+
+  /** Jadikan `next` run yang berjalan: simpan statusnya, dan simpan tiap langkah berikutnya. */
+  const adopt = (next: GameSession) => {
+    detachSaver?.();
+    session = next;
+    detachSaver = saver.attach(next);
+    next.subscribe((state) => {
+      hasSave = state.phase !== 'ended';
+    });
+  };
+
   const context: SceneContext = {
     goTo: (id) => {
       scenes.goTo(id).catch(showFatalError);
     },
+    content,
     get session() {
       return session;
     },
     pinnedSeed,
-    startNewRun(seed) {
-      const config = {
-        seed: seed ?? pinnedSeed ?? randomSeed(),
-        regionId: firstRegion.id,
-        hero: heroStart,
-      };
-      session = new GameSession(content, createGame(config, content));
-      return session;
+    startNewRun(seed, hero) {
+      const seedToUse = seed ?? pinnedSeed ?? randomSeed();
+      const build = (start: HeroStart) =>
+        createGame({ seed: seedToUse, regionId: firstRegion.id, hero: start }, content);
+      let state: GameState;
+      try {
+        state = build(hero ?? heroDraft ?? heroStart);
+      } catch (error) {
+        // Hero tersimpan yang tidak cocok lagi dengan konten (misalnya sesudah pembaruan): pakai bawaan.
+        console.warn('Hero tersimpan tidak bisa dipakai, memakai hero bawaan:', error);
+        state = build(heroStart);
+      }
+      const next = new GameSession(content, state);
+      adopt(next);
+      // Run baru langsung menggantikan save lama, jadi "Lanjutkan" selalu menuju run terbaru.
+      saver.save(state);
+      hasSave = true;
+      return next;
+    },
+    get hasSave() {
+      return hasSave;
+    },
+    async continueRun() {
+      const result = parseSave(await store.read(), content);
+      if (!result.ok) {
+        // Hanya save yang benar-benar rusak yang dibuang. Save dari versi game lain dibiarkan,
+        // karena mungkin masih bisa dibuka oleh versi yang cocok.
+        if (result.problem === 'corrupt' || result.problem === 'empty') {
+          saver.clear();
+          hasSave = false;
+        }
+        return { ok: false, message: result.message };
+      }
+      adopt(new GameSession(content, result.state));
+      return { ok: true };
+    },
+    get heroDraft() {
+      return heroDraft;
+    },
+    rememberHero(hero) {
+      heroDraft = hero;
+      storeHeroDraft(hero);
     },
     setNote(next) {
       note = next;
@@ -88,11 +149,18 @@ async function start(): Promise<void> {
   if (import.meta.env.DEV) {
     // Untuk memeriksa state dari konsol browser saat pengembangan: __GAME__.session.state
     (globalThis as { __GAME__?: SceneContext }).__GAME__ = context;
+    // Memulai run dari state buatan, untuk memeriksa tampilan pada keadaan tertentu (naik level, toko, tas).
+    (globalThis as { __GAME_LOAD__?: (state: GameState) => void }).__GAME_LOAD__ = (state) => {
+      adopt(new GameSession(content, state));
+      saver.save(state);
+      hasSave = true;
+    };
   }
 
   const scenes = new SceneManager<SceneId>(world, app.ticker, {
     loading: () => createLoadingScene(() => loadProgress),
     title: () => createTitleScene(context),
+    create: () => createCreateScene(context),
     run: () => createRunScene(context),
     battle: () => createBattleScene(context),
     event: () => createPlaceholderScene(context, 'Event', 0x1d1a2e),

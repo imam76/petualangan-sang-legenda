@@ -71,18 +71,29 @@ describe('state awal', () => {
     // 10 baris biasa + 1 baris boss, dikurangi 3 yang sudah terbuka.
     expect(state.board.deck).toHaveLength(8);
     expect(state.hero).toEqual({
+      name: 'Hero',
+      classId: null,
+      backgroundId: null,
+      portrait: null,
       hp: 30,
       maxHp: 30,
       shield: 0,
       coins: 0,
       xp: 0,
+      level: 1,
+      perkPoints: 0,
+      perks: [],
       column: 1,
       stats: { strength: 2, agility: 1, wit: 1, charisma: 1 },
       items: [],
+      equipment: { weapon: null, armor: null, accessory: null },
+      bag: [],
       consumables: [],
       skills: [],
       statuses: [],
     });
+    expect(state.shop).toBeNull();
+    expect(state.perkOffer).toBeNull();
     expect(state.depth).toBe(0);
     expect(state.phase).toBe('exploring');
     expect(state.battle).toBeNull();

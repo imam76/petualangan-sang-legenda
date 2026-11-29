@@ -6,6 +6,7 @@ import {
   enemyRef,
   findEnemy,
   gainShield,
+  grantRewards,
   HERO_REF,
   type MutableState,
   skipsTurn,
@@ -15,6 +16,7 @@ import type { ContentIndex } from './content';
 import { runEffects, runTriggers } from './effect-runner';
 import type { Effect } from './effects';
 import { advanceBoard, endRun } from './flow';
+import { heroSkills } from './hero';
 import { chooseIntent, freeSlot } from './intent';
 import {
   DEFEND_BASE_SHIELD,
@@ -85,6 +87,48 @@ export function previewBattle(
     .filter((enemy): enemy is PendingEnemy => enemy !== null)
     .sort((a, b) => a.slot - b.slot);
   return { main, reinforcements };
+}
+
+/**
+ * Apakah kartu monster di `column` dilewati cepat (#21): hero menang tanpa battle.
+ * Hanya monster biasa tanpa bala bantuan, dan hanya kalau level hero cukup jauh
+ * di atas level monster. Elite dan boss tidak pernah dilewati. Tampilan memakai
+ * fungsi ini juga untuk menandai kartunya di papan.
+ */
+export function isQuickWin(
+  state: Pick<GameState, 'board' | 'hero'>,
+  content: ContentIndex,
+  column: number,
+): boolean {
+  const preview = previewBattle(state, content, column);
+  if (!preview || preview.reinforcements.length > 0) return false;
+  const monster = content.monster(preview.main.monsterId);
+  if (monster.tier !== 'normal') return false;
+  return state.hero.level - monster.level >= content.db.progression.quickWinLevelGap;
+}
+
+/**
+ * Selesaikan kartu monster di `column` tanpa battle: hadiah dengan XP yang
+ * dikurangi, lalu papan maju. Pemanggil sudah memastikan `isQuickWin`.
+ */
+export function resolveQuickWin(
+  state: MutableState,
+  content: ContentIndex,
+  column: number,
+  events: GameEvent[],
+): void {
+  const preview = previewBattle(state, content, column);
+  if (!preview) throw new Error(`resolveQuickWin: kolom ${column} bukan kartu monster`);
+  events.push({ type: 'battleSkipped', column, monsterId: preview.main.monsterId });
+  state.stats.monstersDefeated += 1;
+  grantRewards(
+    state,
+    content,
+    preview.main.monsterId,
+    content.db.progression.quickWinXpPercent,
+    events,
+  );
+  advanceBoard(state, column, events);
 }
 
 /** Tambahkan musuh ke battle di `slot`, urut menurut slot, dengan HP penuh dan niat pertamanya. */
@@ -432,7 +476,10 @@ export function checkBattleAction(
             message: `Hero tidak membawa item habis pakai ${JSON.stringify(action.itemId)}.`,
           };
     case 'useSkill': {
-      if (typeof action.skillId !== 'string' || !state.hero.skills.includes(action.skillId)) {
+      if (
+        typeof action.skillId !== 'string' ||
+        !heroSkills(state.hero, content).includes(action.skillId)
+      ) {
         return {
           code: 'unknown_skill',
           message: `Hero tidak menguasai skill ${JSON.stringify(action.skillId)}.`,

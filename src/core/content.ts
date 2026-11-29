@@ -4,18 +4,28 @@ import {
   EFFECT_TYPES,
   type Effect,
   HERO_STAT_NAMES,
+  type HeroStatName,
   type Rule,
   STAT_NAMES,
+  type StatBonuses,
   TRIGGER_TYPES,
 } from './effects';
-import { POTION_WINDOW, WEAPON_DICE } from './rules';
+import {
+  CLASS_SKILL_COUNT,
+  EQUIP_SLOTS,
+  type EquipSlot,
+  INVENTORY_LIMIT,
+  PORTRAIT_LAYERS,
+  POTION_WINDOW,
+  type PortraitLayer,
+  WEAPON_DICE,
+} from './rules';
 
 /**
  * Skema konten game. Kartu, monster, item, skill, dan wilayah adalah data di
  * `src/data`; file ini mendefinisikan bentuknya dan memeriksa isinya.
  *
- * Skema akan bertambah seiring fitur masuk: level monster (#20), equipment
- * (#22), dan seterusnya.
+ * Skema akan bertambah seiring fitur masuk (cerita di #28, dan seterusnya).
  */
 
 interface DefBase {
@@ -29,7 +39,11 @@ export type CardDef =
   | (DefBase & { readonly kind: 'monster'; readonly monsterId: string })
   | (DefBase & { readonly kind: 'potion'; readonly heal: number })
   | (DefBase & { readonly kind: 'shield'; readonly shield: number })
-  | (DefBase & { readonly kind: 'coin'; readonly coins: number });
+  | (DefBase & { readonly kind: 'coin'; readonly coins: number })
+  /** Membuka toko (#23). */
+  | (DefBase & { readonly kind: 'merchant' })
+  /** Peti harta: memberi satu item yang diundi dari `loot` (#22). */
+  | (DefBase & { readonly kind: 'treasure'; readonly loot: readonly string[] });
 
 export type CardKind = CardDef['kind'];
 
@@ -89,6 +103,11 @@ export interface DropDef {
 
 export interface MonsterDef extends DefBase {
   readonly tier: MonsterTier;
+  /**
+   * Level monster. Hero yang levelnya jauh di atas ini melewati monster biasa
+   * tanpa battle (#21); `ProgressionDef.quickWinLevelGap` menentukan jaraknya.
+   */
+  readonly level: number;
   readonly maxHp: number;
   /** Damage dasar monster; dipakai aksi `attack` yang tidak menulis angkanya sendiri. */
   readonly attack: number;
@@ -102,18 +121,45 @@ export interface MonsterDef extends DefBase {
   readonly patterns: readonly PatternDef[];
 }
 
-export type ItemKind = 'consumable' | 'weapon' | 'armor' | 'accessory';
+/**
+ * - `consumable`: habis pakai, dipakai di battle.
+ * - `relic`: jimat pasif; selalu aktif selama dibawa (slot terbatas).
+ * - `weapon`, `armor`, `accessory`: equipment; aktif hanya saat terpasang, satu per slot.
+ */
+export type ItemKind = 'consumable' | 'relic' | 'weapon' | 'armor' | 'accessory';
 export type ItemRarity = 'common' | 'rare' | 'legendary';
 
-export interface ItemDef extends DefBase {
+export const ITEM_RARITIES = ['common', 'rare', 'legendary'] as const;
+
+/** Slot equipment untuk item `kind` ini, atau `null` kalau bukan equipment. */
+export function slotOf(kind: ItemKind): EquipSlot | null {
+  return (EQUIP_SLOTS as readonly string[]).includes(kind) ? (kind as EquipSlot) : null;
+}
+
+/** Kemampuan pasif yang dimiliki bersama item dan perk. */
+export interface PassiveDef {
+  /** Aturan "saat X terjadi, lakukan Y" yang aktif selama pemiliknya dimiliki. */
+  readonly rules?: readonly Rule[];
+  /** Tambahan stat hero selama pemiliknya dimiliki. */
+  readonly bonuses?: StatBonuses;
+  /** Skill tambahan selama pemiliknya dimiliki. */
+  readonly grantsSkills?: readonly string[];
+}
+
+export interface ItemDef extends DefBase, PassiveDef {
   readonly kind: ItemKind;
   readonly rarity: ItemRarity;
-  /** Harga dasar di pedagang, dalam koin. */
+  /** Harga dasar di pedagang, dalam koin. Harga 0 berarti tidak dijual. */
   readonly price: number;
   /** Keterangan singkat untuk tooltip. */
   readonly description?: string;
-  /** Aturan pasif yang aktif selama hero memiliki item ini. */
-  readonly rules?: readonly Rule[];
+  /** Dadu serang sebuah senjata, misalnya `1d8` atau `1d4+1`. Wajib untuk `weapon`. */
+  readonly weaponDice?: string;
+  /**
+   * Item terkutuk punya untung dan rugi, dan tidak bisa dilepas atau dibuang
+   * sampai kutukannya dihapus di pedagang (item itu ikut lenyap).
+   */
+  readonly cursed?: boolean;
   /**
    * Efek saat item habis pakai dipakai di battle (aksi Item). Hanya mengenai
    * hero sendiri. Item habis pakai masuk inventory, bukan daftar item pasif.
@@ -175,6 +221,72 @@ export interface SkillDef extends DefBase {
   readonly effects: readonly Effect[];
 }
 
+/** Kemampuan pasif yang dipilih saat naik level (#20). */
+export interface PerkDef extends DefBase, PassiveDef {
+  readonly description: string;
+  readonly rarity: ItemRarity;
+  /** Hanya muncul untuk hero berkelas ini; tanpa ini perk berlaku untuk semua kelas. */
+  readonly classId?: string;
+  /** Efek sekali jalan yang langsung berlaku saat perk dipilih, misalnya menambah HP maksimum. */
+  readonly gain?: readonly Effect[];
+}
+
+/** Kelas hero: gaya bermain yang ditentukan data (#24). */
+export interface ClassDef extends DefBase {
+  readonly description: string;
+  readonly maxHp: number;
+  /** Stat awal; stat yang tidak ditulis bernilai 0. */
+  readonly stats: { readonly [K in HeroStatName]?: number };
+  /** Equipment awal per slot. */
+  readonly equipment: { readonly [K in EquipSlot]?: string };
+  /** Item habis pakai di inventory saat run dimulai. */
+  readonly consumables?: readonly string[];
+  /** Tepat `CLASS_SKILL_COUNT` skill. */
+  readonly skills: readonly string[];
+}
+
+/** Latar belakang hero: bonus stat kecil (#25). Pilihan khusus di kartu event menyusul di M4. */
+export interface BackgroundDef extends DefBase {
+  readonly description: string;
+  readonly bonuses: StatBonuses;
+}
+
+/** Satu pilihan pada satu lapis portrait. Tampilannya ditentukan lapisan render lewat `id`. */
+export interface PortraitPartDef extends DefBase {
+  readonly layer: PortraitLayer;
+}
+
+/** Kurva level dan aturan lewati cepat. Semua angka di data supaya mudah disetel. */
+export interface ProgressionDef {
+  /**
+   * XP kumulatif untuk mencapai level 2, 3, dan seterusnya (naik tegas).
+   * Level tertinggi adalah jumlah entri ditambah 1.
+   */
+  readonly xpToLevel: readonly number[];
+  /** HP maksimum (dan HP) yang bertambah tiap naik level. */
+  readonly hpPerLevel: number;
+  /** Jumlah perk yang ditawarkan tiap naik level. */
+  readonly perkChoices: number;
+  /** Selisih level hero di atas monster yang membuat monster biasa dilewati cepat (#21). */
+  readonly quickWinLevelGap: number;
+  /** Persen XP yang didapat dari kemenangan instan. */
+  readonly quickWinXpPercent: number;
+}
+
+/** Aturan toko pedagang (#23). */
+export interface ShopDef {
+  /** Jumlah item yang dijual tiap toko. */
+  readonly stockSize: number;
+  /** HP yang dipulihkan sekali beli, dan harganya. */
+  readonly healAmount: number;
+  readonly healPrice: number;
+  /** Harga menghapus satu kutukan. */
+  readonly uncursePrice: number;
+  /** Potongan harga per poin Karisma, dalam persen harga, dan batas atasnya. */
+  readonly charismaDiscountPercent: number;
+  readonly maxDiscountPercent: number;
+}
+
 export interface DeckEntry {
   readonly cardId: string;
   /** Bobot kemunculan relatif terhadap entri lain di dek yang sama. */
@@ -202,6 +314,12 @@ export interface ContentDb {
   readonly skills: readonly SkillDef[];
   readonly statuses: readonly StatusDef[];
   readonly regions: readonly RegionDef[];
+  readonly perks: readonly PerkDef[];
+  readonly classes: readonly ClassDef[];
+  readonly backgrounds: readonly BackgroundDef[];
+  readonly portraitParts: readonly PortraitPartDef[];
+  readonly progression: ProgressionDef;
+  readonly shop: ShopDef;
 }
 
 /** Batas wajar tiap angka (keduanya termasuk). Tujuannya menangkap salah ketik, bukan membatasi desain. */
@@ -232,6 +350,19 @@ export const CONTENT_LIMITS = {
   effectPerPotency: [1, 9],
   effectPotency: [1, 99],
   effectStatDelta: [-99, 99],
+  monsterLevel: [1, 99],
+  statBonus: [-9, 9],
+  classMaxHp: [1, 999],
+  classStat: [0, 9],
+  xpThreshold: [1, 99999],
+  hpPerLevel: [0, 99],
+  perkChoices: [1, 5],
+  quickWinLevelGap: [1, 99],
+  quickWinXpPercent: [0, 100],
+  shopStockSize: [1, 8],
+  shopHealAmount: [1, 99],
+  shopPrice: [0, 999],
+  shopDiscountPercent: [0, 100],
 } as const satisfies Record<string, readonly [number, number]>;
 
 export interface ContentIssue {
@@ -248,6 +379,8 @@ const CARD_KIND_SET: Record<CardKind, true> = {
   potion: true,
   shield: true,
   coin: true,
+  merchant: true,
+  treasure: true,
 };
 
 /**
@@ -303,9 +436,15 @@ export function validateContent(content: ContentDb): ContentIssue[] {
   checkBase('skills', content.skills);
   checkBase('statuses', content.statuses);
   checkBase('regions', content.regions);
+  checkBase('perks', content.perks);
+  checkBase('classes', content.classes);
+  checkBase('backgrounds', content.backgrounds);
+  checkBase('portraitParts', content.portraitParts);
 
   const statusIds = new Set(content.statuses.map((status) => status.id));
   const itemIds = new Set(content.items.map((item) => item.id));
+  const skillIds = new Set(content.skills.map((skill) => skill.id));
+  const classIds = new Set(content.classes.map((def) => def.id));
 
   /**
    * Periksa daftar aturan sebuah status atau item. `perPotency` hanya masuk
@@ -428,6 +567,9 @@ export function validateContent(content: ContentDb): ContentIssue[] {
       case 'gainCoins':
         checkAmount(effect.amount, CONTENT_LIMITS.effectCoins);
         break;
+      case 'gainXp':
+        checkAmount(effect.amount, CONTENT_LIMITS.effectCoins);
+        break;
       case 'modifyStat':
         if (!(STAT_NAMES as readonly string[]).includes(effect.stat)) {
           issues.push({
@@ -522,6 +664,7 @@ export function validateContent(content: ContentDb): ContentIssue[] {
 
   content.monsters.forEach((monster, index) => {
     const where = at('monsters', index, monster);
+    checkRange(where, 'level', monster.level, CONTENT_LIMITS.monsterLevel);
     checkRange(where, 'maxHp', monster.maxHp, CONTENT_LIMITS.monsterMaxHp);
     checkRange(where, 'attack', monster.attack, CONTENT_LIMITS.monsterAttack);
     checkRange(where, 'xp', monster.xp, CONTENT_LIMITS.monsterXp);
@@ -618,13 +761,63 @@ export function validateContent(content: ContentDb): ContentIssue[] {
       case 'coin':
         checkRange(where, 'coins', card.coins, CONTENT_LIMITS.cardCoins);
         break;
+      case 'merchant':
+        break;
+      case 'treasure': {
+        const loot: unknown = card.loot;
+        if (!Array.isArray(loot) || loot.length === 0) {
+          issues.push({ where, message: 'loot harus berisi minimal satu item' });
+          break;
+        }
+        card.loot.forEach((itemId, lootIndex) => {
+          if (!itemIds.has(itemId)) {
+            issues.push({
+              where,
+              message: `loot[${lootIndex}] merujuk item yang tidak ada: ${JSON.stringify(itemId)}`,
+            });
+          }
+        });
+        break;
+      }
     }
   });
+
+  /** Periksa tambahan stat dan skill yang dibawa item atau perk. */
+  const checkPassive = (where: string, passive: PassiveDef) => {
+    if (passive.bonuses !== undefined) {
+      for (const [stat, value] of Object.entries(passive.bonuses)) {
+        if (!(HERO_STAT_NAMES as readonly string[]).includes(stat)) {
+          issues.push({
+            where,
+            message: `bonuses.${stat} bukan stat hero (yang sah: ${HERO_STAT_NAMES.join(', ')})`,
+          });
+        } else {
+          checkRange(where, `bonuses.${stat}`, value, CONTENT_LIMITS.statBonus);
+          if (value === 0) issues.push({ where, message: `bonuses.${stat} tidak boleh 0` });
+        }
+      }
+    }
+    (passive.grantsSkills ?? []).forEach((skillId, skillIndex) => {
+      if (!skillIds.has(skillId)) {
+        issues.push({
+          where,
+          message: `grantsSkills[${skillIndex}] merujuk skill yang tidak ada: ${JSON.stringify(skillId)}`,
+        });
+      }
+    });
+  };
 
   content.items.forEach((item, index) => {
     const where = at('items', index, item);
     checkRange(where, 'price', item.price, CONTENT_LIMITS.itemPrice);
+    if (!(ITEM_RARITIES as readonly string[]).includes(item.rarity)) {
+      issues.push({
+        where,
+        message: `rarity tidak dikenal: ${JSON.stringify(item.rarity)} (yang sah: ${ITEM_RARITIES.join(', ')})`,
+      });
+    }
     if (item.rules !== undefined) checkRules(where, item.rules, false);
+    checkPassive(where, item);
     if (item.use !== undefined) {
       if (item.kind !== 'consumable') {
         issues.push({
@@ -642,7 +835,218 @@ export function validateContent(content: ContentDb): ContentIssue[] {
     } else if (item.kind === 'consumable') {
       issues.push({ where, message: 'item habis pakai harus punya use (efek saat dipakai)' });
     }
+
+    if (item.kind === 'weapon') {
+      if (item.weaponDice === undefined) {
+        issues.push({ where, message: 'senjata harus punya weaponDice, misalnya "1d8"' });
+      } else {
+        const problem = diceProblem(item.weaponDice);
+        if (problem) issues.push({ where, message: `weaponDice: ${problem}` });
+      }
+    } else if (item.weaponDice !== undefined) {
+      issues.push({
+        where,
+        message: `weaponDice hanya berlaku untuk senjata, tetapi kind-nya ${item.kind}`,
+      });
+    }
+    if (item.kind === 'consumable' && item.cursed === true) {
+      issues.push({ where, message: 'item habis pakai tidak bisa terkutuk' });
+    }
+    if (
+      item.kind === 'relic' &&
+      item.rules === undefined &&
+      item.bonuses === undefined &&
+      item.grantsSkills === undefined
+    ) {
+      issues.push({
+        where,
+        message: 'jimat harus punya minimal satu dari rules, bonuses, atau grantsSkills',
+      });
+    }
   });
+
+  content.perks.forEach((perk, index) => {
+    const where = at('perks', index, perk);
+    if (typeof perk.description !== 'string' || perk.description.trim() === '') {
+      issues.push({ where, message: 'description tidak boleh kosong' });
+    }
+    if (!(ITEM_RARITIES as readonly string[]).includes(perk.rarity)) {
+      issues.push({
+        where,
+        message: `rarity tidak dikenal: ${JSON.stringify(perk.rarity)} (yang sah: ${ITEM_RARITIES.join(', ')})`,
+      });
+    }
+    if (perk.classId !== undefined && !classIds.has(perk.classId)) {
+      issues.push({
+        where,
+        message: `classId merujuk kelas yang tidak ada: ${JSON.stringify(perk.classId)}`,
+      });
+    }
+    if (perk.rules !== undefined) checkRules(where, perk.rules, false);
+    checkPassive(where, perk);
+    (perk.gain ?? []).forEach((effect, effectIndex) => {
+      checkEffect(where, `gain[${effectIndex}]`, effect, false, false);
+    });
+    if (
+      perk.rules === undefined &&
+      perk.gain === undefined &&
+      perk.bonuses === undefined &&
+      perk.grantsSkills === undefined
+    ) {
+      issues.push({
+        where,
+        message: 'perk harus punya minimal satu dari rules, gain, bonuses, atau grantsSkills',
+      });
+    }
+  });
+
+  const itemsById = new Map(content.items.map((item) => [item.id, item]));
+
+  content.classes.forEach((cls, index) => {
+    const where = at('classes', index, cls);
+    if (typeof cls.description !== 'string' || cls.description.trim() === '') {
+      issues.push({ where, message: 'description tidak boleh kosong' });
+    }
+    checkRange(where, 'maxHp', cls.maxHp, CONTENT_LIMITS.classMaxHp);
+    for (const [stat, value] of Object.entries(cls.stats)) {
+      if (!(HERO_STAT_NAMES as readonly string[]).includes(stat)) {
+        issues.push({ where, message: `stats.${stat} bukan stat hero` });
+      } else {
+        checkRange(where, `stats.${stat}`, value, CONTENT_LIMITS.classStat);
+      }
+    }
+    if (!Array.isArray(cls.skills) || cls.skills.length !== CLASS_SKILL_COUNT) {
+      issues.push({
+        where,
+        message: `skills harus berisi tepat ${CLASS_SKILL_COUNT} skill, tetapi isinya ${Array.isArray(cls.skills) ? cls.skills.length : 'bukan daftar'}`,
+      });
+    } else {
+      cls.skills.forEach((skillId, skillIndex) => {
+        if (!skillIds.has(skillId)) {
+          issues.push({
+            where,
+            message: `skills[${skillIndex}] merujuk skill yang tidak ada: ${JSON.stringify(skillId)}`,
+          });
+        }
+      });
+      if (new Set(cls.skills).size !== cls.skills.length) {
+        issues.push({ where, message: 'skills tidak boleh memuat skill yang sama dua kali' });
+      }
+    }
+    for (const [slot, itemId] of Object.entries(cls.equipment)) {
+      const item = itemsById.get(itemId);
+      if (!(EQUIP_SLOTS as readonly string[]).includes(slot)) {
+        issues.push({
+          where,
+          message: `equipment.${slot} bukan slot equipment (yang sah: ${EQUIP_SLOTS.join(', ')})`,
+        });
+      } else if (!item) {
+        issues.push({
+          where,
+          message: `equipment.${slot} merujuk item yang tidak ada: ${JSON.stringify(itemId)}`,
+        });
+      } else if (item.kind !== slot) {
+        issues.push({
+          where,
+          message: `equipment.${slot} harus item ${slot}, tetapi ${JSON.stringify(itemId)} berjenis ${item.kind}`,
+        });
+      } else if (item.cursed === true) {
+        issues.push({ where, message: `equipment.${slot} tidak boleh item terkutuk` });
+      }
+    }
+    const consumables = cls.consumables ?? [];
+    if (consumables.length > INVENTORY_LIMIT) {
+      issues.push({
+        where,
+        message: `consumables tidak boleh lebih dari ${INVENTORY_LIMIT} (batas inventory), tetapi isinya ${consumables.length}`,
+      });
+    }
+    consumables.forEach((itemId, itemIndex) => {
+      const item = itemsById.get(itemId);
+      if (!item) {
+        issues.push({
+          where,
+          message: `consumables[${itemIndex}] merujuk item yang tidak ada: ${JSON.stringify(itemId)}`,
+        });
+      } else if (item.kind !== 'consumable') {
+        issues.push({
+          where,
+          message: `consumables[${itemIndex}] harus item habis pakai, tetapi ${JSON.stringify(itemId)} berjenis ${item.kind}`,
+        });
+      }
+    });
+  });
+
+  content.backgrounds.forEach((background, index) => {
+    const where = at('backgrounds', index, background);
+    if (typeof background.description !== 'string' || background.description.trim() === '') {
+      issues.push({ where, message: 'description tidak boleh kosong' });
+    }
+    checkPassive(where, { bonuses: background.bonuses });
+  });
+
+  content.portraitParts.forEach((part, index) => {
+    const where = at('portraitParts', index, part);
+    if (!(PORTRAIT_LAYERS as readonly string[]).includes(part.layer)) {
+      issues.push({
+        where,
+        message: `layer tidak dikenal: ${JSON.stringify(part.layer)} (yang sah: ${PORTRAIT_LAYERS.join(', ')})`,
+      });
+    }
+  });
+  for (const layer of PORTRAIT_LAYERS) {
+    if (!content.portraitParts.some((part) => part.layer === layer)) {
+      issues.push({
+        where: 'portraitParts',
+        message: `lapis portrait "${layer}" tidak punya satu pilihan pun`,
+      });
+    }
+  }
+
+  {
+    const where = 'progression';
+    const { xpToLevel, hpPerLevel, perkChoices, quickWinLevelGap, quickWinXpPercent } =
+      content.progression;
+    if (!Array.isArray(xpToLevel) || xpToLevel.length === 0) {
+      issues.push({ where, message: 'xpToLevel harus berisi minimal satu angka' });
+    } else {
+      xpToLevel.forEach((xp, xpIndex) => {
+        checkRange(where, `xpToLevel[${xpIndex}]`, xp, CONTENT_LIMITS.xpThreshold);
+        const previous = xpToLevel[xpIndex - 1];
+        if (previous !== undefined && xp <= previous) {
+          issues.push({
+            where,
+            message: `xpToLevel[${xpIndex}] (${xp}) harus lebih besar dari sebelumnya (${previous})`,
+          });
+        }
+      });
+    }
+    checkRange(where, 'hpPerLevel', hpPerLevel, CONTENT_LIMITS.hpPerLevel);
+    checkRange(where, 'perkChoices', perkChoices, CONTENT_LIMITS.perkChoices);
+    checkRange(where, 'quickWinLevelGap', quickWinLevelGap, CONTENT_LIMITS.quickWinLevelGap);
+    checkRange(where, 'quickWinXpPercent', quickWinXpPercent, CONTENT_LIMITS.quickWinXpPercent);
+  }
+
+  {
+    const where = 'shop';
+    const shop = content.shop;
+    checkRange(where, 'stockSize', shop.stockSize, CONTENT_LIMITS.shopStockSize);
+    checkRange(where, 'healAmount', shop.healAmount, CONTENT_LIMITS.shopHealAmount);
+    checkRange(where, 'healPrice', shop.healPrice, CONTENT_LIMITS.shopPrice);
+    checkRange(where, 'uncursePrice', shop.uncursePrice, CONTENT_LIMITS.shopPrice);
+    checkRange(
+      where,
+      'charismaDiscountPercent',
+      shop.charismaDiscountPercent,
+      CONTENT_LIMITS.shopDiscountPercent,
+    );
+    checkRange(
+      where,
+      'maxDiscountPercent',
+      shop.maxDiscountPercent,
+      CONTENT_LIMITS.shopDiscountPercent,
+    );
+  }
 
   const checkFraction = (where: string, field: string, value: number | undefined) => {
     if (value === undefined) return;
@@ -804,11 +1208,15 @@ export function validateContent(content: ContentDb): ContentIssue[] {
         const card = cardsById.get(entry.cardId);
         return card ? [{ card, fromRow: entry.fromRow ?? 0 }] : [];
       });
-      if (!known.some(({ card, fromRow }) => fromRow === 0 && tierOf(card) === null)) {
+      if (
+        !known.some(
+          ({ card, fromRow }) => fromRow === 0 && tierOf(card) === null && card.kind !== 'merchant',
+        )
+      ) {
         issues.push({
           where,
           message:
-            'deck harus memuat minimal satu kartu selain elite dan boss yang boleh muncul sejak baris 0',
+            'deck harus memuat minimal satu kartu selain elite, boss, dan pedagang yang boleh muncul sejak baris 0',
         });
       }
       if (!known.some(({ card, fromRow }) => card.kind === 'potion' && fromRow < POTION_WINDOW)) {
@@ -867,6 +1275,10 @@ export interface ContentIndex {
   skill(id: string): SkillDef;
   status(id: string): StatusDef;
   region(id: string): RegionDef;
+  perk(id: string): PerkDef;
+  class(id: string): ClassDef;
+  background(id: string): BackgroundDef;
+  portraitPart(id: string): PortraitPartDef;
 }
 
 /**
@@ -895,5 +1307,9 @@ export function indexContent(db: ContentDb): ContentIndex {
     skill: lookup('skill', db.skills),
     status: lookup('status', db.statuses),
     region: lookup('wilayah', db.regions),
+    perk: lookup('perk', db.perks),
+    class: lookup('kelas', db.classes),
+    background: lookup('latar belakang', db.backgrounds),
+    portraitPart: lookup('bagian portrait', db.portraitParts),
   };
 }

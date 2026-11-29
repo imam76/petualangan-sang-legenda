@@ -12,11 +12,28 @@ import {
   type StatusDef,
   validateContent,
 } from './content';
+import { fixturePortraitParts, fixtureProgression, fixtureShop } from './test-fixtures';
 
 /** Monster paling sederhana yang sah; test menimpa bagian yang diuji. */
 const monster = (
   def: Pick<MonsterDef, 'id' | 'name' | 'tier' | 'maxHp' | 'attack'> & Partial<MonsterDef>,
-): MonsterDef => ({ xp: 1, coins: 1, patterns: [{ sequence: [{ kind: 'attack' }] }], ...def });
+): MonsterDef => ({
+  level: 1,
+  xp: 1,
+  coins: 1,
+  patterns: [{ sequence: [{ kind: 'attack' }] }],
+  ...def,
+});
+
+/** Bagian konten yang tidak dibahas test ini; cukup agar konten sah. */
+const baseline = {
+  perks: [],
+  classes: [],
+  backgrounds: [],
+  portraitParts: fixturePortraitParts,
+  progression: fixtureProgression,
+  shop: fixtureShop,
+} satisfies Partial<ContentDb>;
 
 /** Skill yang sah untuk `target`-nya: efeknya menyasar yang cocok. */
 const skill = (
@@ -71,6 +88,7 @@ function validContent(): ContentDb {
     ],
     skills: [skill({ id: 'tebas', name: 'Tebas', actionCost: 1, cooldown: 2, target: 'enemy' })],
     statuses: [],
+    ...baseline,
     regions: [
       {
         id: 'hutan',
@@ -236,9 +254,19 @@ describe('validateContent', () => {
         { id: 'perisai', name: 'Perisai', kind: 'shield', shield: Number.NaN },
         { id: 'koin', name: 'Koin', kind: 'coin', coins: 100000 },
       ],
-      items: [{ id: 'pedang', name: 'Pedang', kind: 'weapon', rarity: 'common', price: -1 }],
+      items: [
+        {
+          id: 'pedang',
+          name: 'Pedang',
+          kind: 'weapon',
+          weaponDice: '1d6',
+          rarity: 'common',
+          price: -1,
+        },
+      ],
       skills: [skill({ id: 'tebas', name: 'Tebas', actionCost: 3, cooldown: -1, target: 'enemy' })],
       statuses: [],
+      ...baseline,
       regions: [
         {
           ...region,
@@ -313,7 +341,8 @@ describe('validateContent', () => {
   });
 
   test('dek harus punya kartu selain elite yang boleh muncul sejak baris 0', () => {
-    const message = 'minimal satu kartu selain elite dan boss yang boleh muncul sejak baris 0';
+    const message =
+      'minimal satu kartu selain elite, boss, dan pedagang yang boleh muncul sejak baris 0';
 
     const onlyEliteAtStart = validateContent(
       withDeck([

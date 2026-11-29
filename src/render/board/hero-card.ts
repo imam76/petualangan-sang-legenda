@@ -1,9 +1,10 @@
 import { Container, Graphics, Rectangle, type Text } from 'pixi.js';
 import type { HeroState } from '../../core';
 import type { Animator } from '../animator';
+import { PortraitView } from '../portrait';
 import { CARD_COLORS, COLORS, HERO_CARD_COLORS } from '../theme';
 import { createLabel } from '../ui';
-import { drawHeroToken, drawIcon } from './icons';
+import { drawIcon } from './icons';
 
 export const HERO_CARD_WIDTH = 220;
 export const HERO_CARD_HEIGHT = 164;
@@ -31,6 +32,7 @@ export class HeroCardView {
   readonly #hpText: Text;
   readonly #hpFill = new Graphics();
   readonly #shieldText: Text;
+  readonly #portrait = new PortraitView(38);
   /** Skala dasar dari penekanan singkat (`bump`), terpisah dari skala seretan. */
   #bump = 0;
   #dragging = false;
@@ -56,14 +58,9 @@ export class HeroCardView {
     const kind = createLabel('HERO', { size: 22, bold: true, letterSpacing: 3 });
     kind.position.set(0, -HALF_H + BAND_HEIGHT / 2);
 
-    const portrait = new Graphics()
-      .circle(0, 0, 38)
-      .fill(COLORS.panel)
-      .stroke({ color: colors.icon, width: 4 });
-    portrait.position.set(-66, 20);
-    const figure = drawHeroToken(colors.icon, COLORS.panel);
-    figure.scale.set(0.72);
-    figure.position.set(-66, 24);
+    this.#portrait.view.position.set(-66, 20);
+    const portraitRing = new Graphics().circle(0, 0, 38).stroke({ color: colors.icon, width: 4 });
+    portraitRing.position.set(-66, 20);
 
     const hpTrack = new Graphics()
       .roundRect(HP_BAR.x, HP_BAR.y, HP_BAR.width, HP_BAR.height, 6)
@@ -83,8 +80,8 @@ export class HeroCardView {
       band,
       border,
       kind,
-      portrait,
-      figure,
+      this.#portrait.view,
+      portraitRing,
       hpTrack,
       this.#hpFill,
       this.#hpText,
@@ -101,6 +98,7 @@ export class HeroCardView {
 
   /** Samakan HP dan Perisai dengan state. */
   sync(hero: HeroState): void {
+    this.#portrait.set(hero.portrait);
     this.#hpText.text = `HP ${hero.hp} / ${hero.maxHp}`;
     fitBefore(this.#hpText, TEXT_RIGHT);
     this.#hpFill.clear();

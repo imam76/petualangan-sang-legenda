@@ -34,6 +34,7 @@ export function createResultScene(context: SceneContext): Scene {
   subtitle.position.set(centerX, 320);
 
   const summaryLines = [
+    `${state.hero.name}, level ${state.hero.level}  ·  ${state.hero.perks.length} perk`,
     `Kartu diambil: ${state.stats.cardsTaken}`,
     `Monster dikalahkan: ${state.stats.monstersDefeated}`,
     `Koin: ${state.hero.coins}`,
@@ -41,21 +42,21 @@ export function createResultScene(context: SceneContext): Scene {
   ];
   const summary = summaryLines.map((line, index) => {
     const label = createLabel(line, { size: 50 });
-    label.position.set(centerX, 440 + index * 72);
+    label.position.set(centerX, 430 + index * 66);
     return label;
   });
 
   const seed = createLabel(`Seed: ${state.seed}`, { size: 38, color: COLORS.textMuted });
-  seed.position.set(centerX, 760);
+  seed.position.set(centerX, 790);
 
   const again = createButton('Main lagi', () => context.goTo('title'));
-  again.position.set(centerX - 250, 900);
+  again.position.set(centerX - 250, 930);
 
   const replay = createButton('Ulangi seed ini', () => {
     context.startNewRun(state.seed);
     context.goTo('run');
   });
-  replay.position.set(centerX + 250, 900);
+  replay.position.set(centerX + 250, 930);
 
   view.addChild(
     createBackdrop(won ? 0x16261c : 0x2a1618),

@@ -51,6 +51,7 @@ export const EFFECT_TYPES = [
   'applyStatus',
   'removeStatus',
   'giveItem',
+  'gainXp',
 ] as const;
 
 /**
@@ -106,7 +107,9 @@ export type Effect =
       readonly status: string;
       readonly target?: EffectTarget;
     }
-  | { readonly type: 'giveItem'; readonly itemId: string };
+  | { readonly type: 'giveItem'; readonly itemId: string }
+  /** Tambah XP hero; naik level diurus seperti XP dari battle. Dipakai event dan perk. */
+  | { readonly type: 'gainXp'; readonly amount: Amount };
 
 export const TRIGGER_TYPES = [
   'turnStart',
@@ -152,5 +155,12 @@ export type Occurrence =
       readonly type: Exclude<TriggerType, 'cardTaken' | 'turnStart' | 'turnEnd' | 'attack'>;
     };
 
-/** Pemilik aturan yang sedang aktif: item yang dimiliki hero atau status yang menempel padanya. */
-export type SourceKind = 'item' | 'status';
+/** Pemilik aturan yang sedang aktif: item atau perk yang dimiliki hero, atau status yang menempel padanya. */
+export type SourceKind = 'item' | 'perk' | 'status';
+
+/**
+ * Tambahan stat yang berlaku selama pemiliknya (item terpasang atau perk) dimiliki.
+ * Dihitung saat dibutuhkan dan tidak mengubah stat dasar hero, jadi melepas item
+ * mengembalikan stat persis seperti semula. Nilai negatif boleh (item terkutuk).
+ */
+export type StatBonuses = { readonly [K in HeroStatName]?: number };

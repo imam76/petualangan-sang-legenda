@@ -1,8 +1,12 @@
 import type { HeroStatName } from './effects';
 import type { RngState } from './rng';
+import type { EquipSlot, PortraitLayer } from './rules';
 
-/** `battle`: hero sedang melawan monster; papan berhenti sampai battle selesai. */
-export type GamePhase = 'exploring' | 'battle' | 'ended';
+/**
+ * - `battle`: hero sedang melawan monster; papan berhenti sampai battle selesai.
+ * - `shop`: hero sedang di toko pedagang; papan berhenti sampai toko ditinggalkan.
+ */
+export type GamePhase = 'exploring' | 'battle' | 'shop' | 'ended';
 export type RunOutcome = 'won' | 'lost';
 
 /**
@@ -33,22 +37,46 @@ export interface ActiveStatus {
 /** Nilai keempat stat hero. */
 export type HeroStats = { readonly [K in HeroStatName]: number };
 
+/** Equipment yang sedang dipasang; `null` berarti slotnya kosong. */
+export type Equipment = { readonly [K in EquipSlot]: string | null };
+
+/** Pilihan pada tiap lapis portrait hero: id `PortraitPartDef`. */
+export type Portrait = { readonly [K in PortraitLayer]: string };
+
 export interface HeroState {
+  /** Nama yang dipilih pemain di layar buat hero. */
+  readonly name: string;
+  /** Kelas dan latar belakang hero; `null` untuk hero tanpa kelas (test dan simulasi lama). */
+  readonly classId: string | null;
+  readonly backgroundId: string | null;
+  /** Tampilan portrait; `null` kalau belum dipilih. */
+  readonly portrait: Portrait | null;
   readonly hp: number;
   readonly maxHp: number;
   /** Poin yang menyerap damage sebelum HP. */
   readonly shield: number;
   readonly coins: number;
-  /** Pengalaman dari battle; naik level masuk lewat #20. */
+  /** Total pengalaman run ini. Level mengikuti `ProgressionDef.xpToLevel`. */
   readonly xp: number;
+  /** Mulai dari 1. */
+  readonly level: number;
+  /** Naik level yang perknya belum dipilih (termasuk yang sedang ditawarkan). */
+  readonly perkPoints: number;
+  /** Id perk yang sudah dipilih, urut dari yang pertama. Aturan perk ikut aktif selama dimiliki. */
+  readonly perks: readonly string[];
   /** Kolom papan yang ditempati hero. */
   readonly column: number;
+  /** Stat dasar; tambahan dari item terpasang dan perk dihitung terpisah (`heroStat` di `hero.ts`). */
   readonly stats: HeroStats;
-  /** Id item pasif yang dimiliki, urut dari yang pertama didapat. Aturan item ikut aktif selama dimiliki. */
+  /** Id jimat (item pasif) yang dibawa, urut dari yang pertama didapat; paling banyak `RELIC_LIMIT`. Selalu aktif. */
   readonly items: readonly string[];
+  /** Senjata, zirah, dan aksesori yang terpasang. Hanya yang terpasang yang aktif. */
+  readonly equipment: Equipment;
+  /** Equipment cadangan (paling banyak `BAG_LIMIT`), urut dari yang pertama didapat. Tidak aktif. */
+  readonly bag: readonly string[];
   /** Item habis pakai di inventory (paling banyak `INVENTORY_LIMIT`), urut dari yang pertama didapat. */
   readonly consumables: readonly string[];
-  /** Id skill yang dikuasai hero; dipakai di battle. */
+  /** Id skill dasar hero (dari kelas); skill dari item dan perk ditambahkan saat dihitung. */
   readonly skills: readonly string[];
   /** Status yang menempel, urut dari yang pertama terpasang. */
   readonly statuses: readonly ActiveStatus[];
@@ -121,6 +149,19 @@ export interface BattleState {
   readonly reinforcements: readonly PendingEnemy[];
 }
 
+/** Satu item yang dijual toko. Harganya dihitung saat dilihat (potongan Karisma bisa berubah). */
+export interface ShopStockItem {
+  readonly itemId: string;
+  readonly sold: boolean;
+}
+
+/** Toko yang sedang dibuka (`phase` `shop`). Stoknya ditetapkan saat toko dibuka dan tidak berubah. */
+export interface ShopState {
+  /** Kolom kartu pedagang; hero pindah ke sini saat toko ditinggalkan. */
+  readonly column: number;
+  readonly stock: readonly ShopStockItem[];
+}
+
 /** Catatan untuk ringkasan di layar hasil. */
 export interface RunStats {
   readonly cardsTaken: number;
@@ -147,5 +188,12 @@ export interface GameState {
   readonly board: BoardState;
   /** Terisi selama `phase` adalah `battle`, dan hanya saat itu. */
   readonly battle: BattleState | null;
+  /** Terisi selama `phase` adalah `shop`, dan hanya saat itu. */
+  readonly shop: ShopState | null;
+  /**
+   * Perk yang sedang ditawarkan sesudah naik level. Selama terisi, satu-satunya
+   * action yang sah adalah memilih salah satunya.
+   */
+  readonly perkOffer: readonly string[] | null;
   readonly stats: RunStats;
 }

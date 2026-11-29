@@ -204,8 +204,8 @@ describe('boss Penjaga Gerbang (#15)', () => {
   });
 });
 
-describe('empat skill contoh (#16)', () => {
-  const heroSkills = heroStart.skills ?? [];
+describe('empat skill contoh (#16), kini milik kelas Petarung (#24)', () => {
+  const heroSkills = content.class('petarung').skills;
 
   test('hero memulai dengan empat skill dan satu Ramuan', () => {
     expect(heroSkills).toEqual([
@@ -214,7 +214,7 @@ describe('empat skill contoh (#16)', () => {
       'raungan_perang',
       'tusukan_berbisa',
     ]);
-    expect(heroStart.consumables).toEqual(['ramuan_penyembuh']);
+    expect(content.class('petarung').consumables).toEqual(['ramuan_penyembuh']);
     const state = createGame(
       { seed: 's', regionId: firstRegion?.id ?? '', hero: heroStart },
       content,
@@ -319,7 +319,8 @@ describe('pertarungan nyata dengan konten asli', () => {
     // Run bisa menang dan bisa kalah.
     expect(won).toBeGreaterThan(0);
     expect(lost).toBeGreaterThan(0);
-  });
+    // Seribu run penuh dengan pemeriksaan di tiap langkah memakan beberapa detik; batas bawaan 5 detik terlalu mepet.
+  }, 60_000);
 
   test('createRng dari seed yang sama tetap dipakai: dua run identik menghasilkan event identik', () => {
     const play = () => {

@@ -3,12 +3,17 @@ import {
   applyAction,
   type ContentIndex,
   createGame,
+  diceRange,
   type GameEvent,
   type GameState,
   type HeroStart,
+  type ItemDef,
   intentDamage,
   legalActions,
+  parseDice,
   previewBattle,
+  slotOf,
+  stockPrice,
 } from '../src/core';
 
 /**
@@ -78,6 +83,11 @@ function scoreCard(state: GameState, content: ContentIndex, column: number): num
       return 3;
     case 'coin':
       return 2;
+    case 'merchant':
+      // Pedagang hanya berguna kalau ada koin untuk dibelanjakan.
+      return state.hero.coins >= 15 ? 4 : 1;
+    case 'treasure':
+      return 3.5;
     case 'monster': {
       const preview = previewBattle(state, content, column);
       if (!preview) return Number.NEGATIVE_INFINITY;
@@ -95,7 +105,86 @@ function scoreCard(state: GameState, content: ContentIndex, column: number): num
   }
 }
 
+const RARITY_RANK = { common: 1, rare: 2, legendary: 3 } as const;
+
+/** Nilai kasar sebuah item untuk bot: rata-rata dadu untuk senjata, kelangkaan untuk lainnya. */
+function gearScore(content: ContentIndex, itemId: string): number {
+  const item: ItemDef = content.item(itemId);
+  if (item.cursed) return -10;
+  if (item.kind === 'weapon' && item.weaponDice) {
+    const { min, max } = diceRange(parseDice(item.weaponDice));
+    return (min + max) / 2;
+  }
+  const bonus = Object.values(item.bonuses ?? {}).reduce((sum, value) => sum + value, 0);
+  return RARITY_RANK[item.rarity] * 2 + bonus + (item.rules ? 1 : 0);
+}
+
+/** Pasang equipment di tas yang lebih baik dari yang terpasang. */
+function chooseGearAction(state: GameState, content: ContentIndex): Action | null {
+  for (const itemId of state.hero.bag) {
+    const slot = slotOf(content.item(itemId).kind);
+    if (!slot) continue;
+    const current = state.hero.equipment[slot];
+    if (current !== null && content.item(current).cursed) continue;
+    if (current === null || gearScore(content, itemId) > gearScore(content, current)) {
+      return { type: 'equip', itemId };
+    }
+  }
+  return null;
+}
+
+/** Perk: yang paling langka dulu; selebihnya menurut urutan tawaran. */
+function choosePerkAction(state: GameState, content: ContentIndex): Action {
+  const choices = state.perkOffer ?? [];
+  const best = choices.reduce((a, b) =>
+    RARITY_RANK[content.perk(b).rarity] > RARITY_RANK[content.perk(a).rarity] ? b : a,
+  );
+  return { type: 'choosePerk', perkId: best };
+}
+
+/**
+ * Toko: pulihkan HP kalau terluka, beli equipment dan jimat terbaik yang
+ * terjangkau, simpan koin untuk ramuan kalau persediaan menipis, lalu pergi.
+ */
+function chooseShopAction(state: GameState, content: ContentIndex): Action {
+  const legal = legalActions(state, content);
+  const { hero } = state;
+  const has = (type: Action['type']) => legal.find((action) => action.type === type);
+
+  const heal = has('buyHeal');
+  if (heal && hero.hp <= hero.maxHp * 0.6) return heal;
+
+  const gear = chooseGearAction(state, content);
+  if (gear) return gear;
+
+  let best: { action: Action; score: number } | null = null;
+  for (const action of legal) {
+    if (action.type !== 'buy') continue;
+    const entry = state.shop?.stock[action.index];
+    if (!entry) continue;
+    const item = content.item(entry.itemId);
+    let score = gearScore(content, item.id);
+    if (item.kind === 'consumable') score = hero.consumables.length < 2 ? 5 : 0;
+    else {
+      const slot = slotOf(item.kind);
+      const current = slot ? hero.equipment[slot] : null;
+      // Hanya beli equipment yang benar-benar lebih baik dari yang terpasang.
+      if (slot && current !== null && gearScore(content, item.id) <= gearScore(content, current)) {
+        score = 0;
+      }
+    }
+    if (score > 0 && (!best || score > best.score)) best = { action, score };
+  }
+  if (best) return best.action;
+  if (heal && hero.hp < hero.maxHp && hero.coins >= (stockPrice(state, content, 0) ?? 0) + 40) {
+    return heal;
+  }
+  return has('leaveShop') ?? (legal[0] as Action);
+}
+
 function chooseBoardAction(state: GameState, content: ContentIndex): Action {
+  const gear = chooseGearAction(state, content);
+  if (gear) return gear;
   const picks = legalActions(state, content).flatMap((action) =>
     action.type === 'pickCard' ? [action] : [],
   );
@@ -166,9 +255,10 @@ function chooseBattleAction(state: GameState, content: ContentIndex): Action {
 }
 
 export function chooseAction(state: GameState, content: ContentIndex): Action {
-  return state.phase === 'battle'
-    ? chooseBattleAction(state, content)
-    : chooseBoardAction(state, content);
+  if (state.perkOffer !== null) return choosePerkAction(state, content);
+  if (state.phase === 'battle') return chooseBattleAction(state, content);
+  if (state.phase === 'shop') return chooseShopAction(state, content);
+  return chooseBoardAction(state, content);
 }
 
 export interface BattleReport {
@@ -191,6 +281,15 @@ export interface RunReport {
   readonly boardPicks: number;
   readonly seconds: number;
   readonly finalHp: number;
+  /** Level hero di akhir run. */
+  readonly finalLevel: number;
+  /** Monster yang dilewati cepat (#21). */
+  readonly quickWins: number;
+  readonly perks: number;
+  /** Item yang didapat sepanjang run (termasuk yang dibeli). */
+  readonly itemsGained: number;
+  readonly shopVisits: number;
+  readonly coinsSpent: number;
 }
 
 /** Mainkan satu run sampai selesai dan catat tiap battle. */
@@ -204,6 +303,10 @@ export function playRun(
   const battles: BattleReport[] = [];
   let boardPicks = 0;
   let seconds = 0;
+  let quickWins = 0;
+  let itemsGained = 0;
+  let shopVisits = 0;
+  let coinsSpent = 0;
   let current: {
     tier: BattleReport['tier'];
     enemies: number;
@@ -220,6 +323,10 @@ export function playRun(
     const time = animationSeconds(result.events);
 
     for (const event of result.events) {
+      if (event.type === 'battleSkipped') quickWins += 1;
+      if (event.type === 'itemGained') itemsGained += 1;
+      if (event.type === 'shopOpened') shopVisits += 1;
+      if (event.type === 'coinsSpent') coinsSpent += event.amount;
       if (event.type === 'battleStarted') {
         const main = content.monster(event.enemies[0]?.monsterId ?? '');
         current = {
@@ -242,6 +349,9 @@ export function playRun(
     } else if (current) {
       current.actions += 1;
       current.seconds += THINK_SECONDS.battleAction + time;
+    } else {
+      // Memilih perk, belanja, dan mengatur tas juga butuh waktu berpikir.
+      seconds += THINK_SECONDS.boardPick;
     }
     seconds += time;
 
@@ -273,6 +383,12 @@ export function playRun(
     boardPicks,
     seconds: Math.round(seconds),
     finalHp: state.hero.hp,
+    finalLevel: state.hero.level,
+    quickWins,
+    perks: state.hero.perks.length,
+    itemsGained,
+    shopVisits,
+    coinsSpent,
   };
 }
 
@@ -291,6 +407,12 @@ export interface Summary {
   readonly boss: { count: number; meanRounds: number; meanSeconds: number };
   readonly meanBattlesPerRun: number;
   readonly meanRunSeconds: number;
+  readonly meanFinalLevel: number;
+  readonly meanQuickWins: number;
+  readonly meanPerks: number;
+  readonly meanItemsGained: number;
+  readonly meanShopVisits: number;
+  readonly meanCoinsSpent: number;
 }
 
 const mean = (values: readonly number[]) =>
@@ -337,5 +459,11 @@ export function summarize(reports: readonly RunReport[]): Summary {
     },
     meanBattlesPerRun: mean(reports.map((report) => report.battles.length)),
     meanRunSeconds: mean(reports.map((report) => report.seconds)),
+    meanFinalLevel: mean(reports.map((report) => report.finalLevel)),
+    meanQuickWins: mean(reports.map((report) => report.quickWins)),
+    meanPerks: mean(reports.map((report) => report.perks)),
+    meanItemsGained: mean(reports.map((report) => report.itemsGained)),
+    meanShopVisits: mean(reports.map((report) => report.shopVisits)),
+    meanCoinsSpent: mean(reports.map((report) => report.coinsSpent)),
   };
 }

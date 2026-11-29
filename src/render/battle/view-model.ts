@@ -30,6 +30,7 @@ export interface ViewHero {
   tempShield: number;
   coins: number;
   xp: number;
+  level: number;
   statuses: ViewStatus[];
 }
 
@@ -70,6 +71,7 @@ export function viewOf(state: GameState): BattleViewModel | null {
       tempShield: battle.tempShield,
       coins: hero.coins,
       xp: hero.xp,
+      level: hero.level,
       statuses: copyStatuses(hero.statuses),
     },
     enemies: battle.enemies.map((enemy) => ({
@@ -132,6 +134,11 @@ export function applyEvent(model: BattleViewModel, event: GameEvent, content: Co
       return;
     case 'xpGained':
       model.hero.xp = event.xp;
+      return;
+    case 'levelUp':
+      model.hero.level = event.level;
+      model.hero.maxHp = event.maxHp;
+      model.hero.hp = event.hp;
       return;
     case 'statChanged':
       if (event.stat === 'maxHp') {

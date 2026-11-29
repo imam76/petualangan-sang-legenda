@@ -632,7 +632,7 @@ describe('stat hero (#13)', () => {
         state.hero.stats.charisma = 3;
       });
       const events: GameEvent[] = [];
-      const success = performSkillCheck(draft as never, 'charisma', 12, events);
+      const success = performSkillCheck(draft as never, content, 'charisma', 12, events);
       expect(types(events)).toEqual(['diceRolled', 'skillCheckResolved']);
       const [roll] = only(events, 'diceRolled');
       const [resolved] = only(events, 'skillCheckResolved');

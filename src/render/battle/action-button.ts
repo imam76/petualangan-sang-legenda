@@ -9,6 +9,8 @@ const HOLD_MS = 380;
 
 export interface ActionButtonSpec {
   readonly label: string;
+  /** Lebar tombol; bawaan `BUTTON_WIDTH`. Baris yang berisi banyak tombol (skill dari item) menyempitkannya. */
+  readonly width?: number;
   /** Jumlah aksi yang dipakai; digambar sebagai belah ketupat kecil. */
   readonly cost: number;
   /** Dipanggil saat tombol ditekan dalam keadaan bisa dipakai, atau saat ditekan padahal tidak bisa. */
@@ -35,6 +37,7 @@ export class ActionButton {
   readonly #face = new Graphics();
   readonly #note;
   readonly #spec: ActionButtonSpec;
+  readonly #width: number;
   #state: ButtonState = { enabled: true, note: null, armed: false };
   #hovered = false;
   #pressed = false;
@@ -43,19 +46,20 @@ export class ActionButton {
 
   constructor(spec: ActionButtonSpec) {
     this.#spec = spec;
+    this.#width = spec.width ?? BUTTON_WIDTH;
     this.view.label = `button:${spec.label}`;
 
     const label = createLabel(spec.label, { size: 30, bold: true, align: 'left' });
-    label.position.set(-BUTTON_WIDTH / 2 + 18, -14);
+    label.position.set(-this.#width / 2 + 18, -14);
     // Nama panjang dikecilkan supaya tidak menabrak pemanis biaya aksi di kanan.
-    const maxLabelWidth = BUTTON_WIDTH - 36 - spec.cost * 20;
+    const maxLabelWidth = this.#width - 36 - spec.cost * 20;
     if (label.width > maxLabelWidth) label.scale.set(maxLabelWidth / label.width);
     this.#note = createLabel('', { size: 21, align: 'left', color: COLORS.textMuted });
-    this.#note.position.set(-BUTTON_WIDTH / 2 + 18, 20);
+    this.#note.position.set(-this.#width / 2 + 18, 20);
 
     const pips = new Graphics();
     for (let i = 0; i < spec.cost; i++) {
-      const x = BUTTON_WIDTH / 2 - 26 - i * 20;
+      const x = this.#width / 2 - 26 - i * 20;
       pips.poly([x, -30, x + 8, -22, x, -14, x - 8, -22]).fill(COLORS.gold);
     }
 
@@ -116,7 +120,7 @@ export class ActionButton {
           : COLORS.panel;
     this.#face
       .clear()
-      .roundRect(-BUTTON_WIDTH / 2, -BUTTON_HEIGHT / 2, BUTTON_WIDTH, BUTTON_HEIGHT, 16)
+      .roundRect(-this.#width / 2, -BUTTON_HEIGHT / 2, this.#width, BUTTON_HEIGHT, 16)
       .fill(fill)
       .stroke({
         color: armed ? COLORS.text : COLORS.gold,

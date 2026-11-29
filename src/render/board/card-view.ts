@@ -1,4 +1,4 @@
-import { Container, Graphics, Rectangle } from 'pixi.js';
+import { Container, Graphics, Rectangle, type Text } from 'pixi.js';
 import type { CardDef, ContentIndex } from '../../core';
 import { CARD_COLORS, COLORS } from '../theme';
 import { createLabel } from '../ui';
@@ -25,6 +25,8 @@ export type CardMode = 'selectable' | 'blocked' | 'upcoming';
 export type DropHint = 'none' | 'valid' | 'target' | 'rejected';
 
 const BAND_HEIGHT = 46;
+/** Warna pita kartu monster yang akan dilewati cepat. */
+const QUICK_WIN_BAND = 0x7fbf7a;
 const HALF_W = CARD_WIDTH / 2;
 const HALF_H = CARD_HEIGHT / 2;
 
@@ -72,6 +74,11 @@ export class CardView {
 
   readonly #look: CardLook;
   readonly #body = new Container();
+  readonly #band = new Graphics();
+  readonly #kind: Text;
+  readonly #kindText: string;
+  readonly #bandColor: number;
+  #quickWin = false;
   readonly #border = new Graphics();
   #mode: CardMode = 'upcoming';
   #hint: DropHint = 'none';
@@ -87,12 +94,16 @@ export class CardView {
     const colors = CARD_COLORS[text.look];
 
     const base = traceOutline(new Graphics(), text.look, 0).fill(colors.base);
-    const band = new Graphics().rect(-HALF_W, -HALF_H, CARD_WIDTH, BAND_HEIGHT).fill(colors.band);
+    const band = this.#band;
+    this.#bandColor = colors.band;
+    this.#kindText = text.kindLabel;
+    this.#drawBand(colors.band);
     const bandMask = traceOutline(new Graphics(), text.look, 0).fill(0xffffff);
     band.mask = bandMask;
 
     const kind = createLabel(text.kindLabel, { size: 24, bold: true, letterSpacing: 3 });
     kind.position.set(0, -HALF_H + BAND_HEIGHT / 2);
+    this.#kind = kind;
 
     const icon = drawIcon(text.look, colors.icon, colors.base);
     icon.position.set(0, -22);
@@ -124,6 +135,26 @@ export class CardView {
 
   get mode(): CardMode {
     return this.#mode;
+  }
+
+  /**
+   * Tandai kartu monster yang akan dilewati cepat (#21): pita jenis kartu menjadi
+   * hijau bertuliskan LEWATI, jadi pemain tahu dari papan tanpa perlu membuka pratinjau.
+   */
+  setQuickWin(on: boolean): void {
+    if (on === this.#quickWin) return;
+    this.#quickWin = on;
+    this.#drawBand(on ? QUICK_WIN_BAND : this.#bandColor);
+    this.#kind.text = on ? 'LEWATI' : this.#kindText;
+    this.#kind.style.fill = on ? COLORS.letterbox : COLORS.text;
+  }
+
+  get quickWin(): boolean {
+    return this.#quickWin;
+  }
+
+  #drawBand(color: number): void {
+    this.#band.clear().rect(-HALF_W, -HALF_H, CARD_WIDTH, BAND_HEIGHT).fill(color);
   }
 
   /** Apakah titik di koordinat global (layar desain) jatuh di atas kartu ini. */

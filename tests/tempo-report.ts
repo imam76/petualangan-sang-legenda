@@ -25,3 +25,6 @@ console.log(
 console.log(
   `Boss  : ${s.boss.count} battle, ${f(s.boss.meanRounds)} giliran, ${f(s.boss.meanSeconds)} dtk`,
 );
+console.log(
+  `Progresi: level akhir ${f(s.meanFinalLevel)}, perk ${f(s.meanPerks)}, lewati cepat ${f(s.meanQuickWins)}, item didapat ${f(s.meanItemsGained)}, kunjungan toko ${f(s.meanShopVisits)}, koin dibelanjakan ${f(s.meanCoinsSpent)}`,
+);

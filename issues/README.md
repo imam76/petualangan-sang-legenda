@@ -49,13 +49,13 @@ Monster memicu battle turn-based pendek, lalu inti game diuji keseruannya.
 
 Level, perk, item, kelas, kustomisasi hero, dan save.
 
-- [ ] [#20 XP, level, dan pilihan perk](020-xp-level-dan-pilihan-perk.md) `progresi` `core`
-- [ ] [#21 Lewati cepat monster lemah](021-lewati-cepat-monster-lemah.md) `battle` `papan`
-- [ ] [#22 Item pasif dan equipment](022-item-pasif-dan-equipment.md) `progresi` `core`
-- [ ] [#23 Kartu pedagang](023-kartu-pedagang.md) `progresi` `papan`
-- [ ] [#24 Kerangka kelas dan kelas pertama](024-kerangka-kelas-dan-kelas-pertama.md) `progresi` `konten`
-- [ ] [#25 Kustomisasi hero: latar belakang dan portrait berlapis](025-kustomisasi-hero-latar-belakang-dan-portrait-ber.md) `progresi` `ui` `art`
-- [ ] [#26 Simpan dan lanjutkan run](026-simpan-dan-lanjutkan-run.md) `core` `infra`
+- [x] [#20 XP, level, dan pilihan perk](020-xp-level-dan-pilihan-perk.md) `progresi` `core`
+- [x] [#21 Lewati cepat monster lemah](021-lewati-cepat-monster-lemah.md) `battle` `papan`
+- [x] [#22 Item pasif dan equipment](022-item-pasif-dan-equipment.md) `progresi` `core`
+- [x] [#23 Kartu pedagang](023-kartu-pedagang.md) `progresi` `papan`
+- [x] [#24 Kerangka kelas dan kelas pertama](024-kerangka-kelas-dan-kelas-pertama.md) `progresi` `konten`
+- [x] [#25 Kustomisasi hero: latar belakang dan portrait berlapis](025-kustomisasi-hero-latar-belakang-dan-portrait-ber.md) `progresi` `ui` `art`
+- [x] [#26 Simpan dan lanjutkan run](026-simpan-dan-lanjutkan-run.md) `core` `infra`
 
 ## M4: Cerita dan Event
 

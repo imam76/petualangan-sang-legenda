@@ -1,7 +1,15 @@
 import type { CardDef, ContentIndex, GameEvent } from '../../core';
 
 /** Ragam tampilan kartu. Elite dan boss dibedakan dari monster biasa. */
-export type CardLook = 'monster' | 'elite' | 'boss' | 'potion' | 'shield' | 'coin';
+export type CardLook =
+  | 'monster'
+  | 'elite'
+  | 'boss'
+  | 'potion'
+  | 'shield'
+  | 'coin'
+  | 'merchant'
+  | 'treasure';
 
 export interface CardText {
   readonly look: CardLook;
@@ -19,6 +27,8 @@ const KIND_LABELS: Record<CardLook, string> = {
   potion: 'RAMUAN',
   shield: 'PERISAI',
   coin: 'KOIN',
+  merchant: 'PEDAGANG',
+  treasure: 'PETI',
 };
 
 /** Tulisan yang tampil di sebuah kartu papan. */
@@ -55,6 +65,23 @@ export function describeCard(card: CardDef, content: ContentIndex): CardText {
         name: card.name,
         value: `+${card.coins} Koin`,
       };
+    case 'merchant':
+      return {
+        look: 'merchant',
+        kindLabel: KIND_LABELS.merchant,
+        name: card.name,
+        value: 'Buka toko',
+      };
+    case 'treasure': {
+      // Peti yang isinya terkutuk semua diberi peringatan, supaya pilihannya tetap sadar risiko.
+      const cursed = card.loot.every((itemId) => content.item(itemId).cursed === true);
+      return {
+        look: 'treasure',
+        kindLabel: KIND_LABELS.treasure,
+        name: card.name,
+        value: cursed ? 'Terkutuk!' : 'Item acak',
+      };
+    }
   }
 }
 
@@ -80,6 +107,39 @@ export function describeStep(
   if (picked?.type !== 'cardPicked') return null;
   const name = content.card(picked.cardId).name;
   const lost = events.some((event) => event.type === 'runEnded' && event.outcome === 'lost');
+
+  const skipped = events.find((event) => event.type === 'battleSkipped');
+  if (skipped?.type === 'battleSkipped') {
+    const monster = content.monster(skipped.monsterId).name;
+    const xp = events.reduce(
+      (sum, event) => sum + (event.type === 'xpGained' ? event.amount : 0),
+      0,
+    );
+    const leveled = events.find((event) => event.type === 'levelUp');
+    return {
+      log: `${monster} bukan lawan sepadan lagi: dilewati cepat, +${xp} XP.${leveled?.type === 'levelUp' ? ` Naik ke level ${leveled.level}!` : ''}`,
+      popup: leveled ? 'Naik level!' : `Lewati +${xp} XP`,
+      tone: 'good',
+    };
+  }
+  const found = events.find(
+    (event) => event.type === 'itemGained' || event.type === 'itemDiscarded',
+  );
+  if (found?.type === 'itemGained') {
+    const item = content.item(found.itemId);
+    return {
+      log: `${name}: dapat ${item.name}${item.cursed ? ' (terkutuk!)' : ''}.`,
+      popup: item.name,
+      tone: item.cursed ? 'bad' : 'good',
+    };
+  }
+  if (found?.type === 'itemDiscarded') {
+    return {
+      log: `${name}: tempat ${content.item(found.itemId).name} sudah penuh, jadi terbuang.`,
+      popup: 'Penuh',
+      tone: 'bad',
+    };
+  }
 
   for (const event of events) {
     switch (event.type) {

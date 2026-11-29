@@ -1,8 +1,9 @@
 import type { SkillDef } from '../core/content';
 
 /**
- * Empat skill contoh yang nantinya menjadi milik kelas pertama (#24). Tiap skill
- * memamerkan satu status; Akal memperkuat skill yang bersifat siasat.
+ * Skill. Empat yang pertama milik kelas Petarung (#24): tiap skill memamerkan
+ * satu status, dan Akal memperkuat skill yang bersifat siasat. Percikan Api
+ * hanya datang dari item (Gulungan Kuno).
  */
 export const skills: readonly SkillDef[] = [
   {
@@ -53,6 +54,17 @@ export const skills: readonly SkillDef[] = [
     effects: [
       { type: 'damage', target: 'foe', amount: { dice: '1d4', stat: 'wit' }, attack: true },
       { type: 'applyStatus', target: 'foe', status: 'racun', potency: 2, duration: 3 },
+    ],
+  },
+  {
+    id: 'percikan_api',
+    name: 'Percikan Api',
+    description: 'Percikan api (1d4 + Akal) mengenai semua musuh. Datang dari Gulungan Kuno.',
+    actionCost: 1,
+    cooldown: 3,
+    target: 'all_enemies',
+    effects: [
+      { type: 'damage', target: 'allFoes', amount: { dice: '1d4', stat: 'wit' }, attack: true },
     ],
   },
 ];

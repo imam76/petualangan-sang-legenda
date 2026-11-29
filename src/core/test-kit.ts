@@ -16,6 +16,7 @@ export const mon = (id: string, over: Partial<MonsterDef> = {}): MonsterDef => (
   id,
   name: id,
   tier: 'normal',
+  level: 1,
   maxHp: 10,
   attack: 2,
   xp: 1,
@@ -29,6 +30,12 @@ export interface DbExtras {
   readonly skills?: ContentDb['skills'];
   readonly items?: ContentDb['items'];
   readonly statuses?: ContentDb['statuses'];
+  readonly cards?: ContentDb['cards'];
+  readonly perks?: ContentDb['perks'];
+  readonly classes?: ContentDb['classes'];
+  readonly backgrounds?: ContentDb['backgrounds'];
+  readonly progression?: ContentDb['progression'];
+  readonly shop?: ContentDb['shop'];
 }
 
 /** Konten fixture ditambah `extras`; tiap monster tambahan otomatis punya kartu `m_<id>`. */
@@ -45,10 +52,16 @@ export function makeContent(extras: DbExtras = {}): ContentIndex {
         kind: 'monster' as const,
         monsterId: monster.id,
       })),
+      ...(extras.cards ?? []),
     ],
     skills: [...fixtureDb.skills, ...(extras.skills ?? [])],
     items: [...fixtureDb.items, ...(extras.items ?? [])],
     statuses: [...fixtureDb.statuses, ...(extras.statuses ?? [])],
+    perks: [...fixtureDb.perks, ...(extras.perks ?? [])],
+    classes: [...fixtureDb.classes, ...(extras.classes ?? [])],
+    backgrounds: [...fixtureDb.backgrounds, ...(extras.backgrounds ?? [])],
+    progression: extras.progression ?? fixtureDb.progression,
+    shop: extras.shop ?? fixtureDb.shop,
   };
   return indexContent(db);
 }

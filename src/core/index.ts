@@ -6,26 +6,36 @@ export type {
   DicePurpose,
   GameEvent,
 } from './actions';
-export { type BattlePreview, previewBattle } from './battle';
+export { type BattlePreview, isQuickWin, previewBattle } from './battle';
 export { enemyRef, HERO_REF, performSkillCheck } from './combat';
 export {
+  type BackgroundDef,
   type CardDef,
   type CardKind,
+  type ClassDef,
   type ContentDb,
   type ContentIndex,
   type DropDef,
   type IntentDef,
+  ITEM_RARITIES,
   type ItemDef,
+  type ItemKind,
+  type ItemRarity,
   indexContent,
   type MonsterDef,
   type MonsterTier,
   type PatternCondition,
   type PatternDef,
+  type PerkDef,
+  type PortraitPartDef,
+  type ProgressionDef,
   type RegionDef,
+  type ShopDef,
   type SkillDef,
   type SkillTarget,
   type StatusDef,
   type StatusStacking,
+  slotOf,
 } from './content';
 export { findDeckViolations, generateRegionDeck } from './deck';
 export {
@@ -52,6 +62,7 @@ export {
   type Occurrence,
   type Rule,
   STAT_NAMES,
+  type StatBonuses,
   type StatName,
   TRIGGER_TYPES,
   type Trigger,
@@ -60,35 +71,73 @@ export {
 export {
   applyAction,
   checkAction,
+  cleanHeroName,
   createGame,
   type GameConfig,
   type HeroStart,
   legalActions,
 } from './engine';
+export {
+  activeItemIds,
+  equippedIds,
+  heroSkills,
+  heroStat,
+  heroStats,
+  statBonus,
+  weaponDiceOf,
+} from './hero';
 export { intentDamage } from './intent';
+export { cursedCarried, hasRoomFor, type ItemPlace, locateItem } from './inventory';
+export { eligiblePerks } from './perks';
 export { createRng, nextInt, nextUint32, type RngState } from './rng';
 export {
+  BAG_LIMIT,
   BOARD_COLUMNS,
   CENTER_COLUMN,
+  CLASS_SKILL_COUNT,
+  DEFAULT_HERO_NAME,
   DEFEND_BASE_SHIELD,
   EFFECT_CHAIN_LIMIT,
   ELITE_FREE_ROWS,
+  EQUIP_SLOTS,
+  type EquipSlot,
   HERO_ACTIONS_PER_TURN,
   HERO_BASE_MAX_HP,
   HERO_BASE_STATS,
+  HERO_NAME_MAX_LENGTH,
   HERO_WEAPON_DICE,
   INVENTORY_LIMIT,
   MAX_ENEMIES,
   MAX_STATUS_DURATION,
   MAX_STATUS_POTENCY,
   MIN_ATTACK_DAMAGE,
+  PORTRAIT_LAYERS,
   POTION_WINDOW,
+  type PortraitLayer,
+  RARITY_WEIGHTS,
   REINFORCEMENT_ROUND,
+  RELIC_LIMIT,
+  SAVE_VERSION,
   SKILL_CHECK_DC,
   SKILL_CHECK_DICE,
   VISIBLE_ROWS,
 } from './rules';
+export {
+  AutoSaver,
+  findStateProblem,
+  type LoadFailure,
+  type LoadResult,
+  MemorySaveStore,
+  migrateSave,
+  parseSave,
+  SAVE_MIGRATIONS,
+  type SaveMigration,
+  type SaveProblem,
+  type SaveStore,
+  serializeSave,
+} from './save';
 export { GameSession, type SessionListener } from './session';
+export { discountedPrice, healPrice, stockPrice, uncursePrice } from './shop';
 export type {
   ActiveStatus,
   BattleState,
@@ -96,12 +145,16 @@ export type {
   BoardState,
   CombatantRef,
   EnemyState,
+  Equipment,
   GamePhase,
   GameState,
   HeroState,
   HeroStats,
   Intent,
   PendingEnemy,
+  Portrait,
   RunOutcome,
   RunStats,
+  ShopState,
+  ShopStockItem,
 } from './state';

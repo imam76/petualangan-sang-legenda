@@ -1,15 +1,17 @@
 import { Container, Graphics, type Text } from 'pixi.js';
-import type { GameState } from '../../core';
+import type { ContentIndex, GameState } from '../../core';
 import type { Animator } from '../animator';
+import { PortraitView } from '../portrait';
 import { CARD_COLORS, COLORS } from '../theme';
-import { createLabel } from '../ui';
+import { createButton, createLabel } from '../ui';
 import type { FeedbackTone } from './describe';
-import { drawHeroToken, drawIcon } from './icons';
+import { drawIcon } from './icons';
 
 const LEFT = 70;
 const PANEL_WIDTH = 420;
 const HP_BAR = { x: LEFT + 150, y: 330, width: PANEL_WIDTH - 150, height: 34 };
 const PROGRESS_BAR = { x: LEFT, y: 196, width: PANEL_WIDTH, height: 16 };
+const XP_BAR = { x: LEFT, y: 552, width: PANEL_WIDTH, height: 12 };
 
 const TONE_COLORS: Record<FeedbackTone, number> = {
   bad: COLORS.danger,
@@ -19,11 +21,16 @@ const TONE_COLORS: Record<FeedbackTone, number> = {
 
 export type HudStat = 'hp' | 'shield' | 'coins';
 
-/** Panel kiri: nama wilayah, kemajuan menuju boss, HP, Perisai, koin, catatan, dan seed. */
+/** Panel kiri: nama wilayah, kemajuan menuju boss, hero (nama, level, HP, Perisai, koin, XP), catatan, tombol tas, dan seed. */
 export class Hud {
   readonly view = new Container();
 
+  readonly #content: ContentIndex;
   readonly #regionLength: number;
+  readonly #nameText: Text;
+  readonly #portrait = new PortraitView(62);
+  readonly #xpFill = new Graphics();
+  readonly #bagButton: Container;
   readonly #progressText: Text;
   readonly #progressFill = new Graphics();
   readonly #hpText: Text;
@@ -33,7 +40,14 @@ export class Hud {
   readonly #xpText: Text;
   readonly #log: Text;
 
-  constructor(regionName: string, regionLength: number, seed: string) {
+  constructor(
+    content: ContentIndex,
+    regionName: string,
+    regionLength: number,
+    seed: string,
+    handlers: { onBag: () => void },
+  ) {
+    this.#content = content;
     this.#regionLength = regionLength;
 
     const region = createLabel(regionName, {
@@ -54,16 +68,12 @@ export class Hud {
     bossMark.scale.set(0.34);
     bossMark.position.set(px + pw + 34, py + 2);
 
-    const portrait = new Graphics()
+    this.#nameText = createLabel('', { size: 38, bold: true, align: 'left' });
+    this.#nameText.position.set(LEFT, 258);
+    this.#portrait.view.position.set(LEFT + 60, 386);
+    const portraitFrame = new Graphics()
       .circle(LEFT + 60, 386, 62)
-      .fill(COLORS.panel)
-      .stroke({
-        color: COLORS.gold,
-        width: 4,
-      });
-    const figure = drawHeroToken(COLORS.gold, COLORS.panel);
-    figure.position.set(LEFT + 60, 382);
-    figure.scale.set(0.95);
+      .stroke({ color: COLORS.gold, width: 4 });
 
     const hpTrack = new Graphics()
       .roundRect(HP_BAR.x, HP_BAR.y, HP_BAR.width, HP_BAR.height, 10)
@@ -83,8 +93,11 @@ export class Hud {
     this.#coinsText = createLabel('', { size: 32, align: 'left' });
     this.#coinsText.position.set(HP_BAR.x + 46, 466);
 
-    this.#xpText = createLabel('', { size: 30, align: 'left', color: COLORS.textMuted });
-    this.#xpText.position.set(HP_BAR.x + 46, 518);
+    this.#xpText = createLabel('', { size: 28, align: 'left', color: COLORS.textMuted });
+    this.#xpText.position.set(LEFT, 522);
+    const xpTrack = new Graphics()
+      .roundRect(XP_BAR.x, XP_BAR.y, XP_BAR.width, XP_BAR.height, XP_BAR.height / 2)
+      .fill(COLORS.panel);
 
     this.#log = createLabel(
       'Seret kartu hero ke kartu di baris terdepan, atau ketuk kartunya. Pilih di kolom hero atau di sebelahnya.',
@@ -96,7 +109,15 @@ export class Hud {
       },
     );
     this.#log.anchor.set(0, 0);
-    this.#log.position.set(LEFT, 578);
+    this.#log.position.set(LEFT, 596);
+
+    this.#bagButton = createButton('Tas dan perlengkapan', handlers.onBag, {
+      width: PANEL_WIDTH,
+      height: 80,
+      size: 34,
+    });
+    this.#bagButton.position.set(LEFT + PANEL_WIDTH / 2, 950);
+    this.#bagButton.label = 'bag-button';
 
     const seedLabel = createLabel(`Seed: ${seed}`, {
       size: 26,
@@ -111,8 +132,9 @@ export class Hud {
       progressTrack,
       this.#progressFill,
       bossMark,
-      portrait,
-      figure,
+      this.#nameText,
+      this.#portrait.view,
+      portraitFrame,
       hpTrack,
       this.#hpFill,
       this.#hpText,
@@ -121,7 +143,10 @@ export class Hud {
       coinIcon,
       this.#coinsText,
       this.#xpText,
+      xpTrack,
+      this.#xpFill,
       this.#log,
+      this.#bagButton,
       seedLabel,
     );
   }
@@ -141,7 +166,13 @@ export class Hud {
         .fill(COLORS.gold);
     }
 
-    const { hp, maxHp, shield, coins, xp } = state.hero;
+    const { hp, maxHp, shield, coins, xp, level, name, portrait } = state.hero;
+    this.#nameText.text = `${name}  ·  Lv ${level}`;
+    this.#nameText.scale.set(1);
+    if (this.#nameText.width > PANEL_WIDTH) {
+      this.#nameText.scale.set(PANEL_WIDTH / this.#nameText.width);
+    }
+    this.#portrait.set(portrait);
     this.#hpText.text = `HP ${hp} / ${maxHp}`;
     this.#hpFill.clear();
     if (hp > 0) {
@@ -153,7 +184,33 @@ export class Hud {
     }
     this.#shieldText.text = `Perisai ${shield}`;
     this.#coinsText.text = `Koin ${coins}`;
-    this.#xpText.text = `XP ${xp}`;
+    this.#drawXp(xp, level);
+  }
+
+  /** Batang XP menuju level berikutnya; di level tertinggi batangnya penuh. */
+  #drawXp(xp: number, level: number): void {
+    const { xpToLevel } = this.#content.db.progression;
+    const next = xpToLevel[level - 1];
+    const previous = level >= 2 ? (xpToLevel[level - 2] ?? 0) : 0;
+    this.#xpFill.clear();
+    let fraction = 1;
+    if (next === undefined) {
+      this.#xpText.text = `XP ${xp} (level tertinggi)`;
+    } else {
+      this.#xpText.text = `XP ${xp} / ${next}`;
+      fraction = Math.max(0, Math.min(1, (xp - previous) / (next - previous)));
+    }
+    if (fraction > 0) {
+      this.#xpFill
+        .roundRect(
+          XP_BAR.x,
+          XP_BAR.y,
+          Math.max(XP_BAR.height, XP_BAR.width * fraction),
+          XP_BAR.height,
+          XP_BAR.height / 2,
+        )
+        .fill(COLORS.success);
+    }
   }
 
   setLog(text: string, tone: FeedbackTone): void {

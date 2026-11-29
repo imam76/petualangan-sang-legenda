@@ -1,11 +1,21 @@
 import type { CardDef, ContentIndex, DeckEntry, RegionDef } from './content';
 import type { Draft } from './draft';
 import { nextInt, type RngState } from './rng';
-import { BOARD_COLUMNS, CENTER_COLUMN, ELITE_FREE_ROWS, POTION_WINDOW } from './rules';
+import {
+  BOARD_COLUMNS,
+  CENTER_COLUMN,
+  ELITE_FREE_ROWS,
+  MAX_MERCHANTS_PER_ROW,
+  POTION_WINDOW,
+} from './rules';
 import type { BoardRow } from './state';
 
 function isElite(card: CardDef, content: ContentIndex): boolean {
   return card.kind === 'monster' && content.monster(card.monsterId).tier === 'elite';
+}
+
+function isMerchant(card: CardDef): boolean {
+  return card.kind === 'merchant';
 }
 
 function pickWeighted(entries: readonly DeckEntry[], rng: Draft<RngState>): DeckEntry {
@@ -25,6 +35,7 @@ function pickWeighted(entries: readonly DeckEntry[], rng: Draft<RngState>): Deck
  * Aturan keadilan yang selalu dipenuhi (lihat docs/gdd.md):
  * - `ELITE_FREE_ROWS` baris pertama tidak memuat elite;
  * - tidak ada baris yang berisi tiga elite;
+ * - tiap baris memuat paling banyak satu pedagang;
  * - tiap `POTION_WINDOW` baris berurutan memuat minimal satu kartu potion;
  * - kartu baru muncul mulai baris `fromRow`-nya, jadi kesulitan naik seiring kedalaman.
  */
@@ -59,16 +70,22 @@ export function generateRegionDeck(
     }
 
     let elites = 0;
+    let merchants = 0;
     for (let column = 0; column < BOARD_COLUMNS; column++) {
       if (row[column] !== null) continue;
       const allowElite = elites < BOARD_COLUMNS - 1;
-      const pool = allowElite ? available : available.filter(({ card }) => !isElite(card, content));
+      const allowMerchant = merchants < MAX_MERCHANTS_PER_ROW;
+      const pool = available.filter(
+        ({ card }) =>
+          (allowElite || !isElite(card, content)) && (allowMerchant || !isMerchant(card)),
+      );
       const picked = pickWeighted(
         pool.map(({ entry }) => entry),
         rng,
       );
       const card = content.card(picked.cardId);
       if (isElite(card, content)) elites += 1;
+      if (isMerchant(card)) merchants += 1;
       if (card.kind === 'potion') hasPotion = true;
       row[column] = picked.cardId;
     }
@@ -133,6 +150,9 @@ export function findDeckViolations(
     }
     if (elites >= BOARD_COLUMNS) {
       violations.push(`baris ${rowIndex}: seluruh baris berisi elite`);
+    }
+    if (cards.filter(isMerchant).length > MAX_MERCHANTS_PER_ROW) {
+      violations.push(`baris ${rowIndex}: lebih dari ${MAX_MERCHANTS_PER_ROW} pedagang`);
     }
   });
 

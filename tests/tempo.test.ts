@@ -56,3 +56,21 @@ describe('beban satu wilayah (#19)', () => {
     expect(lostAt.some((battle) => battle.tier === 'normal' || battle.tier === 'elite')).toBe(true);
   });
 });
+
+describe('progresi sepanjang wilayah (M3)', () => {
+  test('hero naik beberapa level dalam satu wilayah, tanpa langsung mencapai level tertinggi', () => {
+    const maxLevel = content.db.progression.xpToLevel.length + 1;
+    expect(summary.meanFinalLevel).toBeGreaterThanOrEqual(3);
+    expect(summary.meanFinalLevel).toBeLessThan(maxLevel - 2);
+  });
+
+  test('item mengalir lewat peti, drop, dan toko, dan koin ada gunanya', () => {
+    expect(summary.meanItemsGained).toBeGreaterThanOrEqual(2);
+    expect(summary.meanShopVisits).toBeGreaterThan(0.2);
+    expect(summary.meanCoinsSpent).toBeGreaterThan(0);
+  });
+
+  test('lewati cepat jarang terjadi di wilayah pertama: hero tidak melampaui monsternya terlalu cepat', () => {
+    expect(summary.meanQuickWins).toBeLessThan(1);
+  });
+});

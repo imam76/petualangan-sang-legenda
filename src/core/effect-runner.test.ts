@@ -12,7 +12,7 @@ import { fixtureDb, stateWith } from './test-fixtures';
 const item = (id: string, rules: readonly Rule[]): ItemDef => ({
   id,
   name: id,
-  kind: 'accessory',
+  kind: 'relic',
   rarity: 'common',
   price: 1,
   rules,

@@ -1,5 +1,13 @@
 import { Container } from 'pixi.js';
-import { CENTER_COLUMN, type GameEvent, type GameState, previewBattle } from '../../core';
+import {
+  type Action,
+  type ActionResult,
+  CENTER_COLUMN,
+  type GameEvent,
+  type GameState,
+  isQuickWin,
+  previewBattle,
+} from '../../core';
 import { Animator, easeInOutCubic } from '../animator';
 import { BattlePreviewPanel } from '../board/battle-preview';
 import { CardView } from '../board/card-view';
@@ -7,6 +15,9 @@ import { describeStep, type FeedbackTone } from '../board/describe';
 import { HeroCardView } from '../board/hero-card';
 import { HeroDrag } from '../board/hero-drag';
 import { Hud } from '../board/hud';
+import { InventoryPanel } from '../board/inventory-panel';
+import { PerkPanel } from '../board/perk-panel';
+import { ShopPanel } from '../board/shop-panel';
 import { destroyView } from '../destroy';
 import type { Scene } from '../scene';
 import { COLORS } from '../theme';
@@ -54,6 +65,13 @@ export function createRunScene(context: SceneContext): Scene {
   const { content } = session;
   const region = content.region(session.state.regionId);
 
+  // Run yang dimuat dari save bisa berhenti di tengah battle atau sudah berakhir; arahkan ke scene yang tepat.
+  if (session.state.phase === 'battle' || session.state.phase === 'ended') {
+    const target = session.state.phase === 'battle' ? 'battle' : 'result';
+    queueMicrotask(() => context.goTo(target));
+    return { view: new Container() };
+  }
+
   /** Kolom kartu yang bisa dipilih sekarang, dari core. */
   const reachableColumns = () =>
     new Set(
@@ -65,8 +83,12 @@ export function createRunScene(context: SceneContext): Scene {
   const view = new Container();
   const cardLayer = new Container();
   const popupLayer = new Container();
+  /** Panel yang menutupi papan: perk, toko, dan tas. */
+  const panelLayer = new Container();
   const animator = new Animator();
-  const hud = new Hud(region.name, region.length, session.state.seed);
+  const hud = new Hud(content, region.name, region.length, session.state.seed, {
+    onBag: () => openInventory(),
+  });
 
   // Label memudahkan mencari bagian scene di PixiJS DevTools.
   cardLayer.label = 'cards';
@@ -81,6 +103,14 @@ export function createRunScene(context: SceneContext): Scene {
   let destroyed = false;
   /** Pratinjau battle yang sedang terbuka; selama itu papan tidak menerima pilihan lain. */
   let previewPanel: BattlePreviewPanel | null = null;
+  let perkPanel: PerkPanel | null = null;
+  let shopPanel: ShopPanel | null = null;
+  let inventoryPanel: InventoryPanel | null = null;
+  const overlayOpen = () =>
+    previewPanel !== null || perkPanel !== null || shopPanel !== null || inventoryPanel !== null;
+
+  /** Kirim action dari panel, dan kembalikan hasilnya supaya panel bisa menampilkan alasan penolakan. */
+  const dispatchFromPanel = (action: Action): ActionResult => session.dispatch(action);
 
   const place = (card: CardView, slot: Slot, column: number) => {
     card.view.position.set(columnX(column, slot.scale), slot.y);
@@ -141,7 +171,11 @@ export function createRunScene(context: SceneContext): Scene {
    * Mengembalikan `true` kalau langkah benar-benar berjalan.
    */
   const choose = (column: number): boolean => {
-    if (previewPanel) return false;
+    if (overlayOpen()) return false;
+    // Monster yang dilewati cepat tidak membuka battle, jadi tidak perlu pratinjau.
+    if (isQuickWin(session.state, content, column)) {
+      return session.dispatch({ type: 'pickCard', column }).ok;
+    }
     const preview = previewBattle(session.state, content, column);
     if (!preview) return session.dispatch({ type: 'pickCard', column }).ok;
     previewPanel = new BattlePreviewPanel(preview, content, {
@@ -193,6 +227,12 @@ export function createRunScene(context: SceneContext): Scene {
         if (!card) return;
         if (rowIndex > 0) card.setMode('upcoming');
         else card.setMode(reachable.has(column) ? 'selectable' : 'blocked');
+        // Kartu di baris terdepan yang akan dilewati cepat diberi tanda.
+        card.setQuickWin(
+          rowIndex === 0 && session.state.phase === 'exploring'
+            ? isQuickWin(session.state, content, column)
+            : false,
+        );
       });
     });
   };
@@ -211,6 +251,121 @@ export function createRunScene(context: SceneContext): Scene {
         popup.alpha = progress < 0.6 ? 1 : 1 - (progress - 0.6) / 0.4;
       })
       .then(() => destroyView(popup));
+  };
+
+  // Panel perk, toko, dan tas
+
+  const closePerkPanel = () => {
+    if (!perkPanel) return;
+    panelLayer.removeChild(perkPanel.view);
+    perkPanel.destroy();
+    perkPanel = null;
+  };
+  const closeShopPanel = () => {
+    if (!shopPanel) return;
+    panelLayer.removeChild(shopPanel.view);
+    shopPanel.destroy();
+    shopPanel = null;
+  };
+  const closeInventory = () => {
+    if (!inventoryPanel) return;
+    panelLayer.removeChild(inventoryPanel.view);
+    inventoryPanel.destroy();
+    inventoryPanel = null;
+  };
+
+  const choosePerk = (perkId: string) => {
+    if (!animating && !destroyed) session.dispatch({ type: 'choosePerk', perkId });
+  };
+
+  const openInventory = (): void => {
+    if (inventoryPanel || animating || destroyed || previewPanel || perkPanel) return;
+    inventoryPanel = new InventoryPanel(content, {
+      dispatch: dispatchFromPanel,
+      onClose: closeInventory,
+    });
+    panelLayer.addChild(inventoryPanel.view);
+    inventoryPanel.sync(session.state);
+  };
+
+  /** Samakan panel yang terbuka dengan state: tawaran perk dan toko muncul sendiri, dan tertutup sendiri. */
+  const syncPanels = (state: GameState) => {
+    if (destroyed) return;
+    if (state.perkOffer !== null && state.phase !== 'ended') {
+      closeInventory();
+      if (perkPanel === null) {
+        perkPanel = new PerkPanel(
+          state.perkOffer,
+          state.hero.level,
+          content,
+          (classId) => content.class(classId).name,
+          { onChoose: choosePerk },
+        );
+        panelLayer.addChild(perkPanel.view);
+      }
+    } else {
+      closePerkPanel();
+    }
+
+    if (state.phase === 'shop' && state.shop) {
+      if (shopPanel === null) {
+        const card = content.card(state.board.rows[0]?.[state.shop.column] ?? '');
+        shopPanel = new ShopPanel(content, card.name, {
+          dispatch: dispatchFromPanel,
+          onBag: openInventory,
+          onLeave: () => {
+            closeInventory();
+            session.dispatch({ type: 'leaveShop' });
+          },
+        });
+        panelLayer.addChild(shopPanel.view);
+        // Tas di atas toko: dipindahkan ke atas kalau sedang terbuka.
+        if (inventoryPanel) panelLayer.addChild(inventoryPanel.view);
+      }
+      shopPanel.sync(state);
+    } else {
+      closeShopPanel();
+    }
+  };
+
+  /** Teks singkat tentang apa yang baru terjadi di panel, dari event. */
+  const panelNote = (events: readonly GameEvent[]): string | null => {
+    for (const event of events) {
+      if (event.type === 'itemBought') {
+        return `Membeli ${content.item(event.itemId).name} seharga ${event.price} koin.`;
+      }
+      if (event.type === 'shopHealed')
+        return `HP pulih ${event.amount}. Biayanya ${event.price} koin.`;
+      if (event.type === 'itemRemoved' && event.reason === 'uncursed') {
+        return `Kutukan ${content.item(event.itemId).name} dihapus; itemnya lenyap.`;
+      }
+      if (event.type === 'itemRemoved') return `${content.item(event.itemId).name} dibuang.`;
+      if (event.type === 'itemEquipped') return `${content.item(event.itemId).name} dipasang.`;
+      if (event.type === 'itemUnequipped')
+        return `${content.item(event.itemId).name} dilepas ke tas.`;
+    }
+    return null;
+  };
+
+  /** Action yang tidak menggeser papan: mengatur tas, memilih perk, dan belanja. Cukup menyegarkan tampilan. */
+  const manage = (state: GameState, events: readonly GameEvent[]) => {
+    hud.sync(state);
+    heroCard.sync(state.hero);
+    const chosen = events.find((event) => event.type === 'perkChosen');
+    if (chosen?.type === 'perkChosen') {
+      hud.setLog(`Perk dipilih: ${content.perk(chosen.perkId).name}.`, 'good');
+    }
+    syncPanels(state);
+    // Mode kartu mengikuti action yang sah: memilih perk atau meninggalkan toko membuka papan lagi.
+    if (!animating) refreshModes();
+    const note = panelNote(events);
+    if (note) {
+      inventoryPanel?.sync(state);
+      inventoryPanel?.say(note);
+      shopPanel?.say(note);
+    } else {
+      inventoryPanel?.sync(state);
+    }
   };
 
   /** Animasikan satu langkah mengikuti event dari core, lalu samakan tampilan dengan state. */
@@ -241,6 +396,17 @@ export function createRunScene(context: SceneContext): Scene {
     if (events.some((event) => event.type === 'battleStarted')) {
       await animator.wait(180);
       if (!destroyed) context.goTo('battle');
+      return;
+    }
+
+    // Kartu pedagang membuka toko; papan menunggu sampai toko ditinggalkan.
+    if (events.some((event) => event.type === 'shopOpened')) {
+      hud.sync(state);
+      heroCard.sync(state.hero);
+      hud.setLog('Pedagang membuka dagangannya.', 'neutral');
+      animating = false;
+      refreshModes();
+      syncPanels(state);
       return;
     }
 
@@ -329,13 +495,15 @@ export function createRunScene(context: SceneContext): Scene {
     }
     animating = false;
     refreshModes();
+    // Naik level menunggu di sini sampai papan selesai bergerak.
+    syncPanels(state);
   };
 
   const drag = new HeroDrag(
     heroCard,
     {
       toDesign: (global) => view.toLocal(global),
-      enabled: () => !animating && !destroyed && previewPanel === null,
+      enabled: () => !animating && !destroyed && !overlayOpen(),
       frontRow: () => rows[0] ?? [],
       reachable: reachableColumns,
       home: () => ({ x: columnX(session.state.hero.column), y: HERO_Y }),
@@ -359,15 +527,27 @@ export function createRunScene(context: SceneContext): Scene {
   const note = context.takeNote();
   if (note) hud.setLog(note.text, note.tone);
   const onKey = (event: KeyboardEvent) => {
-    if (event.key === 'Escape') closePreview();
+    if (event.key === 'Escape') {
+      if (inventoryPanel) closeInventory();
+      else closePreview();
+    } else if (perkPanel && /^[1-9]$/.test(event.key)) {
+      perkPanel.chooseByIndex(Number(event.key) - 1, choosePerk);
+    } else if (event.key === 'i' || event.key === 'I') {
+      if (inventoryPanel) closeInventory();
+      else openInventory();
+    }
   };
   window.addEventListener('keydown', onKey);
 
-  const unsubscribe = session.subscribe((state, events) => {
-    void playStep(state, events);
+  const unsubscribe = session.subscribe((state, events, action) => {
+    // Memilih kartu dan meninggalkan toko menggeser papan; yang lain hanya menyegarkan tampilan.
+    if (action.type === 'pickCard' || action.type === 'leaveShop') void playStep(state, events);
+    else manage(state, events);
   });
 
-  view.addChild(createBackdrop(0x16212b), hud.view, cardLayer, hero, popupLayer);
+  view.addChild(createBackdrop(0x16212b), hud.view, cardLayer, hero, popupLayer, panelLayer);
+  // Tawaran perk dan toko yang menunggu (misalnya sesudah battle, atau run yang dimuat dari save).
+  syncPanels(session.state);
 
   return {
     view,
@@ -381,6 +561,9 @@ export function createRunScene(context: SceneContext): Scene {
       window.removeEventListener('pointercancel', abortDrag);
       window.removeEventListener('blur', abortDrag);
       window.removeEventListener('keydown', onKey);
+      closePerkPanel();
+      closeShopPanel();
+      closeInventory();
       animator.clear();
     },
   };

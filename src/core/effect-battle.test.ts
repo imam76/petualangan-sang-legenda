@@ -9,7 +9,7 @@ import { enter, makeContent, mon, mustApply, only, play, tweak, types } from './
 const charm = (id: string, rules: readonly Rule[]): ItemDef => ({
   id,
   name: id,
-  kind: 'accessory',
+  kind: 'relic',
   rarity: 'common',
   price: 1,
   rules,

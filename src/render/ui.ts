@@ -49,10 +49,22 @@ export function createLabel(text: string, options: LabelOptions = {}): Text {
   return label;
 }
 
+/** Latar tombol yang sedang terpilih. */
+const SELECTED_FILL = 0x4b3a1a;
+
 export interface ButtonOptions {
   width?: number;
   height?: number;
   size?: number;
+  /** Warna bingkai; bawaan emas. */
+  accent?: number;
+  /** Tombol pilihan yang sedang terpilih: latarnya keemasan. */
+  selected?: boolean;
+  /**
+   * Tombol diredupkan tetapi tetap menerima ketukan, supaya pemain mendapat
+   * penjelasan kenapa aksinya tidak bisa dilakukan.
+   */
+  dimmed?: boolean;
 }
 
 /** Tombol teks untuk mouse dan sentuhan. Titik acuannya di tengah. */
@@ -71,18 +83,23 @@ export function createButton(
       .clear()
       .roundRect(-width / 2, -height / 2, width, height, 18)
       .fill(fill)
-      .stroke({ color: COLORS.gold, width: 4 });
+      .stroke({ color: options.accent ?? COLORS.gold, width: 4 });
   };
-  draw(COLORS.panel);
+  const resting = options.selected ? SELECTED_FILL : COLORS.panel;
+  draw(resting);
 
-  button.addChild(face, createLabel(text, { size: options.size ?? 44, bold: true }));
+  const label = createLabel(text, { size: options.size ?? 44, bold: true });
+  // Tulisan yang lebih lebar dari tombolnya dikecilkan, bukan dibiarkan meluap.
+  if (label.width > width - 24) label.scale.set((width - 24) / label.width);
+  button.addChild(face, label);
   button.eventMode = 'static';
-  button.cursor = 'pointer';
+  button.cursor = options.dimmed ? 'not-allowed' : 'pointer';
+  button.alpha = options.dimmed ? 0.5 : 1;
   button.on('pointerover', () => draw(COLORS.panelHover));
-  button.on('pointerout', () => draw(COLORS.panel));
+  button.on('pointerout', () => draw(resting));
   button.on('pointerdown', () => draw(COLORS.panelPressed));
   button.on('pointerup', () => draw(COLORS.panelHover));
-  button.on('pointerupoutside', () => draw(COLORS.panel));
+  button.on('pointerupoutside', () => draw(resting));
   button.on('pointertap', onTap);
   return button;
 }

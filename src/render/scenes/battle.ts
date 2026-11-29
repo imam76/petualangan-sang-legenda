@@ -5,8 +5,10 @@ import {
   type GameEvent,
   type GameState,
   HERO_ACTIONS_PER_TURN,
-  HERO_WEAPON_DICE,
+  heroSkills,
+  heroStats,
   legalActions,
+  weaponDiceOf,
 } from '../../core';
 import { Animator, easeInOutCubic, easeOutCubic } from '../animator';
 import { ActionButton, BUTTON_WIDTH } from '../battle/action-button';
@@ -51,9 +53,24 @@ const TONE_COLORS: Record<FeedbackTone, number> = {
   neutral: COLORS.text,
 };
 
+/** Sisi kanan tempat tombol boleh berakhir. */
+const BUTTON_RIGHT = 1880;
+
 const enemyX = (slot: number) => ENEMY_CENTER_X + (slot - 1) * ENEMY_SPACING;
-const buttonX = (column: number) =>
-  BUTTON_LEFT + BUTTON_WIDTH / 2 + column * (BUTTON_WIDTH + BUTTON_GAP);
+
+/**
+ * Lebar dan letak tombol dalam satu baris berisi `count` tombol. Tombol selebar
+ * `BUTTON_WIDTH` kalau muat; baris yang penuh (skill tambahan dari item) menyempitkannya.
+ */
+const rowLayout = (count: number) => {
+  const width = Math.min(
+    BUTTON_WIDTH,
+    Math.floor(
+      (BUTTON_RIGHT - BUTTON_LEFT - (Math.max(1, count) - 1) * BUTTON_GAP) / Math.max(1, count),
+    ),
+  );
+  return { width, x: (column: number) => BUTTON_LEFT + width / 2 + column * (width + BUTTON_GAP) };
+};
 
 /** Aksi yang menunggu pemain memilih musuh sasaran. */
 type Pending = { readonly kind: 'attack' } | { readonly kind: 'skill'; readonly skillId: string };
@@ -83,6 +100,7 @@ export function createBattleScene(context: SceneContext): Scene {
   const backdrop = createBackdrop(BATTLE_BACKDROP);
   backdrop.eventMode = 'static';
   const heroPanel = new HeroPanel(content);
+  heroPanel.setIdentity(session.state.hero.name, session.state.hero.portrait);
   const enemyLayer = new Container();
   const effectLayer = new Container();
   const tray = new DiceTray(animator);
@@ -235,9 +253,12 @@ export function createBattleScene(context: SceneContext): Scene {
     info: { title: string; body: string },
     evaluate: () => { enabled: boolean; note: string | null; armed: boolean },
     act: () => void,
+    rowCount = 4,
   ) => {
+    const layout = rowLayout(rowCount);
     const button = new ActionButton({
       label,
+      width: layout.width,
       cost,
       onInfo: (show) => setHint(show ? `${info.title}. ${info.body}` : null),
       onTap: () => {
@@ -253,7 +274,7 @@ export function createBattleScene(context: SceneContext): Scene {
         act();
       },
     });
-    button.view.position.set(buttonX(column), ROW_Y[row] ?? ROW_Y[2]);
+    button.view.position.set(layout.x(column), ROW_Y[row] ?? ROW_Y[2]);
     buttonLayer.addChild(button.view);
     buttons.push({
       button,
@@ -315,7 +336,11 @@ export function createBattleScene(context: SceneContext): Scene {
   const buildButtons = () => {
     const state = session.state;
     const battle = state.battle;
-    const key = `${state.hero.skills.join(',')}|${state.hero.consumables.join(',')}`;
+    const skillIds = heroSkills(state.hero, content);
+    const stats = heroStats(state.hero, content);
+    const weaponDice = weaponDiceOf(state.hero, content);
+    // Tombol dibangun ulang kalau yang menentukan tulisannya berubah (senjata, stat, skill, inventory).
+    const key = `${skillIds.join(',')}|${state.hero.consumables.join(',')}|${weaponDice}|${Object.values(stats).join(',')}`;
     if (key === builtFor) return;
     builtFor = key;
     for (const child of buttonLayer.removeChildren()) destroyView(child as Container);
@@ -323,7 +348,6 @@ export function createBattleScene(context: SceneContext): Scene {
     if (!battle) return;
 
     const legal = () => legalActions(session.state, content);
-    const stats = state.hero.stats;
 
     addButton(
       0,
@@ -332,7 +356,7 @@ export function createBattleScene(context: SceneContext): Scene {
       1,
       {
         title: 'Serang',
-        body: `Dadu senjata ${HERO_WEAPON_DICE} + Kekuatan ${stats.strength} ke satu musuh. Damage minimal 1; tidak ada serangan yang meleset.`,
+        body: `Dadu senjata ${weaponDice} + Kekuatan ${stats.strength} ke satu musuh. Damage minimal 1; tidak ada serangan yang meleset.`,
       },
       () => ({
         enabled: legal().some((action) => action.type === 'attack'),
@@ -340,6 +364,7 @@ export function createBattleScene(context: SceneContext): Scene {
         armed: pending?.kind === 'attack',
       }),
       () => needTarget({ kind: 'attack' }),
+      3,
     );
     addButton(
       1,
@@ -356,6 +381,7 @@ export function createBattleScene(context: SceneContext): Scene {
         armed: false,
       }),
       () => dispatch({ type: 'defend' }),
+      3,
     );
     addButton(
       2,
@@ -368,6 +394,7 @@ export function createBattleScene(context: SceneContext): Scene {
       },
       () => ({ enabled: true, note: null, armed: false }),
       () => dispatch({ type: 'endTurn' }),
+      3,
     );
 
     [...new Set(state.hero.consumables)].forEach((itemId, index) => {
@@ -385,10 +412,11 @@ export function createBattleScene(context: SceneContext): Scene {
           armed: false,
         }),
         () => dispatch({ type: 'useItem', itemId }),
+        4,
       );
     });
 
-    state.hero.skills.forEach((skillId, index) => {
+    skillIds.forEach((skillId, index) => {
       const skill = content.skill(skillId);
       addButton(
         index,
@@ -417,6 +445,7 @@ export function createBattleScene(context: SceneContext): Scene {
           if (skill.target === 'enemy') needTarget({ kind: 'skill', skillId });
           else dispatch({ type: 'useSkill', skillId });
         },
+        skillIds.length,
       );
     });
     refreshButtons();
@@ -674,6 +703,12 @@ export function createBattleScene(context: SceneContext): Scene {
         );
         await wait(200);
         return;
+      case 'levelUp':
+        applyEvent(model, event, content);
+        popup(`Level ${event.level}!`, 'good', heroSpot.x, heroSpot.y - 40, 52);
+        renderAll();
+        await wait(420);
+        return;
       case 'battleEnded':
         await banner(
           event.outcome === 'won' ? 'Menang!' : 'Hero tumbang',
@@ -708,12 +743,13 @@ export function createBattleScene(context: SceneContext): Scene {
     const items = events.flatMap((event) =>
       event.type === 'itemGained' ? [content.item(event.itemId).name] : [],
     );
+    const level = [...events].reverse().find((event) => event.type === 'levelUp');
     const parts = [coins > 0 ? `${coins} koin` : null, xp > 0 ? `${xp} XP` : null, ...items].filter(
       Boolean,
     );
-    return parts.length > 0
-      ? `Battle dimenangkan! Hadiah: ${parts.join(', ')}.`
-      : 'Battle dimenangkan!';
+    const head =
+      parts.length > 0 ? `Battle dimenangkan! Hadiah: ${parts.join(', ')}.` : 'Battle dimenangkan!';
+    return level?.type === 'levelUp' ? `${head} Naik ke level ${level.level}!` : head;
   };
 
   const play = async (state: GameState, events: readonly GameEvent[]) => {

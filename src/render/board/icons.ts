@@ -36,6 +36,23 @@ export function drawIcon(look: CardLook, color: number, ink: number): Graphics {
       g.circle(0, 0, 29).stroke({ color: ink, width: 5 });
       g.poly([0, -15, 13, 0, 0, 15, -13, 0]).fill(ink);
       break;
+    case 'merchant':
+      // Lapak: kain peneduh bergerigi di atas meja, dengan sekeping koin.
+      g.poly([-46, -34, 46, -34, 52, -6, -52, -6]).fill(color);
+      for (const x of [-30, -10, 10, 30]) g.poly([x - 10, -6, x + 10, -6, x, 8]).fill(color);
+      g.rect(-44, -4, 6, 56).fill(color);
+      g.rect(38, -4, 6, 56).fill(color);
+      g.rect(-44, 30, 88, 16).fill(color);
+      g.circle(0, 18, 9).fill(ink);
+      break;
+    case 'treasure':
+      // Peti: tutup melengkung, badan, dan kunci.
+      g.roundRect(-44, -4, 88, 50, 6).fill(color);
+      g.poly([-44, -4, -38, -30, 38, -30, 44, -4]).fill(color);
+      g.rect(-44, 8, 88, 7).fill(ink);
+      g.roundRect(-9, 4, 18, 22, 4).fill(ink);
+      g.circle(0, 14, 4).fill(color);
+      break;
   }
   return g;
 }

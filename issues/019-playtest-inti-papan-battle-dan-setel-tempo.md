@@ -18,7 +18,7 @@ status: doing
 
 **Selesai jika**
 - [ ] Target tempo tercapai pada rata-rata run.
-- [ ] Ada keputusan tertulis: lanjut ke M3, atau perbaiki inti dulu.
+- [x] Ada keputusan tertulis: lanjut ke M3, atau perbaiki inti dulu.
 
 **Bergantung pada:** #18
 
@@ -26,3 +26,5 @@ status: doing
 - Dikerjakan: alat ukur dan penyetelan lewat simulasi bot (`bun run sim`, `tests/sim.ts`) dan penjaga tempo otomatis (`tests/tempo.test.ts`). Angka konten disetel dan perubahannya dicatat di `docs/gdd.md`.
 - Belum dikerjakan karena butuh manusia: memainkan minimal 20 run sendiri, mengamati 2 atau 3 orang lain tanpa membantu, dan mencatat momen membosankan atau tidak adil. Bot tidak bisa menilai itu; waktu berpikir dan lama animasi di simulasi hanya perkiraan.
 - Karena itu kedua kriteria di atas belum tertutup. Kesimpulan sementara ada di `docs/gdd.md` (bagian Riwayat) dan perlu dikonfirmasi playtest.
+- Keputusan (29 November 2026, pemilik proyek): lanjut ke M3, ditulis di `docs/gdd.md` (Riwayat). Playtest manusia dan kriteria tempo pada pemain nyata tetap terbuka, dan sebaiknya dilakukan sebelum M5.
+- Sesudah M3 angka konten wilayah 1 disetel ulang karena progresi membuat bot jauh lebih kuat (lihat Riwayat di GDD); `tests/tempo.test.ts` kini juga menjaga progresi.

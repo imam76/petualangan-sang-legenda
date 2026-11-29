@@ -1,7 +1,14 @@
 import type { ItemDef } from '../core/content';
 
-/** Item contoh. Daftar item sebenarnya masuk lewat #22. */
+/**
+ * Item permainan: habis pakai, jimat (pasif), dan equipment (senjata, zirah,
+ * aksesori), sebagian di antaranya terkutuk. Harga mengikuti kelangkaan:
+ * biasa 8 sampai 30, langka 35 sampai 60, legendaris 100 sampai 140 (dijaga
+ * test data). Harga 0 berarti tidak dijual. Item terkutuk tidak pernah dijual;
+ * mereka hanya datang dari peti gelap.
+ */
 export const items: readonly ItemDef[] = [
+  // Habis pakai
   {
     id: 'ramuan_penyembuh',
     name: 'Ramuan Penyembuh',
@@ -12,12 +19,253 @@ export const items: readonly ItemDef[] = [
     use: [{ type: 'heal', amount: 8 }],
   },
   {
-    id: 'dompet_bertuah',
-    name: 'Dompet Bertuah',
+    id: 'ramuan_besar',
+    name: 'Ramuan Besar',
+    description: 'Pulihkan 16 HP.',
+    kind: 'consumable',
+    rarity: 'rare',
+    price: 36,
+    use: [{ type: 'heal', amount: 16 }],
+  },
+  {
+    id: 'gulungan_pelindung',
+    name: 'Gulungan Pelindung',
+    description: 'Perisai sementara 6 sampai awal giliran Anda berikutnya.',
+    kind: 'consumable',
+    rarity: 'common',
+    price: 14,
+    use: [{ type: 'gainTempShield', amount: 6 }],
+  },
+  {
+    id: 'penawar_racun',
+    name: 'Penawar Racun',
+    description: 'Cabut Racun dan pulihkan 3 HP.',
+    kind: 'consumable',
+    rarity: 'common',
+    price: 8,
+    use: [
+      { type: 'removeStatus', status: 'racun' },
+      { type: 'heal', amount: 3 },
+    ],
+  },
+
+  // Senjata: menentukan dadu Serang
+  {
+    id: 'pedang_latih',
+    name: 'Pedang Latih',
+    description: 'Pedang tumpul untuk berlatih. Dadu serang 1d6.',
+    kind: 'weapon',
+    rarity: 'common',
+    price: 0,
+    weaponDice: '1d6',
+  },
+  {
+    id: 'belati_tajam',
+    name: 'Belati Tajam',
+    description: 'Ringan dan cepat. Dadu serang 1d4+2, Kelincahan +1.',
+    kind: 'weapon',
+    rarity: 'common',
+    price: 22,
+    weaponDice: '1d4+2',
+    bonuses: { agility: 1 },
+  },
+  {
+    id: 'pedang_besi',
+    name: 'Pedang Besi',
+    description: 'Pedang yang ditempa dengan baik. Dadu serang 1d8+1.',
+    kind: 'weapon',
+    rarity: 'rare',
+    price: 48,
+    weaponDice: '1d8+1',
+  },
+  {
+    id: 'kapak_perang',
+    name: 'Kapak Perang',
+    description: 'Berat dan mematikan. Dadu serang 2d4, Kekuatan +1.',
+    kind: 'weapon',
+    rarity: 'rare',
+    price: 42,
+    weaponDice: '2d4',
+    bonuses: { strength: 1 },
+  },
+  {
+    id: 'bilah_fajar',
+    name: 'Bilah Fajar',
+    description: 'Bilah legenda yang bersinar. Dadu serang 2d6; tiap serangan memulihkan 1 HP.',
+    kind: 'weapon',
+    rarity: 'legendary',
+    price: 120,
+    weaponDice: '2d6',
+    rules: [{ on: 'attack', effects: [{ type: 'heal', amount: 1 }] }],
+  },
+
+  // Zirah
+  {
+    id: 'jubah_pengembara',
+    name: 'Jubah Pengembara',
+    description: 'Jubah ringan. Kelincahan +1.',
+    kind: 'armor',
+    rarity: 'common',
+    price: 18,
+    bonuses: { agility: 1 },
+  },
+  {
+    id: 'rompi_kulit',
+    name: 'Rompi Kulit',
+    description: 'Di awal battle, dapat 2 Perisai sementara.',
+    kind: 'armor',
+    rarity: 'common',
+    price: 24,
+    rules: [{ on: 'battleStart', effects: [{ type: 'gainTempShield', amount: 2 }] }],
+  },
+  {
+    id: 'zirah_besi',
+    name: 'Zirah Besi',
+    description: 'Di awal battle, dapat 4 Perisai sementara. Kelincahan -1.',
+    kind: 'armor',
+    rarity: 'rare',
+    price: 52,
+    bonuses: { agility: -1 },
+    rules: [{ on: 'battleStart', effects: [{ type: 'gainTempShield', amount: 4 }] }],
+  },
+  {
+    id: 'zirah_naga',
+    name: 'Zirah Sisik Naga',
+    description: 'Di awal battle, dapat 6 Perisai sementara. Kekuatan +1.',
+    kind: 'armor',
+    rarity: 'legendary',
+    price: 130,
+    bonuses: { strength: 1 },
+    rules: [{ on: 'battleStart', effects: [{ type: 'gainTempShield', amount: 6 }] }],
+  },
+
+  // Aksesori
+  {
+    id: 'cincin_tenaga',
+    name: 'Cincin Tenaga',
+    description: 'Kekuatan +1.',
     kind: 'accessory',
     rarity: 'common',
+    price: 26,
+    bonuses: { strength: 1 },
+  },
+  {
+    id: 'kalung_cendekia',
+    name: 'Kalung Cendekia',
+    description: 'Akal +1.',
+    kind: 'accessory',
+    rarity: 'common',
+    price: 26,
+    bonuses: { wit: 1 },
+  },
+  {
+    id: 'gelang_perak',
+    name: 'Gelang Perak',
+    description: 'Karisma +2: harga di pedagang lebih murah.',
+    kind: 'accessory',
+    rarity: 'rare',
+    price: 38,
+    bonuses: { charisma: 2 },
+  },
+  {
+    id: 'liontin_kehidupan',
+    name: 'Liontin Kehidupan',
+    description: 'Di akhir giliran Anda di battle, pulihkan 1 HP.',
+    kind: 'accessory',
+    rarity: 'rare',
+    price: 44,
+    rules: [{ on: 'turnEnd', effects: [{ type: 'heal', amount: 1 }] }],
+  },
+
+  // Jimat: pasif, selalu aktif selama dibawa
+  {
+    id: 'dompet_bertuah',
+    name: 'Dompet Bertuah',
+    description: 'Pulih 1 HP tiap mengambil kartu koin.',
+    kind: 'relic',
+    rarity: 'common',
     price: 25,
-    // Contoh item pasif: pulih 1 HP tiap hero mengambil kartu koin.
     rules: [{ on: 'cardTaken', cardKind: 'coin', effects: [{ type: 'heal', amount: 1 }] }],
+  },
+  {
+    id: 'taring_serigala',
+    name: 'Taring Serigala',
+    description:
+      'Tiap menyerang, musuh yang diserang terkena 1 damage tambahan yang menembus Perisai.',
+    kind: 'relic',
+    rarity: 'common',
+    price: 20,
+    rules: [
+      { on: 'attack', effects: [{ type: 'damage', target: 'foe', amount: 1, pierceShield: true }] },
+    ],
+  },
+  {
+    id: 'lentera_tua',
+    name: 'Lentera Tua',
+    description: 'Setelah menang battle, pulihkan 2 HP.',
+    kind: 'relic',
+    rarity: 'common',
+    price: 18,
+    rules: [{ on: 'battleEnd', effects: [{ type: 'heal', amount: 2 }] }],
+  },
+  {
+    id: 'kantong_rejeki',
+    name: 'Kantong Rejeki',
+    description: 'Tiap mengambil kartu koin, dapat 2 koin tambahan.',
+    kind: 'relic',
+    rarity: 'rare',
+    price: 36,
+    rules: [{ on: 'cardTaken', cardKind: 'coin', effects: [{ type: 'gainCoins', amount: 2 }] }],
+  },
+  {
+    id: 'gulungan_kuno',
+    name: 'Gulungan Kuno',
+    description: 'Mengajarkan skill Percikan Api.',
+    kind: 'relic',
+    rarity: 'rare',
+    price: 40,
+    grantsSkills: ['percikan_api'],
+  },
+
+  // Terkutuk: untung dan rugi, tidak bisa dilepas atau dibuang sampai kutukannya dihapus di pedagang
+  {
+    id: 'cincin_serakah',
+    name: 'Cincin Serakah',
+    description:
+      'Terkutuk. Tiap mengambil kartu koin, dapat 3 koin tambahan; tetapi di awal battle Anda kehilangan 2 HP.',
+    kind: 'accessory',
+    rarity: 'rare',
+    price: 15,
+    cursed: true,
+    rules: [
+      { on: 'cardTaken', cardKind: 'coin', effects: [{ type: 'gainCoins', amount: 3 }] },
+      { on: 'battleStart', effects: [{ type: 'damage', amount: 2, pierceShield: true }] },
+    ],
+  },
+  {
+    id: 'topeng_darah',
+    name: 'Topeng Darah',
+    description:
+      'Terkutuk. Tiap menyerang, musuh terkena 2 damage tambahan yang menembus Perisai; tetapi di akhir giliran Anda kehilangan 1 HP.',
+    kind: 'relic',
+    rarity: 'rare',
+    price: 15,
+    cursed: true,
+    rules: [
+      { on: 'attack', effects: [{ type: 'damage', target: 'foe', amount: 2, pierceShield: true }] },
+      { on: 'turnEnd', effects: [{ type: 'damage', amount: 1, pierceShield: true }] },
+    ],
+  },
+  {
+    id: 'jubah_terkutuk',
+    name: 'Jubah Terkutuk',
+    description:
+      'Terkutuk. Kekuatan +2 dan 3 Perisai sementara di awal battle; tetapi Kelincahan -2.',
+    kind: 'armor',
+    rarity: 'rare',
+    price: 15,
+    cursed: true,
+    bonuses: { strength: 2, agility: -2 },
+    rules: [{ on: 'battleStart', effects: [{ type: 'gainTempShield', amount: 3 }] }],
   },
 ];
