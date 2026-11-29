@@ -7,24 +7,45 @@ export function createBackdrop(color: number): Graphics {
   return new Graphics().rect(0, 0, DESIGN_WIDTH, DESIGN_HEIGHT).fill(color);
 }
 
+let textResolution = 1;
+
+/**
+ * Atur ketajaman teks yang dibuat setelah ini. Dipanggil saat ukuran layar
+ * berubah: di layar besar bidang desain diperbesar, dan teks yang digambar
+ * pada resolusi biasa akan tampak buram.
+ */
+export function setTextResolution(resolution: number): void {
+  textResolution = resolution;
+}
+
 export interface LabelOptions {
   size?: number;
   color?: number;
   bold?: boolean;
   fontFamily?: string;
+  /** `left` menaruh titik acuan di kiri tengah; bawaan `center` di tengah. */
+  align?: 'left' | 'center';
+  /** Lebar maksimum sebelum teks pindah baris. Tanpa ini teks satu baris. */
+  wrapWidth?: number;
+  letterSpacing?: number;
 }
 
-/** Teks satu baris yang titik acuannya di tengah. */
+/** Teks dengan titik acuan di tengah (atau di kiri tengah kalau `align: 'left'`). */
 export function createLabel(text: string, options: LabelOptions = {}): Text {
+  const align = options.align ?? 'center';
   const style: TextStyleOptions = {
     fontFamily: options.fontFamily ?? FONT_FAMILY,
     fontSize: options.size ?? 40,
     fontWeight: options.bold ? '700' : '400',
     fill: options.color ?? COLORS.text,
-    align: 'center',
+    align,
+    letterSpacing: options.letterSpacing ?? 0,
+    ...(options.wrapWidth
+      ? { wordWrap: true, wordWrapWidth: options.wrapWidth, lineHeight: (options.size ?? 40) * 1.2 }
+      : {}),
   };
-  const label = new Text({ text, style });
-  label.anchor.set(0.5);
+  const label = new Text({ text, style, resolution: textResolution });
+  label.anchor.set(align === 'left' ? 0 : 0.5, 0.5);
   return label;
 }
 

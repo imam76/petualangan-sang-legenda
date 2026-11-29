@@ -44,7 +44,7 @@ Jenis lain (event, pedagang, harta) masuk di milestone berikutnya. Selama battle
 ### Dek wilayah
 
 - Isi dek ditentukan data wilayah: daftar kartu dan bobot kemunculannya.
-- Kesulitan naik seiring kedalaman. Dua baris pertama tidak memuat elite *(awal)*.
+- Kesulitan naik seiring kedalaman: kartu yang berat baru masuk ke dek mulai baris tertentu, diatur per kartu di data wilayah. Dua baris pertama tidak memuat elite *(awal)*.
 - Tidak ada baris yang berisi tiga elite.
 - Kartu potion muncul minimal sekali tiap 4 baris *(awal)*.
 
@@ -135,3 +135,4 @@ Aturan dua pemain ditulis di sini saat #39 dikerjakan.
 ## Riwayat
 
 - 29 November 2026: versi pertama. Empat keputusan desain di #3 ditetapkan.
+- 29 November 2026: M1. Diperjelas cara kesulitan naik: tiap kartu di dek wilayah bisa punya baris pertama kemunculan.

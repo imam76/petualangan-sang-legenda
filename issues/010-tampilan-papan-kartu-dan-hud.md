@@ -3,7 +3,7 @@ id: 10
 title: "Tampilan papan, kartu, dan HUD"
 milestone: "M1: Prototipe Papan"
 labels: [papan, ui]
-status: todo
+status: done
 ---
 
 # #10 Tampilan papan, kartu, dan HUD
@@ -18,7 +18,7 @@ status: todo
 - Gambar boleh placeholder.
 
 **Selesai jika**
-- [ ] Satu wilayah bisa dimainkan penuh hanya dengan klik atau tap.
-- [ ] Jenis kartu bisa dibedakan tanpa mengandalkan warna saja (ada ikon atau bentuk).
+- [x] Satu wilayah bisa dimainkan penuh hanya dengan klik atau tap.
+- [x] Jenis kartu bisa dibedakan tanpa mengandalkan warna saja (ada ikon atau bentuk).
 
 **Bergantung pada:** #5, #8

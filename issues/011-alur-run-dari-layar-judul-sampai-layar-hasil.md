@@ -3,7 +3,7 @@ id: 11
 title: "Alur run: dari layar judul sampai layar hasil"
 milestone: "M1: Prototipe Papan"
 labels: [ui, core]
-status: todo
+status: done
 ---
 
 # #11 Alur run: dari layar judul sampai layar hasil
@@ -17,7 +17,7 @@ status: todo
 - Tombol main lagi.
 
 **Selesai jika**
-- [ ] Dari layar judul sampai layar hasil dan kembali lagi tanpa memuat ulang halaman.
-- [ ] Prototipe M1 sudah bisa dicoba orang lain untuk dimintai pendapat.
+- [x] Dari layar judul sampai layar hasil dan kembali lagi tanpa memuat ulang halaman.
+- [x] Prototipe M1 sudah bisa dicoba orang lain untuk dimintai pendapat.
 
 **Bergantung pada:** #9, #10

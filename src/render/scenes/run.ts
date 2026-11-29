@@ -1,65 +1,284 @@
 import { Container } from 'pixi.js';
-import { PLACEHOLDER_RULES } from '../../core';
-import { DESIGN_WIDTH } from '../layout';
+import { CENTER_COLUMN, type GameEvent, type GameState } from '../../core';
+import { Animator, easeInOutCubic } from '../animator';
+import { CardView } from '../board/card-view';
+import { describeStep, type FeedbackTone } from '../board/describe';
+import { Hud } from '../board/hud';
+import { drawHeroToken } from '../board/icons';
+import { destroyView } from '../destroy';
 import type { Scene } from '../scene';
 import { COLORS } from '../theme';
-import { createBackdrop, createButton, createLabel } from '../ui';
+import { createBackdrop, createLabel } from '../ui';
 import type { SceneContext } from './context';
 
+/** Letak tiap baris papan. Indeks 0 baris terdepan; baris belakang digambar lebih kecil dan redup. */
+const ROW_SLOTS = [
+  { y: 790, scale: 1, alpha: 1 },
+  { y: 492, scale: 0.9, alpha: 0.9 },
+  { y: 224, scale: 0.8, alpha: 0.75 },
+] as const;
+/** Letak baris baru sebelum masuk ke papan. */
+const ENTRY_SLOT = { y: 60, scale: 0.72, alpha: 0 } as const;
+
+const BOARD_CENTER_X = 1230;
+const COLUMN_SPACING = 264;
+const HERO_Y = 1004;
+
+const POPUP_COLORS: Record<FeedbackTone, number> = {
+  bad: COLORS.danger,
+  good: COLORS.success,
+  neutral: COLORS.text,
+};
+
+type Slot = { readonly y: number; readonly scale: number; readonly alpha: number };
+
+function columnX(column: number, scale = 1): number {
+  return BOARD_CENTER_X + (column - CENTER_COLUMN) * COLUMN_SPACING * scale;
+}
+
 /**
- * Scene papan, untuk sementara berisi aturan kerangka dari core: tombol Maju
- * mengirim action, lalu tampilan diperbarui dari state dan event yang kembali.
- * Diganti papan kartu sebenarnya di #10.
+ * Scene papan: menampilkan baris kartu, hero, dan HUD dari state run. Kartu
+ * yang ditekan dikirim sebagai action; tampilan lalu dianimasikan mengikuti
+ * event yang dikembalikan core.
  */
 export function createRunScene(context: SceneContext): Scene {
   const session = context.session;
   if (!session) throw new Error('Scene papan dibuka tanpa run yang berjalan');
+  const { content } = session;
+  const region = content.region(session.state.regionId);
 
   const view = new Container();
-  const centerX = DESIGN_WIDTH / 2;
+  const cardLayer = new Container();
+  const popupLayer = new Container();
+  const animator = new Animator();
+  const hud = new Hud(region.name, region.length, session.state.seed);
 
-  const heading = createLabel('Papan (kerangka)', { size: 72, bold: true, color: COLORS.gold });
-  heading.position.set(centerX, 150);
+  // Label memudahkan mencari bagian scene di PixiJS DevTools.
+  cardLayer.label = 'cards';
+  hud.view.label = 'hud';
+  const hero = drawHeroToken(COLORS.gold, COLORS.letterbox);
+  hero.label = 'hero';
+  hero.position.set(columnX(session.state.hero.column), HERO_Y);
 
-  const hp = createLabel('', { size: 64 });
-  hp.position.set(centerX, 330);
-  const depth = createLabel('', { size: 48, color: COLORS.textMuted });
-  depth.position.set(centerX, 420);
-  const lastRoll = createLabel('Tekan Maju untuk melangkah.', {
-    size: 40,
-    color: COLORS.textMuted,
-  });
-  lastRoll.position.set(centerX, 510);
+  /** Tampilan kartu per baris dan kolom, mengikuti `state.board.rows`. */
+  let rows: (CardView | null)[][] = [];
+  let animating = false;
+  let destroyed = false;
 
-  const showState = () => {
-    const state = session.state;
-    hp.text = `HP ${state.hero.hp} / ${state.hero.maxHp}`;
-    depth.text = `Langkah ${state.depth} dari ${PLACEHOLDER_RULES.regionLength}`;
+  const place = (card: CardView, slot: Slot, column: number) => {
+    card.view.position.set(columnX(column, slot.scale), slot.y);
+    card.view.scale.set(slot.scale);
+    card.view.alpha = slot.alpha;
   };
-  showState();
 
-  const unsubscribe = session.subscribe((_state, events) => {
-    showState();
-    for (const event of events) {
-      if (event.type === 'diceRolled') {
-        lastRoll.text = `Dadu d${event.sides}: ${event.value}. Hero kena ${event.value} damage.`;
-      } else if (event.type === 'runEnded') {
-        context.goTo('result');
-      }
+  const moveTo = (card: CardView, slot: Slot, column: number, durationMs: number) => {
+    const from = {
+      x: card.view.x,
+      y: card.view.y,
+      scale: card.view.scale.x,
+      alpha: card.view.alpha,
+    };
+    const to = { x: columnX(column, slot.scale), y: slot.y, scale: slot.scale, alpha: slot.alpha };
+    return animator.run(
+      durationMs,
+      (progress) => {
+        card.view.position.set(
+          from.x + (to.x - from.x) * progress,
+          from.y + (to.y - from.y) * progress,
+        );
+        card.view.scale.set(from.scale + (to.scale - from.scale) * progress);
+        card.view.alpha = from.alpha + (to.alpha - from.alpha) * progress;
+      },
+      easeInOutCubic,
+    );
+  };
+
+  const createCard = (cardId: string, column: number): CardView => {
+    const card = new CardView(content.card(cardId), content);
+    card.onTap = () => {
+      if (!animating && !destroyed) session.dispatch({ type: 'pickCard', column });
+    };
+    card.onBlockedTap = () => {
+      if (animating || destroyed) return;
+      // Jelaskan aturan kolom, supaya kartu yang tak merespons tidak terasa seperti kerusakan.
+      hud.setLog(
+        'Kartu itu tidak terjangkau. Hero hanya bisa memilih kartu di kolomnya sendiri atau di sebelahnya.',
+        'neutral',
+      );
+      const x = card.view.x;
+      void animator.run(
+        260,
+        (progress) => {
+          card.view.x = x + Math.sin(progress * Math.PI * 4) * 9 * (1 - progress);
+        },
+        (t) => t,
+      );
+    };
+    cardLayer.addChild(card.view);
+    return card;
+  };
+
+  const createRow = (cardIds: readonly (string | null)[], slot: Slot) =>
+    cardIds.map((cardId, column) => {
+      if (cardId === null) return null;
+      const card = createCard(cardId, column);
+      place(card, slot, column);
+      return card;
+    });
+
+  /** Bangun ulang seluruh papan dari state. */
+  const rebuild = (state: GameState) => {
+    for (const card of rows.flat()) if (card) destroyView(card.view);
+    rows = state.board.rows.map((row, rowIndex) =>
+      createRow(row, ROW_SLOTS[rowIndex] ?? ROW_SLOTS[2]),
+    );
+    hero.x = columnX(state.hero.column);
+  };
+
+  /** Tandai kartu baris terdepan yang bisa dipilih; sisanya redup atau menunggu. */
+  const refreshModes = () => {
+    const reachable = new Set(session.legalActions().map((action) => action.column));
+    rows.forEach((row, rowIndex) => {
+      row.forEach((card, column) => {
+        if (!card) return;
+        if (rowIndex > 0) card.setMode('upcoming');
+        else card.setMode(reachable.has(column) ? 'selectable' : 'blocked');
+      });
+    });
+  };
+
+  const matchesState = (state: GameState) =>
+    JSON.stringify(rows.map((row) => row.map((card) => card?.cardId ?? null))) ===
+    JSON.stringify(state.board.rows);
+
+  const showPopup = (text: string, tone: FeedbackTone, x: number, y: number) => {
+    const popup = createLabel(text, { size: 54, bold: true, color: POPUP_COLORS[tone] });
+    popup.position.set(x, y);
+    popupLayer.addChild(popup);
+    void animator
+      .run(950, (progress) => {
+        popup.y = y - 130 * progress;
+        popup.alpha = progress < 0.6 ? 1 : 1 - (progress - 0.6) / 0.4;
+      })
+      .then(() => destroyView(popup));
+  };
+
+  /** Animasikan satu langkah mengikuti event dari core, lalu samakan tampilan dengan state. */
+  const playStep = async (state: GameState, events: readonly GameEvent[]) => {
+    animating = true;
+    for (const card of rows.flat()) card?.setMode('upcoming');
+
+    const picked = events.find((event) => event.type === 'cardPicked');
+    const front = rows[0] ?? [];
+    const pickedCard = picked?.type === 'cardPicked' ? (front[picked.column] ?? null) : null;
+
+    // Kartu terpilih menonjol, lalu akibatnya tampil di HUD.
+    if (pickedCard) {
+      cardLayer.addChild(pickedCard.view);
+      await animator.run(110, (progress) => pickedCard.view.scale.set(1 + 0.14 * progress));
+      if (destroyed) return;
     }
+
+    hud.sync(state);
+    const feedback = describeStep(events, content);
+    if (feedback) {
+      hud.setLog(feedback.log, feedback.tone);
+      if (pickedCard)
+        showPopup(feedback.popup, feedback.tone, pickedCard.view.x, pickedCard.view.y - 60);
+    }
+    for (const event of events) {
+      if (event.type === 'heroDamaged' || event.type === 'heroHealed') hud.bump('hp', animator);
+      if (event.type === 'heroDamaged' && event.absorbed > 0) hud.bump('shield', animator);
+      if (event.type === 'shieldGained') hud.bump('shield', animator);
+      if (event.type === 'coinsGained') hud.bump('coins', animator);
+    }
+
+    const outcome = events.find((event) => event.type === 'runEnded');
+    if (outcome?.type === 'runEnded' && outcome.outcome === 'lost') {
+      // Hero tumbang: papan tidak bergerak. Beri waktu membaca, lalu ke layar hasil.
+      await animator.wait(800);
+      if (!destroyed) context.goTo('result');
+      return;
+    }
+
+    // Baris terdepan hilang dan hero pindah kolom.
+    const moved = events.find((event) => event.type === 'heroMoved');
+    const leaving = front.filter((card): card is CardView => card !== null);
+    await Promise.all([
+      ...leaving.map((card) =>
+        animator.to(
+          card.view,
+          { alpha: 0, y: card.view.y + (card === pickedCard ? -50 : 40) },
+          170,
+        ),
+      ),
+      moved?.type === 'heroMoved'
+        ? animator.to(hero, { x: columnX(moved.column) }, 190, easeInOutCubic)
+        : Promise.resolve(),
+    ]);
+    if (destroyed) return;
+    for (const card of leaving) destroyView(card.view);
+
+    // Baris lain turun dan baris baru masuk dari belakang.
+    const advanced = events.find((event) => event.type === 'boardAdvanced');
+    if (advanced?.type === 'boardAdvanced') {
+      rows.shift();
+      const moves: Promise<void>[] = [];
+      rows.forEach((row, rowIndex) => {
+        const slot = ROW_SLOTS[rowIndex] ?? ROW_SLOTS[2];
+        row.forEach((card, column) => {
+          if (card) moves.push(moveTo(card, slot, column, 230));
+        });
+      });
+      if (advanced.drawn) {
+        const slot = ROW_SLOTS[rows.length] ?? ROW_SLOTS[2];
+        const entering = createRow(advanced.drawn, ENTRY_SLOT);
+        // Kartu baru berada di belakang kartu lain selama masuk.
+        for (const card of entering) if (card) cardLayer.addChildAt(card.view, 0);
+        rows.push(entering);
+        entering.forEach((card, column) => {
+          if (card) moves.push(moveTo(card, slot, column, 250));
+        });
+      }
+      await Promise.all(moves);
+      if (destroyed) return;
+    }
+
+    if (outcome?.type === 'runEnded') {
+      await animator.wait(400);
+      if (!destroyed) context.goTo('result');
+      return;
+    }
+
+    // Jaring pengaman: kalau animasi dan state sampai berbeda, state yang benar.
+    if (!matchesState(state)) {
+      console.warn('Tampilan papan tidak cocok dengan state; papan dibangun ulang.');
+      rebuild(state);
+    }
+    animating = false;
+    refreshModes();
+  };
+
+  rebuild(session.state);
+  hud.sync(session.state);
+  refreshModes();
+
+  const unsubscribe = session.subscribe((state, events) => {
+    void playStep(state, events);
   });
 
-  const advance = createButton('Maju', () => {
-    session.dispatch({ type: 'advance' });
-  });
-  advance.position.set(centerX, 690);
+  view.addChild(createBackdrop(0x16212b), hud.view, cardLayer, hero, popupLayer);
 
-  const small = { width: 380, height: 84, size: 34 };
-  const battle = createButton('Battle (kosong)', () => context.goTo('battle'), small);
-  battle.position.set(centerX - 210, 900);
-  const event = createButton('Event (kosong)', () => context.goTo('event'), small);
-  event.position.set(centerX + 210, 900);
-
-  view.addChild(createBackdrop(0x16212b), heading, hp, depth, lastRoll, advance, battle, event);
-  return { view, destroy: unsubscribe };
+  return {
+    view,
+    update(deltaMs) {
+      animator.update(deltaMs);
+      for (const card of rows.flat()) card?.update(deltaMs);
+    },
+    destroy() {
+      destroyed = true;
+      unsubscribe();
+      animator.clear();
+    },
+  };
 }

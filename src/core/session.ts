@@ -1,4 +1,5 @@
 import type { Action, ActionResult, GameEvent } from './actions';
+import type { ContentIndex } from './content';
 import { applyAction, legalActions } from './engine';
 import type { GameState } from './state';
 
@@ -14,10 +15,12 @@ export type SessionListener = (
  * dengan mengirim action lewat `dispatch`.
  */
 export class GameSession {
+  readonly content: ContentIndex;
   #state: GameState;
   readonly #listeners = new Set<SessionListener>();
 
-  constructor(initial: GameState) {
+  constructor(content: ContentIndex, initial: GameState) {
+    this.content = content;
     this.#state = initial;
   }
 
@@ -31,7 +34,7 @@ export class GameSession {
 
   /** Terapkan action. Pendengar hanya dipanggil kalau action diterima. */
   dispatch(action: Action): ActionResult {
-    const result = applyAction(this.#state, action);
+    const result = applyAction(this.#state, action, this.content);
     if (result.ok) {
       this.#state = result.state;
       for (const listener of [...this.#listeners]) {

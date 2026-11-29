@@ -27,5 +27,15 @@ export function createTitleScene(context: SceneContext): Scene {
   start.position.set(centerX, 780);
 
   view.addChild(createBackdrop(0x1b1428), emblem, title, start);
+
+  if (context.pinnedSeed) {
+    const seed = createLabel(`Seed dari tautan: ${context.pinnedSeed}`, {
+      size: 34,
+      color: COLORS.textMuted,
+    });
+    seed.position.set(centerX, 900);
+    view.addChild(seed);
+  }
+
   return { view };
 }

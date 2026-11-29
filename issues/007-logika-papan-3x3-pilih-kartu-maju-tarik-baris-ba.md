@@ -3,7 +3,7 @@ id: 7
 title: "Logika papan 3x3: pilih kartu, maju, tarik baris baru"
 milestone: "M1: Prototipe Papan"
 labels: [papan, core]
-status: todo
+status: done
 ---
 
 # #7 Logika papan 3x3: pilih kartu, maju, tarik baris baru
@@ -17,7 +17,7 @@ status: todo
 - Semuanya lewat action di core (#2).
 
 **Selesai jika**
-- [ ] Test: pilihan sah dan tidak sah sesuai aturan kolom.
-- [ ] Test: papan selalu terisi 3 baris sampai dek wilayah habis.
+- [x] Test: pilihan sah dan tidak sah sesuai aturan kolom.
+- [x] Test: papan selalu terisi 3 baris sampai dek wilayah habis.
 
 **Bergantung pada:** #2, #3

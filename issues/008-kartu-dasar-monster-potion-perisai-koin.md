@@ -3,7 +3,7 @@ id: 8
 title: "Kartu dasar: monster, potion, perisai, koin"
 milestone: "M1: Prototipe Papan"
 labels: [papan, core]
-status: todo
+status: done
 ---
 
 # #8 Kartu dasar: monster, potion, perisai, koin
@@ -18,7 +18,7 @@ status: todo
 - Hero kalah saat HP mencapai 0.
 
 **Selesai jika**
-- [ ] Tiap jenis kartu punya test untuk efeknya.
-- [ ] Keempat jenis kartu didefinisikan lewat skema data (#4).
+- [x] Tiap jenis kartu punya test untuk efeknya.
+- [x] Keempat jenis kartu didefinisikan lewat skema data (#4).
 
 **Bergantung pada:** #4, #7

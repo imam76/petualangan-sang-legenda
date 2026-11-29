@@ -1,4 +1,5 @@
 import type { Container } from 'pixi.js';
+import { destroyView } from './destroy';
 
 export interface Scene {
   /** Akar tampilan scene, digambar pada bidang desain. */
@@ -65,7 +66,7 @@ export class SceneManager<Id extends string> {
         await this.#fade(previous.scene.view, 1, 0);
         this.#root.removeChild(previous.scene.view);
         previous.scene.destroy?.();
-        previous.scene.view.destroy({ children: true });
+        destroyView(previous.scene.view);
         this.#current = null;
       }
 

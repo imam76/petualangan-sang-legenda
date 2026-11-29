@@ -1,3 +1,5 @@
+import { POTION_WINDOW } from './rules';
+
 /**
  * Skema konten game. Kartu, monster, item, skill, dan wilayah adalah data di
  * `src/data`; file ini mendefinisikan bentuknya dan memeriksa isinya.
@@ -54,6 +56,12 @@ export interface DeckEntry {
   readonly cardId: string;
   /** Bobot kemunculan relatif terhadap entri lain di dek yang sama. */
   readonly weight: number;
+  /**
+   * Baris pertama (dihitung dari 0) tempat kartu ini boleh muncul. Kalau tidak
+   * diisi, kartu boleh muncul sejak baris pertama. Dipakai supaya kartu yang
+   * berat baru muncul di kedalaman tertentu.
+   */
+  readonly fromRow?: number;
 }
 
 export interface RegionDef extends DefBase {
@@ -149,6 +157,12 @@ export function validateContent(content: ContentDb): ContentIssue[] {
 
   const monstersById = new Map(content.monsters.map((monster) => [monster.id, monster]));
   const cardsById = new Map(content.cards.map((card) => [card.id, card]));
+  /** Tier elite atau boss dari kartu monster; `null` untuk kartu lain dan monster biasa. */
+  const tierOf = (card: CardDef): 'elite' | 'boss' | null => {
+    if (card.kind !== 'monster') return null;
+    const tier = monstersById.get(card.monsterId)?.tier;
+    return tier === 'elite' || tier === 'boss' ? tier : null;
+  };
 
   content.monsters.forEach((monster, index) => {
     const where = at('monsters', index, monster);
@@ -197,14 +211,47 @@ export function validateContent(content: ContentDb): ContentIssue[] {
       issues.push({ where, message: 'deck tidak boleh kosong' });
     }
     region.deck.forEach((entry, entryIndex) => {
-      if (!cardsById.has(entry.cardId)) {
+      const card = cardsById.get(entry.cardId);
+      if (!card) {
         issues.push({
           where,
           message: `deck[${entryIndex}].cardId merujuk kartu yang tidak ada: ${JSON.stringify(entry.cardId)}`,
         });
+      } else if (tierOf(card) === 'boss') {
+        issues.push({
+          where,
+          message: `deck[${entryIndex}].cardId tidak boleh kartu boss (${JSON.stringify(card.id)}); boss hanya lewat bossCardId`,
+        });
       }
       checkRange(where, `deck[${entryIndex}].weight`, entry.weight, CONTENT_LIMITS.deckWeight);
+      if (entry.fromRow !== undefined) {
+        checkRange(where, `deck[${entryIndex}].fromRow`, entry.fromRow, [
+          0,
+          Math.max(0, region.length - 1),
+        ]);
+      }
     });
+
+    // Generator baris (deck.ts) butuh dua jaminan ini supaya aturan keadilan selalu bisa dipenuhi.
+    if (region.deck.length > 0) {
+      const known = region.deck.flatMap((entry) => {
+        const card = cardsById.get(entry.cardId);
+        return card ? [{ card, fromRow: entry.fromRow ?? 0 }] : [];
+      });
+      if (!known.some(({ card, fromRow }) => fromRow === 0 && tierOf(card) === null)) {
+        issues.push({
+          where,
+          message:
+            'deck harus memuat minimal satu kartu selain elite dan boss yang boleh muncul sejak baris 0',
+        });
+      }
+      if (!known.some(({ card, fromRow }) => card.kind === 'potion' && fromRow < POTION_WINDOW)) {
+        issues.push({
+          where,
+          message: `deck harus memuat kartu potion yang boleh muncul sebelum baris ${POTION_WINDOW} (aturan: potion tiap ${POTION_WINDOW} baris)`,
+        });
+      }
+    }
 
     const bossCard = cardsById.get(region.bossCardId);
     if (!bossCard) {
@@ -243,4 +290,42 @@ export function assertValidContent(content: ContentDb): void {
       `Konten game tidak sah (${issues.length} masalah):\n${formatContentIssues(issues)}`,
     );
   }
+}
+
+/** Konten yang sudah diperiksa dan siap dicari berdasarkan id. */
+export interface ContentIndex {
+  readonly db: ContentDb;
+  card(id: string): CardDef;
+  monster(id: string): MonsterDef;
+  item(id: string): ItemDef;
+  skill(id: string): SkillDef;
+  region(id: string): RegionDef;
+}
+
+/**
+ * Periksa konten lalu siapkan pencarian berdasarkan id. Melempar error kalau
+ * konten tidak sah, jadi aturan game tidak pernah berjalan di atas data rusak.
+ * Mencari id yang tidak ada juga melempar error (misalnya save lama yang
+ * merujuk konten yang sudah dihapus).
+ */
+export function indexContent(db: ContentDb): ContentIndex {
+  assertValidContent(db);
+
+  const lookup = <T extends DefBase>(kind: string, defs: readonly T[]) => {
+    const byId = new Map(defs.map((def) => [def.id, def]));
+    return (id: string): T => {
+      const def = byId.get(id);
+      if (!def) throw new Error(`Konten tidak ditemukan: ${kind} ${JSON.stringify(id)}`);
+      return def;
+    };
+  };
+
+  return {
+    db,
+    card: lookup('kartu', db.cards),
+    monster: lookup('monster', db.monsters),
+    item: lookup('item', db.items),
+    skill: lookup('skill', db.skills),
+    region: lookup('wilayah', db.regions),
+  };
 }

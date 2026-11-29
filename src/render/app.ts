@@ -1,6 +1,7 @@
 import { Application, Container } from 'pixi.js';
 import { fitDesignToScreen } from './layout';
 import { COLORS } from './theme';
+import { setTextResolution } from './ui';
 
 export interface GameApp {
   readonly app: Application;
@@ -39,6 +40,9 @@ export async function createGameApp(parent: HTMLElement): Promise<GameApp> {
     const fit = fitDesignToScreen(width, height);
     world.scale.set(fit.scale);
     world.position.set(fit.x, fit.y);
+    // Teks digambar setajam piksel layar, juga saat bidang desain diperbesar (dibatasi 3x).
+    const sharpness = app.renderer.resolution * Math.max(1, fit.scale);
+    setTextResolution(Math.min(3, Math.ceil(sharpness * 4) / 4));
   };
   window.addEventListener('resize', relayout);
   relayout();

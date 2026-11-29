@@ -3,7 +3,7 @@ id: 9
 title: "Dek wilayah dan generator baris"
 milestone: "M1: Prototipe Papan"
 labels: [papan, core]
-status: todo
+status: done
 ---
 
 # #9 Dek wilayah dan generator baris
@@ -17,7 +17,7 @@ status: todo
 - Wilayah punya panjang tetap (jumlah baris) dan ditutup kartu boss.
 
 **Selesai jika**
-- [ ] Test: 1.000 dek dari seed berbeda semuanya memenuhi aturan keadilan.
-- [ ] Seed yang sama menghasilkan dek yang sama.
+- [x] Test: 1.000 dek dari seed berbeda semuanya memenuhi aturan keadilan.
+- [x] Seed yang sama menghasilkan dek yang sama.
 
 **Bergantung pada:** #7, #8

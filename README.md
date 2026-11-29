@@ -15,6 +15,10 @@ bun run dev
 
 Lalu buka http://localhost:5173.
 
+Tiap run memakai seed acak yang tampil di layar. Untuk mengulang atau membagikan run tertentu, buka dengan seed-nya di alamat, misalnya `http://localhost:5173/?seed=K7Q2M9XB`.
+
+Supaya orang lain di jaringan yang sama bisa ikut mencoba dari perangkatnya, jalankan `bun run dev --host` dan bagikan alamat "Network" yang tampil.
+
 ## Perintah
 
 | Perintah            | Kegunaan                                        |

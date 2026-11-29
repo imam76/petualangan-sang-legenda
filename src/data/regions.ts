@@ -1,17 +1,18 @@
 import type { RegionDef } from '../core/content';
 
-/** Wilayah contoh. Komposisi dek sebenarnya masuk lewat #9. */
+/** Wilayah contoh. Komposisi sebenarnya ditetapkan saat konten wilayah 1 dikerjakan (#32, #34). */
 export const regions: readonly RegionDef[] = [
   {
     id: 'hutan_awal',
     name: 'Hutan Awal',
     length: 12,
     deck: [
-      { cardId: 'monster_tikus_gua', weight: 4 },
-      { cardId: 'monster_serigala_hutan', weight: 2 },
+      { cardId: 'monster_tikus_gua', weight: 5 },
+      { cardId: 'monster_serigala_hutan', weight: 5, fromRow: 2 },
+      { cardId: 'monster_beruang_buas', weight: 3, fromRow: 5 },
       { cardId: 'potion_kecil', weight: 2 },
       { cardId: 'perisai_kayu', weight: 2 },
-      { cardId: 'koin_segenggam', weight: 3 },
+      { cardId: 'koin_segenggam', weight: 4 },
     ],
     bossCardId: 'boss_penjaga_gerbang',
   },

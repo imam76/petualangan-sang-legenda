@@ -1,6 +1,6 @@
 # Petualangan Sang Legenda: daftar issue
 
-Rencana kerja dari setup sampai rilis 1.0: 65 issue dalam 10 milestone, diurutkan sesuai urutan pengerjaan yang disarankan.
+Rencana kerja dari setup sampai rilis 1.0: 66 issue dalam 10 milestone, diurutkan sesuai urutan pengerjaan yang disarankan.
 
 Konsep singkat: card dungeon crawler 2D. Pemain memilih kartu di papan untuk maju, monster memicu battle turn-based pendek (aksi + dadu), kartu event membawa cerita bercabang, dan seluruh run bisa dimainkan co-op online berdua. Stack: Bun, Vite, TypeScript, PixiJS; rilis ke web, desktop (Electron), dan Android (Capacitor).
 
@@ -25,11 +25,12 @@ Proyek berdiri; arsitektur inti dan aturan dasar ditetapkan.
 
 Satu wilayah bisa dimainkan di papan kartu; monster masih diselesaikan instan.
 
-- [ ] [#7 Logika papan 3x3: pilih kartu, maju, tarik baris baru](007-logika-papan-3x3-pilih-kartu-maju-tarik-baris-ba.md) `papan` `core`
-- [ ] [#8 Kartu dasar: monster, potion, perisai, koin](008-kartu-dasar-monster-potion-perisai-koin.md) `papan` `core`
-- [ ] [#9 Dek wilayah dan generator baris](009-dek-wilayah-dan-generator-baris.md) `papan` `core`
-- [ ] [#10 Tampilan papan, kartu, dan HUD](010-tampilan-papan-kartu-dan-hud.md) `papan` `ui`
-- [ ] [#11 Alur run: dari layar judul sampai layar hasil](011-alur-run-dari-layar-judul-sampai-layar-hasil.md) `ui` `core`
+- [x] [#7 Logika papan 3x3: pilih kartu, maju, tarik baris baru](007-logika-papan-3x3-pilih-kartu-maju-tarik-baris-ba.md) `papan` `core`
+- [x] [#8 Kartu dasar: monster, potion, perisai, koin](008-kartu-dasar-monster-potion-perisai-koin.md) `papan` `core`
+- [x] [#9 Dek wilayah dan generator baris](009-dek-wilayah-dan-generator-baris.md) `papan` `core`
+- [x] [#10 Tampilan papan, kartu, dan HUD](010-tampilan-papan-kartu-dan-hud.md) `papan` `ui`
+- [x] [#11 Alur run: dari layar judul sampai layar hasil](011-alur-run-dari-layar-judul-sampai-layar-hasil.md) `ui` `core`
+- [ ] [#66 Kartu hero di papan dan seret-lepas (drag and drop)](066-kartu-hero-di-papan-dan-seret-lepas.md) `papan` `ui`
 
 ## M2: Battle Mode
 

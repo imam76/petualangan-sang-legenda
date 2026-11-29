@@ -5,7 +5,10 @@ import { COLORS } from '../theme';
 import { createBackdrop, createButton, createLabel } from '../ui';
 import type { SceneContext } from './context';
 
-/** Scene kosong bernama, dipakai sampai scene sebenarnya dikerjakan (Battle di #18, Event di #29). */
+/**
+ * Scene kosong bernama, dipakai sampai scene sebenarnya dikerjakan (Battle di
+ * #18, Event di #29). Belum ada jalan masuk dari papan sampai saat itu.
+ */
 export function createPlaceholderScene(
   context: SceneContext,
   name: string,

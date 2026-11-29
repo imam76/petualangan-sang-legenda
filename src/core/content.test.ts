@@ -1,15 +1,24 @@
 import { describe, expect, test } from 'bun:test';
-import { assertValidContent, type ContentDb, type ContentIssue, validateContent } from './content';
+import {
+  assertValidContent,
+  type ContentDb,
+  type ContentIssue,
+  type DeckEntry,
+  indexContent,
+  validateContent,
+} from './content';
 
 /** Konten kecil yang sah; tiap test merusak satu bagiannya. */
 function validContent(): ContentDb {
   return {
     monsters: [
       { id: 'tikus', name: 'Tikus', tier: 'normal', maxHp: 5, attack: 2 },
+      { id: 'beruang', name: 'Beruang', tier: 'elite', maxHp: 15, attack: 6 },
       { id: 'raja', name: 'Raja', tier: 'boss', maxHp: 40, attack: 6 },
     ],
     cards: [
       { id: 'kartu_tikus', name: 'Tikus', kind: 'monster', monsterId: 'tikus' },
+      { id: 'kartu_beruang', name: 'Beruang', kind: 'monster', monsterId: 'beruang' },
       { id: 'kartu_raja', name: 'Raja', kind: 'monster', monsterId: 'raja' },
       { id: 'ramuan', name: 'Ramuan', kind: 'potion', heal: 5 },
       { id: 'perisai', name: 'Perisai', kind: 'shield', shield: 3 },
@@ -32,6 +41,16 @@ function validContent(): ContentDb {
       },
     ],
   };
+}
+
+const HUTAN = 'regions[0] (id "hutan")';
+
+/** Konten sah dengan dek wilayah `hutan` diganti. */
+function withDeck(deck: DeckEntry[]): ContentDb {
+  const base = validContent();
+  const [region] = base.regions;
+  if (!region) throw new Error('fixture tanpa wilayah');
+  return { ...base, regions: [{ ...region, deck }] };
 }
 
 function expectIssue(issues: ContentIssue[], where: string, messagePart: string) {
@@ -62,7 +81,7 @@ describe('validateContent', () => {
     };
     const issues = validateContent(content);
     expect(issues).toHaveLength(1);
-    expectIssue(issues, 'monsters[2] (id "tikus")', 'id ganda; sudah dipakai monsters[0]');
+    expectIssue(issues, 'monsters[3] (id "tikus")', 'id ganda; sudah dipakai monsters[0]');
   });
 
   test('id yang sama di jenis berbeda diperbolehkan', () => {
@@ -100,7 +119,7 @@ describe('validateContent', () => {
     };
     const issues = validateContent(content);
     expect(issues).toHaveLength(1);
-    expectIssue(issues, 'cards[5] (id "kartu_naga")', 'monster yang tidak ada: "naga"');
+    expectIssue(issues, 'cards[6] (id "kartu_naga")', 'monster yang tidak ada: "naga"');
   });
 
   test('dek dan boss wilayah yang merujuk kartu tak dikenal dilaporkan', () => {
@@ -115,6 +134,7 @@ describe('validateContent', () => {
           deck: [
             { cardId: 'kartu_tikus', weight: 1 },
             { cardId: 'kartu_hantu', weight: 1 },
+            { cardId: 'ramuan', weight: 1 },
           ],
           bossCardId: 'kartu_tak_ada',
         },
@@ -141,14 +161,14 @@ describe('validateContent', () => {
 
     const potionBoss = validateContent({ ...base, regions: [{ ...region, bossCardId: 'ramuan' }] });
     expect(potionBoss).toHaveLength(1);
-    expectIssue(potionBoss, 'regions[0] (id "hutan")', 'harus kartu monster');
+    expectIssue(potionBoss, HUTAN, 'harus kartu monster');
 
     const weakBoss = validateContent({
       ...base,
       regions: [{ ...region, bossCardId: 'kartu_tikus' }],
     });
     expect(weakBoss).toHaveLength(1);
-    expectIssue(weakBoss, 'regions[0] (id "hutan")', '"tikus" ber-tier normal');
+    expectIssue(weakBoss, HUTAN, '"tikus" ber-tier normal');
   });
 
   test('angka di luar batas dilaporkan beserta batas dan nilainya', () => {
@@ -161,77 +181,133 @@ describe('validateContent', () => {
         { id: 'raja', name: 'Raja', tier: 'boss', maxHp: 40, attack: 2.5 },
       ],
       cards: [
-        ...base.cards.filter((card) => card.kind === 'monster'),
+        { id: 'kartu_tikus', name: 'Tikus', kind: 'monster', monsterId: 'tikus' },
+        { id: 'kartu_raja', name: 'Raja', kind: 'monster', monsterId: 'raja' },
         { id: 'ramuan', name: 'Ramuan', kind: 'potion', heal: -5 },
         { id: 'perisai', name: 'Perisai', kind: 'shield', shield: Number.NaN },
         { id: 'koin', name: 'Koin', kind: 'coin', coins: 100000 },
       ],
       items: [{ id: 'pedang', name: 'Pedang', kind: 'weapon', rarity: 'common', price: -1 }],
       skills: [{ id: 'tebas', name: 'Tebas', actionCost: 3, cooldown: -1, target: 'enemy' }],
-      regions: [{ ...region, length: 2, deck: [{ cardId: 'kartu_tikus', weight: 0 }] }],
+      regions: [
+        {
+          ...region,
+          length: 2,
+          deck: [
+            { cardId: 'kartu_tikus', weight: 0 },
+            { cardId: 'ramuan', weight: 1 },
+          ],
+        },
+      ],
     };
 
     const issues = validateContent(content);
     expect(issues).toHaveLength(10);
-    expectIssue(
-      issues,
-      'monsters[0] (id "tikus")',
-      'maxHp harus bilangan bulat 1 sampai 999, tetapi nilainya 0',
-    );
-    expectIssue(
-      issues,
-      'monsters[1] (id "raja")',
-      'attack harus bilangan bulat 1 sampai 99, tetapi nilainya 2.5',
-    );
-    expectIssue(
-      issues,
-      'cards[2] (id "ramuan")',
-      'heal harus bilangan bulat 1 sampai 99, tetapi nilainya -5',
-    );
-    expectIssue(
-      issues,
-      'cards[3] (id "perisai")',
-      'shield harus bilangan bulat 1 sampai 99, tetapi nilainya NaN',
-    );
-    expectIssue(
-      issues,
-      'cards[4] (id "koin")',
-      'coins harus bilangan bulat 1 sampai 999, tetapi nilainya 100000',
-    );
-    expectIssue(
-      issues,
-      'items[0] (id "pedang")',
-      'price harus bilangan bulat 0 sampai 9999, tetapi nilainya -1',
-    );
-    expectIssue(
-      issues,
-      'skills[0] (id "tebas")',
-      'actionCost harus bilangan bulat 0 sampai 2, tetapi nilainya 3',
-    );
-    expectIssue(
-      issues,
-      'skills[0] (id "tebas")',
-      'cooldown harus bilangan bulat 0 sampai 9, tetapi nilainya -1',
-    );
-    expectIssue(
-      issues,
-      'regions[0] (id "hutan")',
-      'length harus bilangan bulat 3 sampai 99, tetapi nilainya 2',
-    );
-    expectIssue(
-      issues,
-      'regions[0] (id "hutan")',
-      'deck[0].weight harus bilangan bulat 1 sampai 1000, tetapi nilainya 0',
-    );
+    const range = (field: string, min: number, max: number, value: number) =>
+      `${field} harus bilangan bulat ${min} sampai ${max}, tetapi nilainya ${value}`;
+    expectIssue(issues, 'monsters[0] (id "tikus")', range('maxHp', 1, 999, 0));
+    expectIssue(issues, 'monsters[1] (id "raja")', range('attack', 1, 99, 2.5));
+    expectIssue(issues, 'cards[2] (id "ramuan")', range('heal', 1, 99, -5));
+    expectIssue(issues, 'cards[3] (id "perisai")', range('shield', 1, 99, Number.NaN));
+    expectIssue(issues, 'cards[4] (id "koin")', range('coins', 1, 999, 100000));
+    expectIssue(issues, 'items[0] (id "pedang")', range('price', 0, 9999, -1));
+    expectIssue(issues, 'skills[0] (id "tebas")', range('actionCost', 0, 2, 3));
+    expectIssue(issues, 'skills[0] (id "tebas")', range('cooldown', 0, 9, -1));
+    expectIssue(issues, HUTAN, range('length', 3, 99, 2));
+    expectIssue(issues, HUTAN, range('deck[0].weight', 1, 1000, 0));
   });
 
   test('dek kosong dilaporkan', () => {
-    const base = validContent();
-    const [region] = base.regions;
-    if (!region) throw new Error('fixture tanpa wilayah');
-    const issues = validateContent({ ...base, regions: [{ ...region, deck: [] }] });
+    const issues = validateContent(withDeck([]));
     expect(issues).toHaveLength(1);
-    expectIssue(issues, 'regions[0] (id "hutan")', 'deck tidak boleh kosong');
+    expectIssue(issues, HUTAN, 'deck tidak boleh kosong');
+  });
+
+  test('fromRow harus berada di dalam panjang wilayah', () => {
+    for (const fromRow of [-1, 8, 2.5]) {
+      const issues = validateContent(
+        withDeck([
+          { cardId: 'kartu_tikus', weight: 4 },
+          { cardId: 'ramuan', weight: 1 },
+          { cardId: 'koin', weight: 1, fromRow },
+        ]),
+      );
+      expect(issues).toHaveLength(1);
+      expectIssue(
+        issues,
+        HUTAN,
+        `deck[2].fromRow harus bilangan bulat 0 sampai 7, tetapi nilainya ${fromRow}`,
+      );
+    }
+    expect(
+      validateContent(
+        withDeck([
+          { cardId: 'kartu_tikus', weight: 4 },
+          { cardId: 'ramuan', weight: 1 },
+          { cardId: 'koin', weight: 1, fromRow: 7 },
+        ]),
+      ),
+    ).toEqual([]);
+  });
+
+  test('kartu boss tidak boleh menjadi bagian dari dek', () => {
+    const issues = validateContent(
+      withDeck([
+        { cardId: 'kartu_tikus', weight: 4 },
+        { cardId: 'ramuan', weight: 1 },
+        { cardId: 'kartu_raja', weight: 1 },
+      ]),
+    );
+    expect(issues).toHaveLength(1);
+    expectIssue(issues, HUTAN, 'deck[2].cardId tidak boleh kartu boss ("kartu_raja")');
+  });
+
+  test('dek harus punya kartu selain elite yang boleh muncul sejak baris 0', () => {
+    const message = 'minimal satu kartu selain elite dan boss yang boleh muncul sejak baris 0';
+
+    const onlyEliteAtStart = validateContent(
+      withDeck([
+        { cardId: 'kartu_beruang', weight: 4 },
+        { cardId: 'ramuan', weight: 1, fromRow: 1 },
+      ]),
+    );
+    expect(onlyEliteAtStart).toHaveLength(1);
+    expectIssue(onlyEliteAtStart, HUTAN, message);
+
+    const nothingAtStart = validateContent(
+      withDeck([
+        { cardId: 'kartu_tikus', weight: 4, fromRow: 1 },
+        { cardId: 'ramuan', weight: 1, fromRow: 1 },
+      ]),
+    );
+    expect(nothingAtStart).toHaveLength(1);
+    expectIssue(nothingAtStart, HUTAN, message);
+  });
+
+  test('dek harus punya potion yang boleh muncul sebelum baris 4', () => {
+    const message = 'kartu potion yang boleh muncul sebelum baris 4';
+
+    const noPotion = validateContent(withDeck([{ cardId: 'kartu_tikus', weight: 4 }]));
+    expect(noPotion).toHaveLength(1);
+    expectIssue(noPotion, HUTAN, message);
+
+    const latePotion = validateContent(
+      withDeck([
+        { cardId: 'kartu_tikus', weight: 4 },
+        { cardId: 'ramuan', weight: 1, fromRow: 4 },
+      ]),
+    );
+    expect(latePotion).toHaveLength(1);
+    expectIssue(latePotion, HUTAN, message);
+
+    expect(
+      validateContent(
+        withDeck([
+          { cardId: 'kartu_tikus', weight: 4 },
+          { cardId: 'ramuan', weight: 1, fromRow: 3 },
+        ]),
+      ),
+    ).toEqual([]);
   });
 
   test('assertValidContent melempar error yang memuat semua masalah', () => {
@@ -240,7 +316,7 @@ describe('validateContent', () => {
       ...base,
       monsters: [
         { id: 'tikus', name: 'Tikus', tier: 'normal', maxHp: -3, attack: 2 },
-        { id: 'raja', name: 'Raja', tier: 'boss', maxHp: 40, attack: 6 },
+        ...base.monsters.slice(1),
       ],
       cards: [
         ...base.cards,
@@ -248,7 +324,33 @@ describe('validateContent', () => {
       ],
     };
     expect(() => assertValidContent(content)).toThrow(
-      /2 masalah[\s\S]*monsters\[0\] \(id "tikus"\): maxHp[\s\S]*cards\[5\] \(id "kartu_naga"\): monsterId/,
+      /2 masalah[\s\S]*monsters\[0\] \(id "tikus"\): maxHp[\s\S]*cards\[6\] \(id "kartu_naga"\): monsterId/,
     );
+  });
+});
+
+describe('indexContent', () => {
+  test('mencari konten berdasarkan id', () => {
+    const content = indexContent(validContent());
+    expect(content.card('ramuan')).toEqual({
+      id: 'ramuan',
+      name: 'Ramuan',
+      kind: 'potion',
+      heal: 5,
+    });
+    expect(content.monster('raja').tier).toBe('boss');
+    expect(content.region('hutan').length).toBe(8);
+    expect(content.item('ramuan_saku').price).toBe(8);
+    expect(content.skill('tebas').cooldown).toBe(2);
+  });
+
+  test('id yang tidak ada melempar error yang menyebut jenis dan id-nya', () => {
+    const content = indexContent(validContent());
+    expect(() => content.card('hantu')).toThrow('Konten tidak ditemukan: kartu "hantu"');
+    expect(() => content.monster('ramuan')).toThrow('Konten tidak ditemukan: monster "ramuan"');
+  });
+
+  test('konten yang tidak sah ditolak sejak awal', () => {
+    expect(() => indexContent(withDeck([]))).toThrow('deck tidak boleh kosong');
   });
 });
