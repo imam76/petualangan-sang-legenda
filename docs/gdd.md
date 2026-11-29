@@ -24,8 +24,8 @@ Satu run terdiri dari 3 wilayah berurutan. Tiap wilayah adalah satu papan kartu 
 
 ## Papan
 
-- Papan menampilkan 3 kolom x 3 baris kartu. Hero berdiri di bawah baris terdepan dan menempati satu kolom; run dimulai di kolom tengah.
-- Tiap langkah, pemain memilih satu kartu di **baris terdepan**, di kolom hero atau kolom di sebelahnya. Dari kolom tengah ada 3 pilihan, dari kolom tepi ada 2. Pemain harus memilih; tidak ada langkah lewat.
+- Papan menampilkan 3 kolom x 3 baris kartu. Hero berdiri di bawah baris terdepan sebagai sebuah kartu (portrait, HP, Perisai) dan menempati satu kolom; run dimulai di kolom tengah.
+- Tiap langkah, pemain memilih satu kartu di **baris terdepan**, di kolom hero atau kolom di sebelahnya. Dari kolom tengah ada 3 pilihan, dari kolom tepi ada 2. Pemain harus memilih; tidak ada langkah lewat. Cara memilih: seret kartu hero lalu lepas di kartu tujuan, atau klik atau tap kartu tujuan langsung. Melepas di kartu yang tak terjangkau atau di luar papan tidak mengubah apa pun.
 - Setelah kartu diselesaikan: hero pindah ke kolom kartu itu, baris terdepan dibuang seluruhnya, baris lain turun, dan satu baris baru ditarik dari dek wilayah ke baris terjauh.
 - Papan selalu berisi 3 baris sampai dek wilayah habis. Baris biasa selalu berisi 3 kartu.
 - Panjang wilayah 12 baris *(awal)*. Sesudahnya muncul **baris boss**: satu kartu boss di kolom tengah, yang selalu terjangkau dari kolom mana pun.

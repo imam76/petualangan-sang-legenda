@@ -3,7 +3,7 @@ id: 66
 title: "Kartu hero di papan dan seret-lepas (drag and drop)"
 milestone: "M1: Prototipe Papan"
 labels: [papan, ui]
-status: todo
+status: done
 ---
 
 # #66 Kartu hero di papan dan seret-lepas (drag and drop)
@@ -19,8 +19,8 @@ status: todo
 - Berjalan dengan mouse dan sentuhan.
 
 **Selesai jika**
-- [ ] Satu wilayah bisa ditamatkan hanya dengan seret-lepas, dengan mouse maupun sentuhan.
-- [ ] Melepas kartu hero di kartu yang tak terjangkau atau di luar papan tidak mengubah state.
-- [ ] Klik atau tap tetap bisa dipakai untuk memilih kartu.
+- [x] Satu wilayah bisa ditamatkan hanya dengan seret-lepas, dengan mouse maupun sentuhan.
+- [x] Melepas kartu hero di kartu yang tak terjangkau atau di luar papan tidak mengubah state.
+- [x] Klik atau tap tetap bisa dipakai untuk memilih kartu.
 
 **Bergantung pada:** #10

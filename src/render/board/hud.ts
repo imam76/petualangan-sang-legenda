@@ -82,12 +82,15 @@ export class Hud {
     this.#coinsText = createLabel('', { size: 32, align: 'left' });
     this.#coinsText.position.set(HP_BAR.x + 46, 466);
 
-    this.#log = createLabel('Pilih kartu di baris terdepan, di kolom hero atau di sebelahnya.', {
-      size: 30,
-      color: COLORS.textMuted,
-      align: 'left',
-      wrapWidth: PANEL_WIDTH,
-    });
+    this.#log = createLabel(
+      'Seret kartu hero ke kartu di baris terdepan, atau ketuk kartunya. Pilih di kolom hero atau di sebelahnya.',
+      {
+        size: 30,
+        color: COLORS.textMuted,
+        align: 'left',
+        wrapWidth: PANEL_WIDTH,
+      },
+    );
     this.#log.anchor.set(0, 0);
     this.#log.position.set(LEFT, 560);
 

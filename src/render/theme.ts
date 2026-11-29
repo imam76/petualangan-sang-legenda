@@ -21,6 +21,14 @@ export const CARD_COLORS = {
   coin: { base: 0x4d3f17, band: 0x80691f, icon: 0xf7e2a0 },
 } as const;
 
+/** Kartu hero bukan kartu papan, jadi warnanya terpisah: ungu keemasan dengan bingkai lavender. */
+export const HERO_CARD_COLORS = {
+  base: 0x2c2342,
+  band: 0x6b5a9a,
+  border: 0xc9b8f2,
+  icon: 0xe8c36a,
+} as const;
+
 /** Nama keluarga huruf yang dimuat lewat `assets.ts`. */
 export const FONT_FAMILY = 'Alegreya';
 

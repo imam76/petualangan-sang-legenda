@@ -19,7 +19,7 @@ Proyek berdiri; arsitektur inti dan aturan dasar ditetapkan.
 - [x] [#3 Tulis aturan inti (GDD ringkas) dan putuskan pertanyaan desain terbuka](003-tulis-aturan-inti-gdd-ringkas-dan-putuskan-perta.md) `desain`
 - [x] [#4 Skema data konten: kartu, monster, item, skill](004-skema-data-konten-kartu-monster-item-skill.md) `core` `konten`
 - [x] [#5 Fondasi render: scene manager, skala layar, pemuat aset](005-fondasi-render-scene-manager-skala-layar-pemuat.md) `ui`
-- [ ] [#6 CI: lint, typecheck, dan test otomatis](006-ci-lint-typecheck-dan-test-otomatis.md) `infra`
+- [x] [#6 CI: lint, typecheck, dan test otomatis](006-ci-lint-typecheck-dan-test-otomatis.md) `infra`
 
 ## M1: Prototipe Papan
 
@@ -30,7 +30,7 @@ Satu wilayah bisa dimainkan di papan kartu; monster masih diselesaikan instan.
 - [x] [#9 Dek wilayah dan generator baris](009-dek-wilayah-dan-generator-baris.md) `papan` `core`
 - [x] [#10 Tampilan papan, kartu, dan HUD](010-tampilan-papan-kartu-dan-hud.md) `papan` `ui`
 - [x] [#11 Alur run: dari layar judul sampai layar hasil](011-alur-run-dari-layar-judul-sampai-layar-hasil.md) `ui` `core`
-- [ ] [#66 Kartu hero di papan dan seret-lepas (drag and drop)](066-kartu-hero-di-papan-dan-seret-lepas.md) `papan` `ui`
+- [x] [#66 Kartu hero di papan dan seret-lepas (drag and drop)](066-kartu-hero-di-papan-dan-seret-lepas.md) `papan` `ui`
 
 ## M2: Battle Mode
 

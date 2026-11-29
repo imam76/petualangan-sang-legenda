@@ -15,6 +15,15 @@ export const CARD_HEIGHT = 280;
  */
 export type CardMode = 'selectable' | 'blocked' | 'upcoming';
 
+/**
+ * Penanda selama kartu hero diseret.
+ * - `valid`: kartu ini tujuan yang sah; bingkainya dipertebal dan bersinar.
+ * - `target`: tujuan sah yang sedang ditunjuk; kartu terangkat, bingkainya terang.
+ * - `rejected`: kartu di luar jangkauan yang sedang ditunjuk; bingkainya merah.
+ * - `none`: tidak sedang ada seretan.
+ */
+export type DropHint = 'none' | 'valid' | 'target' | 'rejected';
+
 const BAND_HEIGHT = 46;
 const HALF_W = CARD_WIDTH / 2;
 const HALF_H = CARD_HEIGHT / 2;
@@ -65,6 +74,7 @@ export class CardView {
   readonly #body = new Container();
   readonly #border = new Graphics();
   #mode: CardMode = 'upcoming';
+  #hint: DropHint = 'none';
   #hovered = false;
   #lift = 0;
   #pulse = 0;
@@ -116,23 +126,51 @@ export class CardView {
     return this.#mode;
   }
 
+  /** Apakah titik di koordinat global (layar desain) jatuh di atas kartu ini. */
+  containsGlobal(point: { readonly x: number; readonly y: number }): boolean {
+    const local = this.view.toLocal(point);
+    return Math.abs(local.x) <= HALF_W && Math.abs(local.y) <= HALF_H;
+  }
+
   setMode(mode: CardMode): void {
     this.#mode = mode;
+    // Penanda seretan hanya berlaku selama seretan; ganti mode berarti seretan sudah usai.
+    this.#hint = 'none';
     const selectable = mode === 'selectable';
     // Kartu yang tak terjangkau tetap menerima tekanan supaya pemain diberi tahu alasannya.
     this.view.eventMode = mode === 'upcoming' ? 'none' : 'static';
     this.view.cursor = selectable ? 'pointer' : mode === 'blocked' ? 'not-allowed' : 'default';
-    this.#body.alpha = mode === 'blocked' ? 0.38 : 1;
     if (!selectable) this.#hovered = false;
+    this.#redraw();
+  }
+
+  setDropHint(hint: DropHint): void {
+    if (hint === this.#hint) return;
+    this.#hint = hint;
+    this.#redraw();
+  }
+
+  #redraw(): void {
+    const mode = this.#mode;
+    const selectable = mode === 'selectable';
+    const rejected = this.#hint === 'rejected';
+    this.#body.alpha = mode === 'blocked' ? (rejected ? 0.6 : 0.38) : 1;
 
     this.#border.clear();
     if (selectable) {
-      traceOutline(this.#border, this.#look, -5).stroke({
+      const target = this.#hint === 'target';
+      const valid = this.#hint === 'valid' || target;
+      traceOutline(this.#border, this.#look, valid ? -9 : -5).stroke({
         color: COLORS.gold,
-        width: 16,
-        alpha: 0.3,
+        width: valid ? 26 : 16,
+        alpha: target ? 0.55 : valid ? 0.4 : 0.3,
       });
-      traceOutline(this.#border, this.#look, 0).stroke({ color: COLORS.gold, width: 7 });
+      traceOutline(this.#border, this.#look, 0).stroke({
+        color: target ? COLORS.text : COLORS.gold,
+        width: valid ? 10 : 7,
+      });
+    } else if (rejected) {
+      traceOutline(this.#border, this.#look, 0).stroke({ color: COLORS.danger, width: 9 });
     } else {
       const special = this.#look === 'elite' || this.#look === 'boss';
       traceOutline(this.#border, this.#look, 0).stroke({
@@ -153,7 +191,8 @@ export class CardView {
 
   /** Haluskan hover dan denyut kartu yang bisa dipilih. */
   update(deltaMs: number): void {
-    const target = this.#hovered && this.#mode === 'selectable' ? 1 : 0;
+    const raised = this.#mode === 'selectable' && (this.#hovered || this.#hint === 'target');
+    const target = raised ? 1 : 0;
     this.#lift += (target - this.#lift) * Math.min(1, deltaMs / 70);
     this.#pulse = this.#mode === 'selectable' ? this.#pulse + deltaMs / 420 : 0;
     const breathe = this.#mode === 'selectable' ? Math.sin(this.#pulse) * 0.012 : 0;

@@ -3,7 +3,7 @@ id: 6
 title: "CI: lint, typecheck, dan test otomatis"
 milestone: "M0: Fondasi"
 labels: [infra]
-status: doing
+status: done
 ---
 
 # #6 CI: lint, typecheck, dan test otomatis
@@ -15,7 +15,7 @@ status: doing
 - Cache dependensi supaya cepat.
 
 **Selesai jika**
-- [ ] Push ke branch mana pun memicu workflow.
-- [ ] Test yang gagal membuat status commit merah.
+- [x] Push ke branch mana pun memicu workflow.
+- [x] Test yang gagal membuat status commit merah.
 
 **Bergantung pada:** #1
