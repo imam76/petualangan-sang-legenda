@@ -185,7 +185,8 @@ export class CardView {
     const mode = this.#mode;
     const selectable = mode === 'selectable';
     const rejected = this.#hint === 'rejected';
-    this.#body.alpha = mode === 'blocked' ? (rejected ? 0.6 : 0.38) : 1;
+    // Kartu tak terjangkau digelapkan, bukan dibuat tembus pandang, supaya latar tidak menembus.
+    this.#body.tint = mode === 'blocked' ? (rejected ? 0x9a9a9a : 0x5c5c5c) : 0xffffff;
 
     this.#border.clear();
     if (selectable) {

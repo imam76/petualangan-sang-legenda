@@ -1,4 +1,4 @@
-import { Container, Graphics } from 'pixi.js';
+import { Container, Graphics, Sprite } from 'pixi.js';
 import {
   type Action,
   type ActionResult,
@@ -11,6 +11,7 @@ import {
   VISIBLE_ROWS,
 } from '../../core';
 import { Animator, easeInOutCubic } from '../animator';
+import { texture } from '../assets';
 import { BattlePreviewPanel } from '../board/battle-preview';
 import { CardView } from '../board/card-view';
 import { describeStep, type FeedbackTone } from '../board/describe';
@@ -24,19 +25,20 @@ import { ShopPanel } from '../board/shop-panel';
 import { destroyView } from '../destroy';
 import { DESIGN_HEIGHT, DESIGN_WIDTH } from '../layout';
 import type { Scene } from '../scene';
-import { COLORS, MOOD_COLORS, MOOD_FALLBACK } from '../theme';
+import { COLORS, MOOD_COLORS, MOOD_FALLBACK, REGION_SCENERY } from '../theme';
 import { createLabel } from '../ui';
 import type { SceneContext } from './context';
 
 /**
  * Letak tiap baris papan. Indeks 0 baris terdepan; baris belakang digambar
- * lebih kecil dan redup. Baris terdepan berhenti di y 875 supaya kartu hero
+ * lebih kecil. Kartu tetap pejal (tidak tembus pandang) supaya gambar latar tidak
+ * terlihat menembus kartu. Baris terdepan berhenti di y 875 supaya kartu hero
  * muat di bawahnya.
  */
 const ROW_SLOTS = [
   { y: 735, scale: 1, alpha: 1 },
-  { y: 450, scale: 0.9, alpha: 0.9 },
-  { y: 185, scale: 0.8, alpha: 0.75 },
+  { y: 450, scale: 0.9, alpha: 1 },
+  { y: 185, scale: 0.8, alpha: 1 },
 ] as const;
 /** Letak baris baru sebelum masuk ke papan. */
 const ENTRY_SLOT = { y: 50, scale: 0.72, alpha: 0 } as const;
@@ -95,7 +97,16 @@ export function createRunScene(context: SceneContext): Scene {
   });
 
   // Suasana babak: latar papan dan selubung tipis di atas kartu berganti saat babak berganti.
-  const backdrop = new Graphics();
+  // Gambar latar wilayah (kalau ada) menutupi warna latar; selubungnya tetap di atas.
+  const backdrop = new Container();
+  const backdropFill = new Graphics();
+  backdrop.addChild(backdropFill);
+  const sceneryAlias = REGION_SCENERY[region.id];
+  if (sceneryAlias) {
+    const scenery = new Sprite(texture(sceneryAlias));
+    scenery.setSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+    backdrop.addChild(scenery);
+  }
   const veil = new Graphics();
   let mood: string | null = null;
   const applyMood = (state: GameState) => {
@@ -104,7 +115,7 @@ export function createRunScene(context: SceneContext): Scene {
     mood = wanted;
     const colors = MOOD_COLORS[wanted] ?? MOOD_COLORS[MOOD_FALLBACK];
     if (!colors) return;
-    backdrop.clear().rect(0, 0, DESIGN_WIDTH, DESIGN_HEIGHT).fill(colors.backdrop);
+    backdropFill.clear().rect(0, 0, DESIGN_WIDTH, DESIGN_HEIGHT).fill(colors.backdrop);
     veil.clear();
     if (colors.veilAlpha > 0) {
       veil.rect(0, 0, DESIGN_WIDTH, DESIGN_HEIGHT).fill({

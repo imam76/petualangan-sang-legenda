@@ -14,6 +14,8 @@ const manifest: AssetsManifest = {
       name: 'inti',
       assets: [
         { alias: 'ui/lambang', src: publicUrl('assets/ui/lambang.svg') },
+        { alias: 'latar/hutan-luar', src: publicUrl('assets/ui/hutan-luar.png') },
+        { alias: 'hero/petualang-pemula', src: publicUrl('assets/ui/petualang-pemula.png') },
         {
           alias: 'font/regular',
           src: fontRegularUrl,

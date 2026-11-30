@@ -40,6 +40,14 @@ export const MOOD_COLORS: Record<
 };
 export const MOOD_FALLBACK = 'siang';
 
+/**
+ * Gambar latar papan per wilayah (alias aset). Wilayah yang belum punya gambar
+ * memakai warna suasana di atas saja; selubung suasana tetap berlaku di atas gambar.
+ */
+export const REGION_SCENERY: Record<string, string> = {
+  hutan_awal: 'latar/hutan-luar',
+};
+
 /** Warna per kelangkaan item dan perk. */
 export const RARITY_COLORS = {
   common: { label: 'Biasa', color: 0xc9c2d6 },

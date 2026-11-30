@@ -132,7 +132,13 @@ export class Hud {
     });
     seedLabel.position.set(LEFT, 1020);
 
+    // Alas gelap tipis supaya tulisan tetap terbaca di atas gambar latar yang terang.
+    const backing = new Graphics()
+      .roundRect(LEFT - 40, 40, PANEL_WIDTH + 120, 1030, 32)
+      .fill({ color: COLORS.letterbox, alpha: 0.6 });
+
     this.view.addChild(
+      backing,
       region,
       this.#progressText,
       progressTrack,
