@@ -69,6 +69,7 @@ export const cards: readonly CardDef[] = [
     storyId: 'nenek_tersesat',
   },
   { id: 'cerita_rumah_nenek', name: 'Rumah Nenek', kind: 'event', storyId: 'rumah_nenek' },
+  { id: 'cerita_hutan_dalam', name: 'Hutan Dalam', kind: 'event', storyId: 'hutan_dalam' },
   {
     id: 'cerita_cincin_terjaga',
     name: 'Cincin yang Terjaga',

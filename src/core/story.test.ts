@@ -41,7 +41,7 @@ const content = makeContent({
             { text: 'Sapa', to: 'sapa' },
             { text: 'Pakai cincin', tags: ['syarat: item=cincin'], to: 'akhir' },
             { text: 'Bujuk', tags: ['uji: karisma 10'], to: 'bujuk' },
-            { text: 'Dobrak', tags: ['lawan: penjaga'], to: 'hadiah' },
+            { text: 'Dobrak', tags: ['syarat: muat=cincin', 'lawan: penjaga'], to: 'hadiah' },
           ],
         },
         sapa: {
@@ -225,18 +225,21 @@ describe('alur cerita di papan (beat)', () => {
     expect(end.beats).toEqual(['pembuka', 'senja', 'naik']);
   });
 
-  test('benda cerita: kemampuannya tertidur sampai syaratnya terpenuhi, selalu muat, dan tidak bisa dibuang', () => {
+  test('benda cerita: memakan slot jimat, tas boleh diatur di tengah cerita, dan kemampuannya tertidur sampai syaratnya terpenuhi', () => {
     const full = tweak(openGate().state, (draft) => {
       draft.hero.items = ['jimat', 'jimat', 'jimat', 'jimat'];
     });
-    let state = mustApply(full, choose(3), content).state;
+    // Slot penuh: pemberian cerita terkunci sampai pemain membuang sesuatu.
+    expect(errorOf(full, choose(3))?.message).toContain('Perlu slot kosong untuk Cincin Uji');
+    const roomy = mustApply(full, { type: 'discard', itemId: 'jimat' }, content).state;
+    let state = mustApply(roomy, choose(3), content).state;
     for (let guard = 0; guard < 40 && state.phase === 'battle'; guard++) {
       state = mustApply(state, { type: 'attack', target: 1 }, content).state;
     }
     state = mustApply(state, leave, content).state;
-    // Slot jimat penuh, tetapi pemberian cerita tetap diterima.
-    expect(state.hero.items).toEqual(['jimat', 'jimat', 'jimat', 'jimat', 'cincin']);
-    expect(errorOf(state, { type: 'discard', itemId: 'cincin' })?.code).toBe('keepsake');
+    expect(state.hero.items).toEqual(['jimat', 'jimat', 'jimat', 'cincin']);
+    // Benda cerita boleh dibuang; cerita yang membutuhkannya ikut tertutup.
+    expect(errorOf(state, { type: 'discard', itemId: 'cincin' })).toBeNull();
 
     const base = heroStat({ ...state.hero, items: [] }, content, 'strength');
     expect(heroStat(state.hero, content, 'strength')).toBe(base);

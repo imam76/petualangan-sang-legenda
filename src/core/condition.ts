@@ -1,6 +1,7 @@
 import type { ContentIndex, RegionDef } from './content';
 import { HERO_STAT_NAMES, type HeroStatName } from './effects';
 import { heroStat } from './hero';
+import { hasRoomFor } from './inventory';
 import { actAt } from './region';
 import { EQUIP_SLOTS } from './rules';
 import type { GameState, HeroState } from './state';
@@ -25,6 +26,8 @@ export interface Condition {
   readonly flags?: Readonly<Record<string, FlagTest>>;
   /** Hero membawa semua item ini, di mana pun: terpasang, di tas, jimat, atau habis pakai. */
   readonly items?: readonly string[];
+  /** Masih ada tempat untuk tiap item ini kalau didapat sekarang (lihat `hasRoomFor`). */
+  readonly fits?: readonly string[];
   readonly classId?: string;
   readonly backgroundId?: string;
   /** Stat efektif (termasuk bonus item dan perk) minimal sekian. */
@@ -146,6 +149,9 @@ export function meets(
   for (const itemId of condition.items ?? []) {
     if (!carries(hero, itemId)) return false;
   }
+  for (const itemId of condition.fits ?? []) {
+    if (!hasRoomFor(hero, content, itemId)) return false;
+  }
   for (const stat of HERO_STAT_NAMES) {
     const needed = condition.stats?.[stat];
     if (needed !== undefined && heroStat(hero, content, stat) < needed) return false;
@@ -165,7 +171,7 @@ export function meets(
 // Bentuk teks, dipakai tag `syarat:` di naskah
 
 const NUMBER_TERM = /^(level|koin|kekuatan|kelincahan|akal|karisma)\s*(>=|<=)\s*(\d+)$/;
-const ID_TERM = /^(item|kelas|latar)\s*=\s*([a-z][a-z0-9_]*)$/;
+const ID_TERM = /^(item|muat|kelas|latar)\s*=\s*([a-z][a-z0-9_]*)$/;
 const FLAG_TERM = /^(!)?flag:([a-z][a-z0-9_]*)(?:\s*(>=|<=|=)\s*(\d+))?$/;
 
 /**
@@ -173,6 +179,7 @@ const FLAG_TERM = /^(!)?flag:([a-z][a-z0-9_]*)(?:\s*(>=|<=|=)\s*(\d+))?$/;
  * - `level>=5`, `level<=3`
  * - `akal>=3` (juga `kekuatan`, `kelincahan`, `karisma`), `koin>=10`
  * - `item=ramuan_penyembuh`, `kelas=petarung`, `latar=pemburu`
+ * - `muat=cincin_nenek`: masih ada slot untuk item itu
  * - `flag:nama` (terpasang), `!flag:nama` (belum), `flag:nama>=2`, `flag:nama<=1`, `flag:nama=2`
  *
  * Melempar error yang menyebut bagian yang salah, supaya salah tulis tertangkap saat naskah dikompilasi.
@@ -185,6 +192,7 @@ export function parseCondition(text: string): Condition {
     classId?: string;
     backgroundId?: string;
     items?: string[];
+    fits?: string[];
     stats?: { [K in HeroStatName]?: number };
     flags?: Record<string, FlagTest>;
   } = {};
@@ -219,6 +227,7 @@ export function parseCondition(text: string): Condition {
     if (id) {
       const [, subject, value = ''] = id;
       if (subject === 'item') result.items = [...(result.items ?? []), value];
+      else if (subject === 'muat') result.fits = [...(result.fits ?? []), value];
       else if (subject === 'kelas') result.classId = value;
       else result.backgroundId = value;
       continue;
@@ -245,7 +254,7 @@ export function parseCondition(text: string): Condition {
       continue;
     }
     throw new Error(
-      `syarat "${term}" tidak dikenal (contoh yang sah: level>=5, akal>=3, koin>=10, item=id_item, kelas=id_kelas, latar=id_latar, flag:nama, !flag:nama)`,
+      `syarat "${term}" tidak dikenal (contoh yang sah: level>=5, akal>=3, koin>=10, item=id_item, muat=id_item, kelas=id_kelas, latar=id_latar, flag:nama, !flag:nama)`,
     );
   }
   return result;
@@ -266,6 +275,9 @@ export function describeCondition(condition: Condition, content: ContentIndex): 
   }
   if (condition.minCoins !== undefined) parts.push(`Perlu ${condition.minCoins} koin`);
   for (const itemId of condition.items ?? []) parts.push(`Perlu ${content.item(itemId).name}`);
+  for (const itemId of condition.fits ?? []) {
+    parts.push(`Perlu slot kosong untuk ${content.item(itemId).name}`);
+  }
   if (condition.classId !== undefined) {
     parts.push(`Hanya untuk ${content.class(condition.classId).name}`);
   }
@@ -295,6 +307,7 @@ export function conditionRefs(condition: Condition | undefined): ConditionRefs {
   const visit = (one: Condition | undefined) => {
     if (one === undefined || typeof one !== 'object' || one === null) return;
     if (Array.isArray(one.items)) refs.items.push(...one.items);
+    if (Array.isArray(one.fits)) refs.items.push(...one.fits);
     if (one.classId !== undefined) refs.classes.push(one.classId);
     if (one.backgroundId !== undefined) refs.backgrounds.push(one.backgroundId);
     if (typeof one.flags === 'object' && one.flags !== null) {

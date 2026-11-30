@@ -59,7 +59,7 @@ export function createResultScene(context: SceneContext): Scene {
   again.position.set(centerX - 250, 930);
 
   const replay = createButton('Ulangi seed ini', () => {
-    context.startNewRun(state.seed);
+    context.startNewRun(state.seed, undefined, state.regionId);
     context.goTo('run');
   });
   replay.position.set(centerX + 250, 930);

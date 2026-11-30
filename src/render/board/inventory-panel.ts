@@ -12,7 +12,6 @@ import {
   INVENTORY_LIMIT,
   passiveAwake,
   RELIC_LIMIT,
-  relicCount,
   weaponDiceOf,
 } from '../../core';
 import { destroyView } from '../destroy';
@@ -148,7 +147,7 @@ export class InventoryPanel {
     ry = this.#section(
       right,
       ry,
-      `Jimat (${relicCount(hero, content)}/${RELIC_LIMIT})`,
+      `Jimat (${hero.items.length}/${RELIC_LIMIT})`,
       hero.items.length === 0
         ? [{ title: 'Kosong', titleColor: COLORS.textMuted }]
         : hero.items.map((itemId) => this.#discardRow(state, itemId)),
@@ -254,18 +253,14 @@ export class InventoryPanel {
       titleColor: itemColor(item),
       tag: itemTag(item),
       ...(description ? { description } : {}),
-      // Benda cerita tidak bisa dibuang, jadi tidak diberi tombol.
-      buttons:
-        item.keepsake === true
-          ? []
-          : [
-              {
-                text: 'Buang',
-                dimmed: item.cursed === true,
-                accent: item.cursed === true ? CURSE_COLOR : COLORS.danger,
-                onTap: () => this.#act({ type: 'discard', itemId }),
-              },
-            ],
+      buttons: [
+        {
+          text: 'Buang',
+          dimmed: item.cursed === true,
+          accent: item.cursed === true ? CURSE_COLOR : COLORS.danger,
+          onTap: () => this.#act({ type: 'discard', itemId }),
+        },
+      ],
     };
   }
 

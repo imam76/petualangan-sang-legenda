@@ -360,7 +360,6 @@ export type ActionErrorCode =
   | 'no_room'
   | 'hp_full'
   | 'not_cursed'
-  | 'keepsake'
   | 'in_event'
   | 'not_in_event'
   | 'invalid_choice'

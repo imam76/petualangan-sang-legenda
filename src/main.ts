@@ -5,9 +5,16 @@ import {
   type GameState,
   type HeroStart,
   parseSave,
+  startingRegion,
 } from './core';
 import { heroStart } from './data';
-import { LocalStorageSaveStore, loadHeroDraft, storeHeroDraft } from './platform/save-store';
+import {
+  LocalStorageSaveStore,
+  loadHeroDraft,
+  loadReachedEndings,
+  storeHeroDraft,
+  storeReachedEndings,
+} from './platform/save-store';
 import { createGameApp } from './render/app';
 import { initAssets, loadAudio, loadBundle } from './render/assets';
 import { SceneManager } from './render/scene';
@@ -49,8 +56,6 @@ function showFatalError(error: unknown): void {
 async function start(): Promise<void> {
   // Melempar error berisi daftar masalah kalau data konten tidak sah.
   const content = loadGameContent();
-  const firstRegion = content.db.regions[0];
-  if (!firstRegion) throw new Error('Konten tidak punya wilayah');
 
   const parent = document.getElementById('app');
   if (!parent) throw new Error('Elemen #app tidak ditemukan');
@@ -73,6 +78,8 @@ async function start(): Promise<void> {
   const saver = new AutoSaver(store, (error) => console.warn('Save gagal ditulis:', error));
   let hasSave = (await store.read()) !== null;
   let heroDraft: HeroStart | null = loadHeroDraft();
+  // Akhir cerita yang pernah dicapai membuka wilayah berikutnya (misi Nenek membuka Hutan Dalam).
+  const reachedEndings = loadReachedEndings();
   let detachSaver: (() => void) | null = null;
 
   /** Jadikan `next` run yang berjalan: simpan statusnya, dan simpan tiap langkah berikutnya. */
@@ -82,6 +89,10 @@ async function start(): Promise<void> {
     detachSaver = saver.attach(next);
     next.subscribe((state) => {
       hasSave = state.phase !== 'ended';
+      if (state.ending !== null && !reachedEndings.has(state.ending)) {
+        reachedEndings.add(state.ending);
+        storeReachedEndings(reachedEndings);
+      }
     });
   };
 
@@ -94,10 +105,11 @@ async function start(): Promise<void> {
       return session;
     },
     pinnedSeed,
-    startNewRun(seed, hero) {
+    startNewRun(seed, hero, regionId) {
       const seedToUse = seed ?? pinnedSeed ?? randomSeed();
+      const regionToUse = regionId ?? startingRegion(content.db.regions, reachedEndings).id;
       const build = (start: HeroStart) =>
-        createGame({ seed: seedToUse, regionId: firstRegion.id, hero: start }, content);
+        createGame({ seed: seedToUse, regionId: regionToUse, hero: start }, content);
       let state: GameState;
       try {
         state = build(hero ?? heroDraft ?? heroStart);

@@ -14,8 +14,8 @@ import { loadGameContent } from '../story';
 import { heroStart } from './index';
 
 const content = loadGameContent();
-const [firstRegion] = content.db.regions;
-if (!firstRegion) throw new Error('Konten tanpa wilayah');
+// Hutan Dalam: wilayah dengan battle terbanyak, dan satu-satunya tempat hero bisa kalah.
+const REGION_ID = 'hutan_dalam';
 
 const endTurn: Action = { type: 'endTurn' };
 const attack = (target: number): Action => ({ type: 'attack', target });
@@ -34,7 +34,7 @@ function fight(
   seed = 'data',
   hero: Partial<GameState['hero']> = {},
 ) {
-  const base = createGame({ seed, regionId: firstRegion?.id ?? '', hero: heroStart }, content);
+  const base = createGame({ seed, regionId: REGION_ID, hero: heroStart }, content);
   const state: GameState = {
     ...base,
     hero: { ...base.hero, hp: 999, maxHp: 999, ...hero },
@@ -161,10 +161,7 @@ describe('boss Penjaga Gerbang (#15)', () => {
   const solo = (state: GameState) => state;
 
   test('boss selalu sendirian, dan menang melawannya memenangkan run', () => {
-    const base = createGame(
-      { seed: 'boss', regionId: firstRegion?.id ?? '', hero: heroStart },
-      content,
-    );
+    const base = createGame({ seed: 'boss', regionId: REGION_ID, hero: heroStart }, content);
     const state: GameState = {
       ...base,
       hero: { ...base.hero, hp: 999, maxHp: 999 },
@@ -216,10 +213,7 @@ describe('empat skill contoh (#16), kini milik kelas Petarung (#24)', () => {
       'tusukan_berbisa',
     ]);
     expect(content.class('petarung').consumables).toEqual(['ramuan_penyembuh']);
-    const state = createGame(
-      { seed: 's', regionId: firstRegion?.id ?? '', hero: heroStart },
-      content,
-    );
+    const state = createGame({ seed: 's', regionId: REGION_ID, hero: heroStart }, content);
     expect(state.hero.skills).toEqual(heroSkills);
     expect(state.hero.consumables).toEqual(['ramuan_penyembuh']);
   });
@@ -297,10 +291,7 @@ describe('pertarungan nyata dengan konten asli', () => {
     let won = 0;
     let lost = 0;
     for (let i = 0; i < 1000; i++) {
-      let state = createGame(
-        { seed: `nyata-${i}`, regionId: firstRegion?.id ?? '', hero: heroStart },
-        content,
-      );
+      let state = createGame({ seed: `nyata-${i}`, regionId: REGION_ID, hero: heroStart }, content);
       for (let step = 0; state.phase !== 'ended' && step < 600; step++) {
         const result = must(state, pickAction(state));
         state = result.state;
@@ -325,10 +316,7 @@ describe('pertarungan nyata dengan konten asli', () => {
 
   test('createRng dari seed yang sama tetap dipakai: dua run identik menghasilkan event identik', () => {
     const play = () => {
-      let state = createGame(
-        { seed: 'identik', regionId: firstRegion?.id ?? '', hero: heroStart },
-        content,
-      );
+      let state = createGame({ seed: 'identik', regionId: REGION_ID, hero: heroStart }, content);
       const log: GameEvent[] = [];
       for (let step = 0; state.phase !== 'ended' && step < 600; step++) {
         const result = must(state, pickAction(state));

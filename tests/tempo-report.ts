@@ -2,11 +2,10 @@ import { heroStart } from '../src/data';
 import { loadGameContent } from '../src/story';
 import { playRun, summarize } from './sim';
 
-/** Cetak ringkasan tempo dari ratusan run bot: `bun run sim [jumlah]`. */
+/** Cetak ringkasan tempo dari ratusan run bot: `bun run sim [jumlah] [wilayah]`. */
 const content = loadGameContent();
-const [region] = content.db.regions;
-if (!region) throw new Error('Konten tanpa wilayah');
 const count = Number(process.argv[2] ?? 500);
+const region = content.region(process.argv[3] ?? 'hutan_dalam');
 const reports = Array.from({ length: count }, (_, i) =>
   playRun(`tempo-${i}`, content, region.id, heroStart),
 );

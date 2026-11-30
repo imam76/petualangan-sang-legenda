@@ -25,7 +25,6 @@ Tidak ada yang menyuruhmu. Tidak ada upah. Tetapi sebentar lagi hutan gelap.
         Ia menunjuk ke tiga arah sekaligus. Kamu memutuskan mengikuti jalan setapak saja.
     }
 -
-~ set_flag("antar_nenek", 1)
 "Pelan saja ya, Nak. Nenek tidak ke mana-mana." # pembicara: Nenek
 Kalian berjalan pulang. Mulai sekarang kamu memperhatikan semak-semak untuk dua orang.
 -> END

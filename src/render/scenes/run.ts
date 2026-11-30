@@ -320,7 +320,8 @@ export function createRunScene(context: SceneContext): Scene {
   };
 
   const openInventory = (): void => {
-    if (inventoryPanel || animating || destroyed || previewPanel || perkPanel || eventPanel) return;
+    // Tas juga bisa dibuka di atas toko dan kartu cerita.
+    if (inventoryPanel || animating || destroyed || previewPanel || perkPanel) return;
     inventoryPanel = new InventoryPanel(content, {
       dispatch: dispatchFromPanel,
       onClose: closeInventory,
@@ -373,7 +374,10 @@ export function createRunScene(context: SceneContext): Scene {
       if (eventPanel === null) {
         closeInventory();
         const card = content.card(state.board.rows[0]?.[state.event.column] ?? '');
-        eventPanel = new EventPanel(content, card.name, { dispatch: dispatchFromPanel });
+        eventPanel = new EventPanel(content, card.name, {
+          dispatch: dispatchFromPanel,
+          onBag: openInventory,
+        });
         panelLayer.addChild(eventPanel.view);
         eventPanel.sync(state);
       }
@@ -437,6 +441,8 @@ export function createRunScene(context: SceneContext): Scene {
       hud.setLog(`Perk dipilih: ${content.perk(chosen.perkId).name}.`, 'good');
     }
     syncPanels(state);
+    // Tas yang diatur di tengah cerita bisa membuka pilihan yang tadinya terkunci karena slot penuh.
+    eventPanel?.refreshChoices(state);
     // Mode kartu mengikuti action yang sah: memilih perk atau meninggalkan toko membuka papan lagi.
     if (!animating) refreshModes();
     const note = panelNote(events);
@@ -671,9 +677,14 @@ export function createRunScene(context: SceneContext): Scene {
       else closePreview();
     } else if (perkPanel && /^[1-9]$/.test(event.key)) {
       perkPanel.chooseByIndex(Number(event.key) - 1, choosePerk);
-    } else if (eventPanel && !animating && /^[1-9]$/.test(event.key)) {
+    } else if (eventPanel && !inventoryPanel && !animating && /^[1-9]$/.test(event.key)) {
       eventPanel.chooseByOrder(Number(event.key) - 1);
-    } else if (eventPanel && !animating && (event.key === 'Enter' || event.key === ' ')) {
+    } else if (
+      eventPanel &&
+      !inventoryPanel &&
+      !animating &&
+      (event.key === 'Enter' || event.key === ' ')
+    ) {
       eventPanel.proceed();
     } else if (event.key === 'i' || event.key === 'I') {
       if (inventoryPanel) closeInventory();

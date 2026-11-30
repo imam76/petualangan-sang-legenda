@@ -316,9 +316,11 @@ export function checkAction(
     };
   }
 
-  // Selama kartu event terbuka, hanya pilihan cerita yang sah.
+  // Selama kartu event terbuka, hanya pilihan cerita dan mengatur tas yang sah. Tas boleh
+  // dibuka supaya pemain bisa memberi tempat untuk pemberian cerita.
   if (state.phase === 'event') {
     if (isEventAction(action)) return checkEventAction(state, action, content);
+    if (isInventoryAction(action)) return checkInventoryAction(state, action, content);
     return {
       code: 'in_event',
       message: 'Hero sedang di tengah cerita; selesaikan dulu sebelum melakukan itu.',
@@ -383,6 +385,7 @@ export function legalActions(state: GameState, content: ContentIndex): Action[] 
     for (const choice of state.event.choices) {
       candidates.push({ type: 'chooseEvent', index: choice.index });
     }
+    candidates.push(...bagCandidates());
   } else if (state.phase === 'battle' && state.battle) {
     const slots = state.battle.enemies.filter((enemy) => enemy.hp > 0).map((enemy) => enemy.slot);
     for (const target of slots) candidates.push({ type: 'attack', target });

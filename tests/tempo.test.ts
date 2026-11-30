@@ -12,13 +12,12 @@ import { playRun, summarize } from './sim';
  * waktu berpikir diasumsikan, bukan diukur dari pemain sungguhan.
  */
 const content = loadGameContent();
-const [region] = content.db.regions;
-if (!region) throw new Error('Konten tanpa wilayah');
 
 const RUNS = 250;
-const reports = Array.from({ length: RUNS }, (_, i) =>
-  playRun(`tempo-${i}`, content, region.id, heroStart),
-);
+const play = (regionId: string, runs: number) =>
+  Array.from({ length: runs }, (_, i) => playRun(`tempo-${i}`, content, regionId, heroStart));
+// Hutan Dalam adalah wilayah untuk naik level, jadi tempo battle diukur di sana.
+const reports = play('hutan_dalam', RUNS);
 const summary = summarize(reports);
 
 describe('tempo battle (#19, target di #3)', () => {
@@ -46,7 +45,7 @@ describe('beban satu wilayah (#19)', () => {
     expect(summary.meanBattlesPerRun).toBeGreaterThanOrEqual(5);
   });
 
-  test('prolog ramah tetapi targetnya nyata: hampir semua run selamat, dan level 5 tidak selalu tercapai', () => {
+  test('Hutan Dalam ramah tetapi targetnya nyata: hampir semua run selamat, dan level 5 tidak selalu tercapai', () => {
     expect(summary.winRate).toBeGreaterThanOrEqual(0.85);
     // Target dari cerita: mencapai level 5 sebelum hutan habis, supaya cincin terjaga.
     const reached = reports.filter((report) => report.finalLevel >= 5).length / reports.length;
@@ -58,6 +57,12 @@ describe('beban satu wilayah (#19)', () => {
     const lostAt = reports.flatMap((report) => report.battles.filter((battle) => !battle.won));
     expect(lostAt.some((battle) => battle.tier === 'normal' || battle.tier === 'elite')).toBe(true);
   });
+});
+
+test('misi Nenek di hutan dekat desa: sepi, pendek, dan hampir pasti selamat', () => {
+  const nenek = summarize(play('hutan_awal', 100));
+  expect(nenek.winRate).toBeGreaterThanOrEqual(0.95);
+  expect(nenek.meanBattlesPerRun).toBeLessThanOrEqual(3);
 });
 
 describe('progresi sepanjang wilayah (M3)', () => {

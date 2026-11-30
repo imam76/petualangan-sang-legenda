@@ -26,9 +26,10 @@ export interface SceneContext {
   /**
    * Mulai run baru dan menjadikannya `session`. Tanpa `seed`, dipakai seed
    * dari alamat halaman kalau ada, atau seed acak. Tanpa `hero`, dipakai hero
-   * terakhir yang dibuat pemain, atau hero bawaan.
+   * terakhir yang dibuat pemain, atau hero bawaan. Tanpa `regionId`, dipakai
+   * wilayah terbuka yang paling akhir menurut akhir cerita yang pernah dicapai.
    */
-  startNewRun(seed?: string, hero?: HeroStart): GameSession;
+  startNewRun(seed?: string, hero?: HeroStart, regionId?: string): GameSession;
   /** Ada save yang bisa dilanjutkan. */
   readonly hasSave: boolean;
   /** Muat save dan jadikan `session`. Save yang rusak dibuang dan dilaporkan, tanpa crash. */

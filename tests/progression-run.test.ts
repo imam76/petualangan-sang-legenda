@@ -10,8 +10,8 @@ import { chooseAction } from './sim';
  * dimuat ulang, karena save harus memuat state di titik mana pun.
  */
 const content = loadGameContent();
-const [region] = content.db.regions;
-if (!region) throw new Error('Konten tanpa wilayah');
+// Hutan Dalam adalah wilayah untuk naik level; misi Nenek terlalu pendek untuk itu.
+const LEVELING = 'hutan_dalam';
 
 interface Trace {
   readonly final: GameState;
@@ -20,8 +20,8 @@ interface Trace {
   readonly offers: number;
 }
 
-function play(seed: string, checkSave: boolean): Trace {
-  let state = createGame({ seed, regionId: region?.id ?? '', hero: heroStart }, content);
+function play(seed: string, checkSave: boolean, regionId = LEVELING): Trace {
+  let state = createGame({ seed, regionId, hero: heroStart }, content);
   const phases = new Set<string>();
   let offers = 0;
   for (let step = 0; step < 3000 && state.phase !== 'ended'; step++) {
@@ -60,10 +60,7 @@ describe('run penuh dengan kelas Petarung (#24)', () => {
 
   test('batas inventory dan HP terjaga di tiap langkah', () => {
     for (let i = 0; i < 15; i++) {
-      let state = createGame(
-        { seed: `batas-${i}`, regionId: region?.id ?? '', hero: heroStart },
-        content,
-      );
+      let state = createGame({ seed: `batas-${i}`, regionId: LEVELING, hero: heroStart }, content);
       for (let step = 0; step < 3000 && state.phase !== 'ended'; step++) {
         const result = applyAction(state, chooseAction(state, content), content);
         if (!result.ok) throw new Error(result.error.message);
@@ -83,15 +80,20 @@ describe('run penuh dengan kelas Petarung (#24)', () => {
 });
 
 describe('save di titik mana pun dalam run (#26)', () => {
+  const regionIds = content.db.regions.map((region) => region.id);
+
   test('state tiap langkah disimpan dan dimuat sama persis', () => {
-    for (let i = 0; i < 6; i++) play(`simpan-${i}`, true);
+    for (const regionId of regionIds) {
+      for (let i = 0; i < 3; i++) play(`simpan-${i}`, true, regionId);
+    }
   });
 
   test('melanjutkan dari save menghasilkan run yang persis sama dengan tanpa henti', () => {
-    const straight = (seed: string) => play(seed, false).final;
+    const straight = (seed: string, regionId: string) => play(seed, false, regionId).final;
     for (let i = 0; i < 6; i++) {
       const seed = `lanjut-${i}`;
-      let state = createGame({ seed, regionId: region?.id ?? '', hero: heroStart }, content);
+      const regionId = regionIds[i % regionIds.length] ?? LEVELING;
+      let state = createGame({ seed, regionId, hero: heroStart }, content);
       // Tutup dan buka lagi game setelah setiap langkah.
       for (let step = 0; step < 3000 && state.phase !== 'ended'; step++) {
         const loaded = parseSave(serializeSave(state), content);
@@ -100,7 +102,7 @@ describe('save di titik mana pun dalam run (#26)', () => {
         if (!result.ok) throw new Error(result.error.message);
         state = result.state;
       }
-      expect(state).toEqual(straight(seed));
+      expect(state).toEqual(straight(seed, regionId));
     }
   });
 });

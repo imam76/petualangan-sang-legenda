@@ -1,8 +1,10 @@
 INCLUDE kosakata.ink
 # judul: Rumah Nenek
 
-// Tahap 4 dan pembuka tahap 5. Kalimat Nenek tentang cincin dipertahankan apa adanya:
-// pemain mendapat benda sederhana, bukan artefak dewa.
+// Tahap 4, penutup run misi Nenek. Kalimat Nenek tentang cincin dipertahankan apa adanya:
+// pemain mendapat benda sederhana, bukan artefak dewa. Cincin memakan slot jimat: kalau
+// slot penuh, pemain membuang satu jimat lewat Tas, atau menolak. Menolak berarti Hutan
+// Dalam belum terbuka, dan run berikutnya mengantar Nenek lagi.
 // Pilihan tunggal dipakai sebagai jeda halaman, supaya satu layar tidak lebih dari sekitar 60 kata.
 
 Lampu-lampu desa terlihat di antara pepohonan. Nenek berhenti di depan rumah kecil berpagar miring, dekat sumur.
@@ -19,18 +21,19 @@ Kamu hampir tertawa. Rumahnya di desamu sendiri, tiga rumah dari tempatmu menghi
 Selesai makan, ia menatapmu lama.
 "Kamu mau jadi orang besar, ya? Kelihatan dari caramu memegang pedang. Terlalu erat." # pembicara: Nenek
 "Jalan jauh tidak dimenangkan yang paling kuat, Nak. Yang sampai adalah yang ingat pulang dan ingat menolong." # pembicara: Nenek
-Lalu ia melepas sebuah cincin dari jarinya dan menaruhnya di telapak tanganmu.
+Lalu ia melepas sebuah cincin dari jarinya dan mengulurkannya padamu.
 "Cincin ini tidak terlalu istimewa, Nak. Tapi cukup berguna untuk membantu keseharianmu." # pembicara: Nenek
+Cincin Nenek memakan satu slot jimat, dan baru bangun saat kamu mencapai level 5. Kalau slot penuh, kosongkan satu lewat Tas. # catatan
 
-+ [Pakai cincinnya]
-    Cincin itu pas di jarimu. Tidak terjadi apa-apa.
-+ [Tanyakan apa gunanya]
-    "Nanti kamu tahu sendiri," jawabnya sambil membereskan mangkuk. "Belum sekarang." # pembicara: Nenek
++ [Terima cincinnya # syarat: muat=cincin_nenek]
+    ~ beri_item("cincin_nenek")
+    Cincin itu pas di jarimu. Di bagian dalamnya ada lima goresan kecil, hampir terhapus.
+    "Nanti kamu tahu sendiri gunanya. Belum sekarang." # pembicara: Nenek
+    Hutan dekat desa tidak akan membawamu ke level 5. Besok kamu boleh membawanya lebih jauh, ke Hutan Dalam.
+    ~ tamat("cincin_nenek")
++ [Tolak dengan halus]
+    Kamu menggeleng pelan. Nenek tidak memaksa; ia memasang cincin itu kembali di jarinya.
+    "Nenek simpan dulu. Kalau kamu berubah pikiran, antar Nenek lagi lain kali." # pembicara: Nenek
+    ~ tamat("cincin_ditolak")
 -
-~ beri_item("cincin_nenek")
-~ set_flag("antar_nenek", 2)
-~ beri_xp(8)
-Di bagian dalam cincin ada lima goresan kecil, hampir terhapus. Rasanya benda ini sedang menunggu sesuatu.
-Cincin Nenek masih tertidur. Kemampuannya terbuka saat kamu mencapai level 5. # catatan
-Esok paginya kamu kembali ke hutan.
 -> END

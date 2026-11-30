@@ -173,9 +173,9 @@ export interface ItemDef extends DefBase, PassiveDef {
    */
   readonly cursed?: boolean;
   /**
-   * Benda cerita: pemberian yang tidak boleh hilang. Selalu muat (tidak memakan
-   * slot jimat), tidak bisa dibuang, dan tidak dijual; hanya naskah yang bisa
-   * mengambilnya lagi. Hanya untuk jimat (`relic`).
+   * Benda cerita: pemberian dari naskah, bukan barang dagangan. Memakan slot
+   * jimat seperti jimat lain dan boleh dibuang (cerita yang membutuhkannya ikut
+   * tertutup), tetapi tidak dijual dan tidak terkutuk. Hanya untuk jimat (`relic`).
    */
   readonly keepsake?: boolean;
   /**
@@ -367,6 +367,11 @@ export interface RegionDef extends DefBase {
   readonly acts?: readonly ActDef[];
   /** Alur cerita wilayah ini. */
   readonly beats?: readonly BeatDef[];
+  /**
+   * Akhir cerita yang membuka wilayah ini. Tanpa ini, wilayahnya selalu terbuka.
+   * Run baru dimulai di wilayah terbuka yang paling akhir (`startingRegion`).
+   */
+  readonly afterEnding?: string;
 }
 
 /** Akhir cerita yang bisa dicapai lewat naskah (`tamat(id)`), ditampilkan di layar hasil. */
@@ -1392,6 +1397,16 @@ export function validateContent(content: ContentDb): ContentIssue[] {
     const where = at('regions', index, region);
     checkRange(where, 'length', region.length, CONTENT_LIMITS.regionLength);
     const lastRow = Math.max(0, region.length - 1);
+    if (region.afterEnding !== undefined) {
+      if (index === 0) {
+        issues.push({ where, message: 'wilayah pertama harus selalu terbuka (tanpa afterEnding)' });
+      } else if (!endingIds.has(region.afterEnding)) {
+        issues.push({
+          where,
+          message: `afterEnding merujuk akhir cerita yang tidak ada: ${JSON.stringify(region.afterEnding)}`,
+        });
+      }
+    }
 
     // Babak
     const actIds = new Set<string>();

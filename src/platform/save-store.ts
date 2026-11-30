@@ -50,3 +50,24 @@ export function storeHeroDraft(hero: HeroStart): void {
     // Tidak tersimpan; layar buat hero akan mulai dari bawaan.
   }
 }
+
+const ENDINGS_KEY = 'petualangan-sang-legenda:akhir';
+
+/** Akhir cerita yang pernah dicapai, lintas run. Menentukan wilayah tempat run baru dimulai. */
+export function loadReachedEndings(): Set<string> {
+  try {
+    const raw = window.localStorage.getItem(ENDINGS_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(parsed) ? parsed.filter((id) => typeof id === 'string') : []);
+  } catch {
+    return new Set();
+  }
+}
+
+export function storeReachedEndings(endings: ReadonlySet<string>): void {
+  try {
+    window.localStorage.setItem(ENDINGS_KEY, JSON.stringify([...endings]));
+  } catch {
+    // Tidak tersimpan; run berikutnya dimulai lagi dari wilayah yang sudah terbuka sebelumnya.
+  }
+}

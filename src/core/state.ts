@@ -77,7 +77,7 @@ export interface HeroState {
   readonly stats: HeroStats;
   /**
    * Id jimat (item pasif) yang dibawa, urut dari yang pertama didapat. Selalu aktif. Paling
-   * banyak `RELIC_LIMIT`, tidak termasuk benda cerita (`ItemDef.keepsake`), yang selalu muat.
+   * banyak `RELIC_LIMIT`, termasuk benda cerita (`ItemDef.keepsake`).
    */
   readonly items: readonly string[];
   /** Senjata, zirah, dan aksesori yang terpasang. Hanya yang terpasang yang aktif. */

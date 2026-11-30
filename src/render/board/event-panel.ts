@@ -69,6 +69,7 @@ export class EventPanel {
 
   readonly #content: ContentIndex;
   readonly #dispatch: (action: Action) => ActionResult;
+  readonly #onBag: () => void;
   readonly #lines = new Container();
   readonly #choices = new Container();
   readonly #message;
@@ -81,10 +82,11 @@ export class EventPanel {
   constructor(
     content: ContentIndex,
     title: string,
-    handlers: { dispatch: (action: Action) => ActionResult },
+    handlers: { dispatch: (action: Action) => ActionResult; onBag: () => void },
   ) {
     this.#content = content;
     this.#dispatch = handlers.dispatch;
+    this.#onBag = handlers.onBag;
     const modal = createModal(PANEL.width, PANEL.height, 'event-panel', () => this.skipReveal());
     this.view = modal.view;
 
@@ -137,27 +139,7 @@ export class EventPanel {
     const effects = events ? describeStoryEffects(events, this.#content) : [];
 
     // Pilihan dulu, supaya tinggi yang tersisa untuk teks diketahui.
-    for (const child of this.#choices.removeChildren()) destroyView(child as Container);
-    this.#choiceIndexes = [];
-    const open = event.ended ? [] : event.choices;
-    const choicesHeight = open.length * (CHOICE.height + CHOICE.gap);
-    const choicesTop = PANEL.height - FOOTER_HEIGHT - choicesHeight;
-    open.forEach((choice, order) => {
-      const row = this.#buildChoice(state, choice, order);
-      row.position.set(MARGIN, choicesTop + order * (CHOICE.height + CHOICE.gap));
-      this.#choices.addChild(row);
-      this.#choiceIndexes.push(choice.index);
-    });
-    if (event.ended) {
-      const proceed = createButton('Lanjutkan', () => this.#act({ type: 'leaveEvent' }), {
-        width: 380,
-        height: 84,
-        size: 38,
-      });
-      proceed.position.set(PANEL.width - MARGIN - 190, PANEL.height - FOOTER_HEIGHT / 2 - 4);
-      proceed.label = 'event-continue';
-      this.#choices.addChild(proceed);
-    }
+    const choicesTop = this.#renderChoices(state);
 
     // Teks cerita.
     for (const child of this.#lines.removeChildren()) destroyView(child as Container);
@@ -193,6 +175,49 @@ export class EventPanel {
 
     this.#elapsed = 0;
     this.#applyReveal();
+  }
+
+  /**
+   * Gambar ulang pilihan saja, tanpa mengulang teks. Dipakai sesudah tas diatur:
+   * pilihan yang terkunci karena slot penuh bisa terbuka.
+   */
+  refreshChoices(state: GameState): void {
+    if (!state.event) return;
+    this.#message.text = '';
+    this.#renderChoices(state);
+    this.#applyReveal();
+  }
+
+  /** Pilihan dan tombol di kaki panel. Mengembalikan batas atas pilihan. */
+  #renderChoices(state: GameState): number {
+    const event = state.event;
+    for (const child of this.#choices.removeChildren()) destroyView(child as Container);
+    this.#choiceIndexes = [];
+    if (!event) return PANEL.height - FOOTER_HEIGHT;
+    const open = event.ended ? [] : event.choices;
+    const choicesHeight = open.length * (CHOICE.height + CHOICE.gap);
+    const choicesTop = PANEL.height - FOOTER_HEIGHT - choicesHeight;
+    open.forEach((choice, order) => {
+      const row = this.#buildChoice(state, choice, order);
+      row.position.set(MARGIN, choicesTop + order * (CHOICE.height + CHOICE.gap));
+      this.#choices.addChild(row);
+      this.#choiceIndexes.push(choice.index);
+    });
+    // Selama ada pilihan, tas bisa dibuka, misalnya untuk memberi tempat pada pemberian cerita.
+    const footer = event.ended
+      ? createButton('Lanjutkan', () => this.#act({ type: 'leaveEvent' }), {
+          width: 380,
+          height: 84,
+          size: 38,
+        })
+      : createButton('Tas', this.#onBag, { width: 260, height: 76, size: 34 });
+    footer.position.set(
+      PANEL.width - MARGIN - footer.width / 2,
+      PANEL.height - FOOTER_HEIGHT / 2 - 4,
+    );
+    footer.label = event.ended ? 'event-continue' : 'event-bag';
+    this.#choices.addChild(footer);
+    return choicesTop;
   }
 
   #buildLine(line: EventLine): Container {

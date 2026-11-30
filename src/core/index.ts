@@ -7,7 +7,7 @@ export type {
   GameEvent,
 } from './actions';
 export { type BattlePreview, isQuickWin, previewBattle } from './battle';
-export { enemyRef, HERO_REF, performSkillCheck, relicCount } from './combat';
+export { enemyRef, HERO_REF, performSkillCheck } from './combat';
 export {
   type Condition,
   type ConditionScope,
@@ -109,7 +109,7 @@ export {
 export { intentDamage } from './intent';
 export { cursedCarried, hasRoomFor, type ItemPlace, locateItem } from './inventory';
 export { eligiblePerks } from './perks';
-export { actAt, entryAvailableAt } from './region';
+export { actAt, entryAvailableAt, startingRegion } from './region';
 export { createRng, nextInt, nextUint32, type RngState } from './rng';
 export {
   BAG_LIMIT,
