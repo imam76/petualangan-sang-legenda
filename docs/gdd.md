@@ -20,7 +20,7 @@ Dokumen acuan aturan game. Angka bertanda *(awal)* adalah titik berangkat yang d
 
 ## Struktur run
 
-Satu run terdiri dari 3 wilayah berurutan. Tiap wilayah adalah satu papan kartu dengan panjang tetap yang ditutup boss. Run baru memakai seed acak; seed yang sama menghasilkan run yang sama. Hero memulai run dari kelas, latar belakang, nama, dan tampilan yang dipilih pemain di layar buat hero: HP penuh, Perisai 0, koin 0, XP 0, level 1, serta equipment, skill, dan item habis pakai milik kelasnya (Petarung: Pedang Latih, empat skill, 1 Ramuan).
+Rancangan penuhnya 3 wilayah berurutan, tiap wilayah satu papan kartu dengan panjang tetap yang ditutup boss. **Yang dimainkan sekarang adalah prolog** (`cerita.md`): satu wilayah, Hutan Awal, 15 baris dalam tiga babak, ditutup kartu cerita dan bukan boss. Run baru memakai seed acak; seed yang sama menghasilkan run yang sama. Hero memulai run dari kelas, latar belakang, nama, dan tampilan yang dipilih pemain di layar buat hero: HP penuh, Perisai 0, koin 0, XP 0, level 1, serta equipment, skill, dan item habis pakai milik kelasnya (Petarung: Pedang Latih, empat skill, 1 Ramuan).
 
 ## Papan
 
@@ -40,8 +40,9 @@ Satu run terdiri dari 3 wilayah berurutan. Tiap wilayah adalah satu papan kartu 
 | Koin    | Menambah koin sebesar nilainya.                                                            |
 | Peti    | Memberi satu item yang diundi dari daftar isi peti. Peti yang isinya terkutuk semua ditandai "Terkutuk!". |
 | Pedagang | Membuka toko; papan menunggu sampai toko ditinggalkan (lihat Progresi).                  |
+| Cerita  | Membuka kartu event; papan menunggu sampai cerita ditutup (lihat Cerita dan event).        |
 
-Kartu event masuk di M4. Kartu monster tidak langsung selesai: memilihnya membuka pratinjau, lalu battle (lihat Battle). Papan baru maju, dan baris terdepan baru dibuang, setelah hero menang; kartu lain di baris itu ikut hilang.
+Kartu monster tidak langsung selesai: memilihnya membuka pratinjau, lalu battle (lihat Battle). Papan baru maju, dan baris terdepan baru dibuang, setelah hero menang; kartu lain di baris itu ikut hilang.
 
 ### Dek wilayah
 
@@ -183,6 +184,20 @@ Monster biasa yang levelnya 3 atau lebih di bawah level hero *(awal)*, dan tidak
 - Save yang rusak ditangani tanpa crash: pesan di layar judul, dan hanya save yang benar-benar rusak yang dibuang. Save dari versi game lain atau yang tidak cocok dengan konten dibiarkan. Run yang berakhir menghapus save-nya.
 - **Antar-run.** Kalah mengakhiri run, tetapi unlock dan koleksi tetap tersimpan (#49).
 
+## Cerita dan event
+
+Cerita adalah data. Naskah ditulis dengan Ink di `src/data/story`, dan cara menambah cerita ada di `cerita.md`.
+
+- **Kartu event.** Memilihnya membuka cerita: teks, lalu pilihan. Selama event terbuka hanya pilihan cerita yang sah. Cerita yang tamat ditutup pemain, lalu hero pindah ke kolom kartunya dan papan maju.
+- **Pilihan bersyarat** tetap terlihat saat syaratnya tidak terpenuhi, terkunci, dengan alasannya. Syarat bisa berupa level, stat, koin, item, kelas, latar belakang, atau flag. Cerita yang hanya menyisakan pilihan terkunci dianggap tamat, supaya pemain tidak terjebak.
+- **Skill check** dilempar saat pilihannya diambil, dan stat, DC, serta peluangnya terlihat sebelumnya. Gagal berarti cerita lanjut dengan harga, bukan jalan buntu.
+- **Battle dari pilihan.** Pilihan boleh memulai battle; cerita lanjut kalau hero menang, dan papan baru maju saat event ditutup.
+- **Akibat.** Naskah bisa memberi atau mengambil item dan koin, memulihkan atau mengurangi HP (menembus Perisai), memberi Perisai dan XP, dan memasang **flag cerita** (nama ke bilangan bulat, tersimpan di state run). HP 0 di tengah cerita mengakhiri run.
+- **Alur wilayah (beat).** Tiap wilayah punya daftar kartu cerita beserta syarat munculnya (babak, level, flag, item). Begitu syaratnya terpenuhi saat papan maju, kartu itu menjadi baris terdepan, sendirian di kolom tengah, jadi tidak bisa dilewati. Tiap beat muncul sekali, dan baris cerita tidak dihitung sebagai baris wilayah.
+- **Babak.** Wilayah bisa dibagi menjadi babak menurut baris (siang, senja). Papannya sama; yang berubah suasana tampilan dan isi dek.
+- **Benda cerita** selalu muat (tidak memakan slot jimat) dan tidak bisa dibuang. Kemampuan sebuah item bisa **tertidur** sampai syaratnya terpenuhi, misalnya level 5.
+- **Akhir cerita.** Naskah bisa menutup run sebagai kemenangan dengan akhir tertentu, yang tampil di layar hasil.
+
 ## Co-op
 
 Aturan dua pemain ditulis di sini saat #39 dikerjakan.
@@ -235,3 +250,6 @@ Aturan dua pemain ditulis di sini saat #39 dikerjakan.
 - 29 November 2026: keputusan #19: lanjut ke M3, dikonfirmasi pemilik proyek. Yang belum tertutup di #18 dan #19 (playtest manusia: 20 run, 2 sampai 3 pengamat, keterbacaan niat musuh) tetap terbuka dan menjadi syarat sebelum M5.
 - 29 November 2026: M3 (#20 sampai #26). Ditetapkan: kurva level 10 tingkat, HP +4 per level, 3 perk per tawaran dan tawaran hanya di papan; 18 perk, 25 item (3 terkutuk), slot (jimat 4, tas 3, habis pakai 3), stat efektif = dasar + bonus; toko 4 item dengan stok dari seed turunan, potongan Karisma 5% per poin (maks 30%); kelas, latar belakang, dan portrait sebagai data; lewati cepat selisih 3 level dengan XP 50%; save berversi dengan simpan otomatis tiap action.
 - 29 November 2026: M3, penyetelan ulang tempo. Progresi membuat bot jauh lebih kuat (bot menang 100%, HP per level saja menaikkan kemenangan dari 77% ke 96%), jadi konten contoh wilayah 1 diperberat supaya kesulitan naik bersama kedalaman, bukan di awal: wilayah 14 baris (dari 12); Beruang Buas HP 28 ke 42, serangan 6 ke 10, serang berat 14 ke 22, baru muncul dari baris 6 dengan bobot 6; Penjaga Gerbang HP 44 ke 62, serangan 8 ke 13, serangan fase satu dan dua serta serang beratnya ×1,6 (16 ke 26, 10 ke 16, 18 ke 29); bobot dek tikus dan serigala 7 ke 9, pedagang 1, peti kayu 1, peti besi 1, peti gelap 1. Tikus dan serigala tidak diubah, jadi awal run tetap seperti hasil #19. Hasil 400 run bot: menang 82%, 6,7 battle per run, battle biasa 2,75 giliran (9 dari 10 selesai dalam 4) dan sekitar 25 detik, elite 5,1 giliran, boss 6 giliran, level akhir rata-rata 5,4, 3,3 perk, 3,6 item, toko dikunjungi 0,55 kali per run. `tests/tempo.test.ts` menjaga angka-angka ini, termasuk progresi. Lama satu wilayah diperkirakan 6 menit dengan waktu berpikir bot; target 15 menit untuk pemain nyata tetap perlu dinilai lewat playtest (#19, #38).
+- 30 November 2026: M4, cerita. Pemilik proyek mengganti kerangka cerita besar dengan prolog yang murah (satu desa, satu hutan, Nenek, cincin; `cerita.md`), dengan syarat engine tetap siap untuk cerita kompleks: menambah cabang berarti menambah data. Ditetapkan: kartu event dengan naskah Ink, pilihan bersyarat, skill check, battle dari pilihan, flag cerita, alur wilayah (beat), babak, benda cerita, item yang tertidur, dan akhir cerita. Wilayah boleh ditutup kartu cerita, bukan hanya boss (`finalCardId`). Skema save naik ke versi 2, dengan migrasi dari versi 1.
+- 30 November 2026: prolog, angka awal. Hutan Awal 15 baris: Siang (baris 1 sampai 7), Senja (8 sampai 10, serigala lebih rapat dan Beruang Buas mulai muncul), Hari Berikutnya (11 sampai 15). Tanpa boss. Hasil 500 run bot: 98% selamat, 5,7 battle per run, battle biasa 2,7 giliran, level akhir rata-rata 4,65, dan sekitar 70% mencapai level 5 (akhir "Cincin yang Terjaga"). `tests/tempo.test.ts` menjaga angka-angka ini. Belum diuji pemain sungguhan.
+

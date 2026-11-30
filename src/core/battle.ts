@@ -24,12 +24,13 @@ import {
   REINFORCEMENT_ROUND,
   WEAPON_DICE,
 } from './rules';
-import type { GameState, PendingEnemy } from './state';
+import type { BattleState, GameState, PendingEnemy } from './state';
 
 /**
- * Battle turn-based. Pemain memilih kartu monster di papan; battle berjalan
- * sebagai bagian dari `GameState` (`state.battle`) sampai hero menang (papan
- * maju) atau kalah (run berakhir).
+ * Battle turn-based. Pemain memilih kartu monster di papan (atau sebuah pilihan
+ * di kartu event); battle berjalan sebagai bagian dari `GameState`
+ * (`state.battle`) sampai hero menang (papan maju, atau naskah event berlanjut)
+ * atau kalah (run berakhir).
  *
  * Satu ronde: giliran hero (2 aksi), lalu giliran tiap musuh menurut slot,
  * lalu cek menang atau kalah. Semua giliran musuh dijalankan seketika oleh
@@ -128,7 +129,7 @@ export function resolveQuickWin(
     content.db.progression.quickWinXpPercent,
     events,
   );
-  advanceBoard(state, column, events);
+  advanceBoard(state, content, column, events);
 }
 
 /** Tambahkan musuh ke battle di `slot`, urut menurut slot, dengan HP penuh dan niat pertamanya. */
@@ -174,9 +175,32 @@ export function startBattle(
 ): void {
   const preview = previewBattle(state, content, column);
   if (!preview) throw new Error(`startBattle: kolom ${column} bukan kartu monster`);
+  beginBattle(state, content, { origin: 'board', column, ...preview }, events);
+}
 
+/** Siapa yang bertarung dan dari mana battle-nya datang. */
+export interface BattleSetup extends BattlePreview {
+  readonly origin: BattleState['origin'];
+  /** Kolom kartu yang memulai battle; hero pindah ke sini sesudahnya. */
+  readonly column: number;
+}
+
+/**
+ * Mulai battle dengan susunan musuh `setup`. Dipakai kartu monster di papan
+ * (`startBattle`) dan pilihan di kartu event (`story.ts`). Battle yang datang
+ * dari event tidak memajukan papan saat menang; naskahnya yang dilanjutkan.
+ */
+export function beginBattle(
+  state: MutableState,
+  content: ContentIndex,
+  setup: BattleSetup,
+  events: GameEvent[],
+): void {
+  const { column } = setup;
+  const preview = { main: setup.main, reinforcements: setup.reinforcements };
   state.phase = 'battle';
   state.battle = {
+    origin: setup.origin,
     column,
     round: 1,
     actionsLeft: HERO_ACTIONS_PER_TURN,
@@ -230,11 +254,16 @@ function checkOutcome(state: MutableState, content: ContentIndex, events: GameEv
   }
   // Perisai sementara hilang bersama battle; status ikut dicabut.
   clearStatuses(state, HERO_REF, 'battleEnd', events);
-  const column = battle.column;
+  const { column, origin } = battle;
   state.battle = null;
-  state.phase = 'exploring';
   events.push({ type: 'battleEnded', outcome: 'won' });
-  advanceBoard(state, column, events);
+  if (origin === 'event') {
+    // Battle dari kartu event: papan belum maju. `engine.ts` melanjutkan naskahnya.
+    state.phase = 'event';
+    return true;
+  }
+  state.phase = 'exploring';
+  advanceBoard(state, content, column, events);
   return true;
 }
 

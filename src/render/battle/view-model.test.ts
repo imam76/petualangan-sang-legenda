@@ -7,10 +7,11 @@ import {
   type GameState,
   legalActions,
 } from '../../core';
-import { heroStart, loadContent } from '../../data';
+import { heroStart } from '../../data';
+import { loadGameContent } from '../../story';
 import { applyEvent, foldEvents, viewOf } from './view-model';
 
-const content = loadContent();
+const content = loadGameContent();
 const [region] = content.db.regions;
 
 function step(state: GameState, action: Action) {
@@ -107,7 +108,8 @@ describe('melipat event menghasilkan state yang sama dengan state sesudahnya', (
       board: {
         ...state.board,
         rows: [
-          ['monster_tikus_gua', 'monster_tikus_gua', 'monster_tikus_gua'],
+          // Serigala selalu membuka dengan serangan (urutan tetap), jadi tidak bergantung pada undian niat.
+          ['monster_serigala_hutan', 'monster_serigala_hutan', 'monster_serigala_hutan'],
           ...state.board.rows.slice(1),
         ],
       },
@@ -122,7 +124,7 @@ describe('melipat event menghasilkan state yang sama dengan state sesudahnya', (
       applyEvent(model, event, content);
       if (event.type === 'heroDamaged') hpAfterEach.push(model.hero.hp);
     }
-    // Tiga tikus memukul satu per satu, jadi HP turun bertahap.
+    // Tiga serigala memukul satu per satu, jadi HP turun bertahap.
     expect(hpAfterEach.length).toBeGreaterThanOrEqual(2);
     expect(new Set(hpAfterEach).size).toBeGreaterThan(1);
   });

@@ -17,10 +17,10 @@ import {
   resolveAmount,
   settleDefeats,
 } from './combat';
-import type { ContentIndex } from './content';
+import type { ContentIndex, PassiveDef } from './content';
 import type { Effect, Occurrence, Rule, SourceKind } from './effects';
 import { HERO_STAT_NAMES } from './effects';
-import { activeItemIds } from './hero';
+import { activeItemIds, passiveAwake } from './hero';
 import { EFFECT_CHAIN_LIMIT } from './rules';
 import type { CombatantRef } from './state';
 
@@ -236,12 +236,15 @@ function activeSources(
       }),
     );
   }
+  // Item dan perk yang masih tertidur (`activeWhen` belum terpenuhi) tidak menyala.
+  const rulesOf = (passive: PassiveDef) =>
+    passiveAwake(state.hero, passive) ? (passive.rules ?? []) : [];
   return [
     ...activeItemIds(state.hero).map(
-      (id): Source => ({ kind: 'item', id, owner: HERO_REF, rules: content.item(id).rules ?? [] }),
+      (id): Source => ({ kind: 'item', id, owner: HERO_REF, rules: rulesOf(content.item(id)) }),
     ),
     ...state.hero.perks.map(
-      (id): Source => ({ kind: 'perk', id, owner: HERO_REF, rules: content.perk(id).rules ?? [] }),
+      (id): Source => ({ kind: 'perk', id, owner: HERO_REF, rules: rulesOf(content.perk(id)) }),
     ),
     ...state.hero.statuses.map(
       (status): Source => ({

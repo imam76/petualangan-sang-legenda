@@ -3,7 +3,7 @@ id: 29
 title: "UI kartu event: pilihan dan skill check dadu"
 milestone: "M4: Cerita dan Event"
 labels: [cerita, ui]
-status: todo
+status: doing
 ---
 
 # #29 UI kartu event: pilihan dan skill check dadu
@@ -21,3 +21,7 @@ status: todo
 - [ ] Pemain tahu perkiraan peluangnya sebelum melempar dadu.
 
 **Bergantung pada:** #5, #28
+
+**Catatan pengerjaan**
+- Sudah: panel cerita di papan (teks bertahap yang bisa dilewati, pilihan terkunci beserta alasannya, peluang skill check sebelum dadu dilempar, hasil dadu, dan apa yang didapat atau hilang). Diperiksa di browser untuk kelima naskah prolog.
+- Belum: ilustrasi, animasi d20, dan riwayat teks yang bisa digulir.

@@ -53,6 +53,15 @@ export function drawIcon(look: CardLook, color: number, ink: number): Graphics {
       g.roundRect(-9, 4, 18, 22, 4).fill(ink);
       g.circle(0, 14, 4).fill(color);
       break;
+    case 'event':
+      // Buku terbuka: dua halaman dengan baris-baris tulisan.
+      g.poly([-50, -30, -4, -20, -4, 40, -50, 30]).fill(color);
+      g.poly([50, -30, 4, -20, 4, 40, 50, 30]).fill(color);
+      for (const y of [-8, 6, 20]) {
+        g.poly([-40, y - 6, -14, y, -14, y + 5, -40, y - 1]).fill(ink);
+        g.poly([40, y - 6, 14, y, 14, y + 5, 40, y - 1]).fill(ink);
+      }
+      break;
   }
   return g;
 }

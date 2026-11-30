@@ -10,11 +10,12 @@ import {
   intentDamage,
   legalActions,
 } from '../../core';
-import { heroStart, loadContent } from '../../data';
+import { heroStart } from '../../data';
+import { loadGameContent } from '../../story';
 import { describeEvent, describeIntent, skillAvailability } from './describe';
 import { viewOf } from './view-model';
 
-const content = loadContent();
+const content = loadGameContent();
 const [region] = content.db.regions;
 const noStatuses = { statuses: [] };
 
@@ -62,7 +63,7 @@ describe('describeIntent', () => {
     });
     expect(
       describeIntent(content, noStatuses, enemy({ kind: 'summon', monsterId: 'tikus_gua' })),
-    ).toMatchObject({ icon: 'summon', title: 'Memanggil Tikus Gua' });
+    ).toMatchObject({ icon: 'summon', title: 'Memanggil Tikus Hutan' });
   });
 
   test('angka serangan memperhitungkan Lemah di musuh dan Rentan di hero, sama dengan intentDamage', () => {

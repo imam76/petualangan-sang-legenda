@@ -1,0 +1,5 @@
+# Naskah cerita (`.ink`) dikompilasi saat diimpor; lihat tools/ink-bun.ts.
+preload = ["./tools/ink-bun.ts"]
+
+[test]
+preload = ["./tools/ink-bun.ts"]

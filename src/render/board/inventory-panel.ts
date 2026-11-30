@@ -4,12 +4,15 @@ import {
   type ActionResult,
   BAG_LIMIT,
   type ContentIndex,
+  describeCondition,
   EQUIP_SLOTS,
   type EquipSlot,
   type GameState,
   heroStats,
   INVENTORY_LIMIT,
+  passiveAwake,
   RELIC_LIMIT,
+  relicCount,
   weaponDiceOf,
 } from '../../core';
 import { destroyView } from '../destroy';
@@ -145,7 +148,7 @@ export class InventoryPanel {
     ry = this.#section(
       right,
       ry,
-      `Jimat (${hero.items.length}/${RELIC_LIMIT})`,
+      `Jimat (${relicCount(hero, content)}/${RELIC_LIMIT})`,
       hero.items.length === 0
         ? [{ title: 'Kosong', titleColor: COLORS.textMuted }]
         : hero.items.map((itemId) => this.#discardRow(state, itemId)),
@@ -238,21 +241,31 @@ export class InventoryPanel {
     };
   }
 
-  #discardRow(_state: GameState, itemId: string): RowSpec {
+  #discardRow(state: GameState, itemId: string): RowSpec {
     const item = this.#content.item(itemId);
+    // Kemampuan yang masih tertidur disebut beserta syarat bangunnya.
+    const asleep =
+      item.activeWhen !== undefined && !passiveAwake(state.hero, item)
+        ? `Masih tertidur. ${describeCondition(item.activeWhen, this.#content)}.`
+        : null;
+    const description = [item.description, asleep].filter(Boolean).join(' ');
     return {
       title: item.name,
       titleColor: itemColor(item),
       tag: itemTag(item),
-      ...(item.description ? { description: item.description } : {}),
-      buttons: [
-        {
-          text: 'Buang',
-          dimmed: item.cursed === true,
-          accent: item.cursed === true ? CURSE_COLOR : COLORS.danger,
-          onTap: () => this.#act({ type: 'discard', itemId }),
-        },
-      ],
+      ...(description ? { description } : {}),
+      // Benda cerita tidak bisa dibuang, jadi tidak diberi tombol.
+      buttons:
+        item.keepsake === true
+          ? []
+          : [
+              {
+                text: 'Buang',
+                dimmed: item.cursed === true,
+                accent: item.cursed === true ? CURSE_COLOR : COLORS.danger,
+                onTap: () => this.#act({ type: 'discard', itemId }),
+              },
+            ],
     };
   }
 

@@ -1,3 +1,4 @@
+import { isFlagName } from './condition';
 import type { ContentIndex } from './content';
 import { EQUIP_SLOTS, PORTRAIT_LAYERS, SAVE_VERSION } from './rules';
 import type { GameSession } from './session';
@@ -46,8 +47,23 @@ export interface SaveMigration {
   readonly migrate: (state: unknown) => unknown;
 }
 
-/** Migrasi yang dikenal, urut menurut versi. Versi 1 adalah bentuk pertama, jadi belum ada. */
-export const SAVE_MIGRATIONS: readonly SaveMigration[] = [];
+/**
+ * Migrasi yang dikenal, urut menurut versi.
+ * - 1 ke 2: cerita masuk (M4). State mendapat event, flag, beat, akhir cerita,
+ *   baris cerita di papan, dan asal battle. Run lama tidak punya cerita yang
+ *   sedang berjalan, jadi semuanya diisi kosong.
+ */
+export const SAVE_MIGRATIONS: readonly SaveMigration[] = [
+  {
+    from: 1,
+    migrate: (state) => {
+      if (!isRecord(state)) return state;
+      const board = isRecord(state.board) ? { ...state.board, storyRow: null } : state.board;
+      const battle = isRecord(state.battle) ? { ...state.battle, origin: 'board' } : state.battle;
+      return { ...state, board, battle, event: null, flags: {}, beats: [], ending: null };
+    },
+  },
+];
 
 /** Penanda supaya file lain di folder penyimpanan tidak salah dibaca sebagai save game ini. */
 const SAVE_MARKER = 'petualangan-sang-legenda';
@@ -163,7 +179,8 @@ const isStringList = (value: unknown): value is string[] =>
  * Periksa bentuk dan rujukan sebuah state yang dibaca dari save. Mengembalikan
  * satu kalimat tentang masalah pertama yang ditemukan, atau `null` kalau state
  * sah. Yang dijaga: tipe tiap bagian, id yang harus ada di konten, dan keterkaitan
- * antara fase dan isi state (battle hanya saat `battle`, toko hanya saat `shop`).
+ * antara fase dan isi state (battle hanya saat `battle`, toko hanya saat `shop`, event
+ * hanya saat `event` atau battle yang dimulainya).
  */
 export function findStateProblem(value: unknown, content: ContentIndex): string | null {
   if (!isRecord(value)) return 'state bukan objek';
@@ -181,7 +198,7 @@ export function findStateProblem(value: unknown, content: ContentIndex): string 
   if (!isRecord(rng) || !['a', 'b', 'c', 'd'].every((key) => typeof rng[key] === 'number')) {
     return 'rng tidak lengkap';
   }
-  if (!['exploring', 'battle', 'shop', 'ended'].includes(value.phase as string)) {
+  if (!['exploring', 'battle', 'shop', 'event', 'ended'].includes(value.phase as string)) {
     return `fase tidak dikenal: ${String(value.phase)}`;
   }
   if (!(value.outcome === null || value.outcome === 'won' || value.outcome === 'lost')) {
@@ -204,6 +221,22 @@ export function findStateProblem(value: unknown, content: ContentIndex): string 
         return `kartu tidak ada di konten: ${String(cardId)}`;
       }
     }
+  }
+  if (board.storyRow !== null && typeof board.storyRow !== 'string') {
+    return 'penanda baris cerita tidak sah';
+  }
+
+  // Cerita
+  const flags = value.flags;
+  if (!isRecord(flags)) return 'flag cerita tidak ada';
+  for (const [name, amount] of Object.entries(flags)) {
+    if (!isFlagName(name) || typeof amount !== 'number' || !Number.isInteger(amount)) {
+      return `flag cerita tidak sah: ${name}`;
+    }
+  }
+  if (!isStringList(value.beats)) return 'daftar beat cerita tidak ada';
+  if (value.ending !== null && !db.endings.some((ending) => ending.id === value.ending)) {
+    return `akhir cerita tidak ada di konten: ${String(value.ending)}`;
   }
 
   // Hero
@@ -272,10 +305,15 @@ export function findStateProblem(value: unknown, content: ContentIndex): string 
   if ((phase === 'shop') !== (value.shop !== null)) {
     return 'toko harus terisi tepat saat fase shop';
   }
+  const eventBattle = isRecord(value.battle) && value.battle.origin === 'event';
+  if ((phase === 'event' || eventBattle) !== (value.event !== null)) {
+    return 'event harus terisi tepat saat fase event, atau saat battle yang dimulai sebuah event';
+  }
   if (phase === 'ended' && value.outcome === null) return 'run berakhir tanpa hasil';
 
   if (isRecord(value.battle)) {
     const battle = value.battle;
+    if (battle.origin !== 'board' && battle.origin !== 'event') return 'asal battle tidak sah';
     for (const key of ['column', 'round', 'actionsLeft', 'tempShield']) {
       if (!isInt(battle[key])) return `battle.${key} bukan bilangan bulat`;
     }
@@ -320,6 +358,38 @@ export function findStateProblem(value: unknown, content: ContentIndex): string 
       if (!isRecord(entry) || typeof entry.itemId !== 'string' || !items.has(entry.itemId)) {
         return 'stok toko memuat item yang tidak ada di konten';
       }
+    }
+  }
+
+  if (value.event !== null) {
+    const event = value.event;
+    if (!isRecord(event)) return 'event tidak sah';
+    if (!isInt(event.column)) return 'event.column bukan bilangan bulat';
+    if (!db.stories.some((story) => story.id === event.storyId)) {
+      return `naskah tidak ada di konten: ${String(event.storyId)}`;
+    }
+    if (typeof event.script !== 'string' || typeof event.ended !== 'boolean') {
+      return 'keadaan naskah event tidak lengkap';
+    }
+    const isTextWithTags = (entry: unknown) =>
+      isRecord(entry) && typeof entry.text === 'string' && isStringList(entry.tags);
+    if (!Array.isArray(event.lines) || !event.lines.every(isTextWithTags)) {
+      return 'teks event tidak sah';
+    }
+    if (
+      !Array.isArray(event.choices) ||
+      !event.choices.every((choice) => isTextWithTags(choice) && isInt(choice.index))
+    ) {
+      return 'pilihan event tidak sah';
+    }
+    if (event.pendingChoice !== null && !isInt(event.pendingChoice)) {
+      return 'pilihan event yang menunggu battle tidak sah';
+    }
+    if (event.lastCheck !== null && typeof event.lastCheck !== 'boolean') {
+      return 'hasil skill check event tidak sah';
+    }
+    if (event.finale !== null && !db.endings.some((ending) => ending.id === event.finale)) {
+      return `akhir cerita tidak ada di konten: ${String(event.finale)}`;
     }
   }
 

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { heroStart, loadContent } from '../src/data';
+import { heroStart } from '../src/data';
+import { loadGameContent } from '../src/story';
 import { playRun, summarize } from './sim';
 
 /**
@@ -10,7 +11,7 @@ import { playRun, summarize } from './sim';
  * Lama dalam detik adalah perkiraan: animasi dihitung dari tabel durasi dan
  * waktu berpikir diasumsikan, bukan diukur dari pemain sungguhan.
  */
-const content = loadContent();
+const content = loadGameContent();
 const [region] = content.db.regions;
 if (!region) throw new Error('Konten tanpa wilayah');
 
@@ -33,11 +34,10 @@ describe('tempo battle (#19, target di #3)', () => {
     expect(summary.normal.p95Seconds).toBeLessThan(60);
   });
 
-  test('elite dan boss lebih panjang dari battle biasa tetapi tidak berlarut-larut', () => {
+  test('elite lebih panjang dari battle biasa tetapi tidak berlarut-larut', () => {
+    // Prolog tidak punya boss; penutupnya kartu cerita.
     expect(summary.elite.meanRounds).toBeGreaterThan(summary.normal.meanRounds);
-    expect(summary.boss.meanRounds).toBeGreaterThan(summary.normal.meanRounds);
     expect(summary.elite.meanRounds).toBeLessThanOrEqual(6);
-    expect(summary.boss.meanRounds).toBeLessThanOrEqual(8);
   });
 });
 
@@ -46,9 +46,12 @@ describe('beban satu wilayah (#19)', () => {
     expect(summary.meanBattlesPerRun).toBeGreaterThanOrEqual(5);
   });
 
-  test('tidak terlalu mudah dan tidak terlalu sulit: bot menang di sebagian besar run, tetapi tidak semuanya', () => {
-    expect(summary.winRate).toBeGreaterThanOrEqual(0.5);
-    expect(summary.winRate).toBeLessThanOrEqual(0.9);
+  test('prolog ramah tetapi targetnya nyata: hampir semua run selamat, dan level 5 tidak selalu tercapai', () => {
+    expect(summary.winRate).toBeGreaterThanOrEqual(0.85);
+    // Target dari cerita: mencapai level 5 sebelum hutan habis, supaya cincin terjaga.
+    const reached = reports.filter((report) => report.finalLevel >= 5).length / reports.length;
+    expect(reached).toBeGreaterThanOrEqual(0.4);
+    expect(reached).toBeLessThanOrEqual(0.85);
   });
 
   test('hero bisa mati di battle biasa, bukan hanya di boss', () => {

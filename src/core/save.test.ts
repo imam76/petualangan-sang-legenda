@@ -7,6 +7,7 @@ import {
   MemorySaveStore,
   migrateSave,
   parseSave,
+  SAVE_MIGRATIONS,
   type SaveMigration,
   type SaveStore,
   serializeSave,
@@ -229,9 +230,12 @@ describe('versi skema dan migrasi', () => {
     }
   });
 
-  test('versi terkini saat ini adalah 1 dan daftar migrasi bawaan kosong', () => {
+  test('versi terkini adalah 2, dan tiap versi lama punya migrasi ke versi berikutnya', () => {
     // Saat skema berubah, naikkan SAVE_VERSION dan tambahkan migrasinya; test ini menunjuk kewajiban itu.
-    expect(SAVE_VERSION).toBe(1);
+    expect(SAVE_VERSION).toBe(2);
+    for (let version = 1; version < SAVE_VERSION; version++) {
+      expect(SAVE_MIGRATIONS.some((migration) => migration.from === version)).toBe(true);
+    }
   });
 });
 

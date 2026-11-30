@@ -7,15 +7,32 @@ export type {
   GameEvent,
 } from './actions';
 export { type BattlePreview, isQuickWin, previewBattle } from './battle';
-export { enemyRef, HERO_REF, performSkillCheck } from './combat';
+export { enemyRef, HERO_REF, performSkillCheck, relicCount } from './combat';
 export {
+  type Condition,
+  type ConditionScope,
+  conditionRefs,
+  describeCondition,
+  type FlagTest,
+  HERO_CONDITION_KEYS,
+  meets,
+  parseCondition,
+  STAT_LABELS,
+  STAT_WORDS,
+  scopeOf,
+} from './condition';
+export {
+  type ActDef,
   type BackgroundDef,
+  type BeatDef,
   type CardDef,
   type CardKind,
   type ClassDef,
   type ContentDb,
   type ContentIndex,
+  type DeckEntry,
   type DropDef,
+  type EndingDef,
   type IntentDef,
   ITEM_RARITIES,
   type ItemDef,
@@ -35,6 +52,8 @@ export {
   type SkillTarget,
   type StatusDef,
   type StatusStacking,
+  type StoryDef,
+  type StoryUses,
   slotOf,
 } from './content';
 export { findDeckViolations, generateRegionDeck } from './deck';
@@ -83,12 +102,14 @@ export {
   heroSkills,
   heroStat,
   heroStats,
+  passiveAwake,
   statBonus,
   weaponDiceOf,
 } from './hero';
 export { intentDamage } from './intent';
 export { cursedCarried, hasRoomFor, type ItemPlace, locateItem } from './inventory';
 export { eligiblePerks } from './perks';
+export { actAt, entryAvailableAt } from './region';
 export { createRng, nextInt, nextUint32, type RngState } from './rng';
 export {
   BAG_LIMIT,
@@ -146,6 +167,9 @@ export type {
   CombatantRef,
   EnemyState,
   Equipment,
+  EventChoice,
+  EventLine,
+  EventState,
   GamePhase,
   GameState,
   HeroState,
@@ -158,3 +182,17 @@ export type {
   ShopState,
   ShopStockItem,
 } from './state';
+export {
+  type ChoiceInfo,
+  type ChoiceSpec,
+  checkChance,
+  describeChoice,
+  parseChoiceTags,
+  STORY_FUNCTIONS,
+  type StoryArgKind,
+  type StoryFunctionDef,
+  type StoryHost,
+  type StoryRunner,
+  type StoryStep,
+  type StoryValue,
+} from './story';

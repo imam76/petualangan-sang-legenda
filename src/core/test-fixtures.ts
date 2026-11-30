@@ -171,6 +171,8 @@ export const fixtureDb: ContentDb = {
   portraitParts: fixturePortraitParts,
   progression: fixtureProgression,
   shop: fixtureShop,
+  stories: [],
+  endings: [],
   regions: [
     {
       // Wilayah biasa: campuran semua jenis kartu.
@@ -185,7 +187,7 @@ export const fixtureDb: ContentDb = {
         { cardId: 'perisai', weight: 2 },
         { cardId: 'koin', weight: 4 },
       ],
-      bossCardId: 'm_raja',
+      finalCardId: 'm_raja',
     },
     {
       // Wilayah tanpa bahaya: run selalu bisa ditamatkan.
@@ -196,7 +198,7 @@ export const fixtureDb: ContentDb = {
         { cardId: 'koin', weight: 3 },
         { cardId: 'ramuan', weight: 1 },
       ],
-      bossCardId: 'm_boneka',
+      finalCardId: 'm_boneka',
     },
     {
       // Hampir semua elite dan potion sangat langka: menguji aturan keadilan di kondisi ekstrem.
@@ -208,7 +210,7 @@ export const fixtureDb: ContentDb = {
         { cardId: 'm_tikus', weight: 1 },
         { cardId: 'ramuan', weight: 1 },
       ],
-      bossCardId: 'm_raja',
+      finalCardId: 'm_raja',
     },
   ],
 };
@@ -232,6 +234,6 @@ export function stateWith(
   return {
     ...base,
     hero: { ...base.hero, ...overrides.hero },
-    board: { rows, deck: overrides.deck ?? base.board.deck },
+    board: { rows, deck: overrides.deck ?? base.board.deck, storyRow: null },
   };
 }

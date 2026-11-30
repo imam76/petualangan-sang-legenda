@@ -3,15 +3,15 @@ import type { MonsterDef } from '../core/content';
 /**
  * Monster contoh dengan pola yang sengaja berbeda-beda. Nama dan angka masih
  * sementara sampai konten wilayah 1 (#32, #33).
- * - Tikus Gua: acak berbobot; kadang menggigit dengan racun.
+ * - Tikus Hutan (`tikus_gua`): acak berbobot; kadang menggigit dengan racun.
  * - Serigala Hutan: urutan tetap yang bisa dihafal (serang, serang, terkam), dan mengamuk di bawah separuh HP.
  * - Beruang Buas: bertahan dulu, membuat hero Rentan, lalu serangan berat.
- * - Penjaga Gerbang: boss dua fase; di fase kedua memanggil tikus.
+ * - Penjaga Gerbang: boss dua fase; di fase kedua memanggil tikus. Tidak muncul di prolog.
  */
 export const monsters: readonly MonsterDef[] = [
   {
     id: 'tikus_gua',
-    name: 'Tikus Gua',
+    name: 'Tikus Hutan',
     tier: 'normal',
     level: 1,
     maxHp: 10,

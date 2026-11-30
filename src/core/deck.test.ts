@@ -153,7 +153,7 @@ describe('findDeckViolations', () => {
 
   test('jumlah baris salah, baris tidak penuh, kartu asing, dan baris boss salah', () => {
     expect(findDeckViolations(validDeck().slice(1), region, fixture)).toEqual([
-      'jumlah baris 10, seharusnya 11 (termasuk boss)',
+      'jumlah baris 10, seharusnya 11 (termasuk penutup)',
     ]);
     expect(findDeckViolations(withRow(4, ['koin', null, 'ramuan']), region, fixture)).toEqual([
       'baris 4: harus berisi 3 kartu',
@@ -162,7 +162,7 @@ describe('findDeckViolations', () => {
       ['baris 4: kartu m_boneka bukan bagian dari dek wilayah'],
     );
     expect(findDeckViolations(withRow(10, ['m_raja', null, null]), region, fixture)).toEqual([
-      'baris boss: seharusnya hanya m_raja di kolom tengah',
+      'baris penutup: seharusnya hanya m_raja di kolom tengah',
     ]);
   });
 });

@@ -3,13 +3,15 @@ import { posix } from 'node:path';
 /**
  * Aturan lapisan proyek:
  * - `src/core` adalah logika murni: hanya boleh mengimpor dari `src/core`.
- * - `src/data` adalah konten: boleh mengimpor dari `src/data` dan `src/core`.
+ * - `src/data` adalah konten: boleh mengimpor dari `src/data` dan `src/core`. Naskah cerita
+ *   (`.ink`) termasuk konten. File test di sini juga boleh memakai `src/story`.
  * Keduanya tidak boleh menyentuh Pixi, DOM, atau paket lain, dan tidak boleh
  * memakai sumber keacakan atau waktu di luar RNG ber-seed.
  */
-const LAYER_RULES: Record<string, { allowedLayers: string[] }> = {
+const LAYER_RULES: Record<string, { allowedLayers: string[]; testLayers?: string[] }> = {
   'src/core': { allowedLayers: ['src/core'] },
-  'src/data': { allowedLayers: ['src/data', 'src/core'] },
+  // Test konten boleh memakai penjalan naskah (`src/story`), supaya cerita asli bisa dimainkan.
+  'src/data': { allowedLayers: ['src/data', 'src/core'], testLayers: ['src/story'] },
 };
 
 const TEST_ONLY_PACKAGES = ['bun:test'];
@@ -59,9 +61,10 @@ export function findViolations(file: string, source: string): string[] {
   for (const target of findImports(source)) {
     if (target.startsWith('.')) {
       const resolved = posix.normalize(posix.join(posix.dirname(file), target));
-      const allowed = rule.allowedLayers.some(
-        (root) => resolved === root || resolved.startsWith(`${root}/`),
-      );
+      const layers = isTestFile
+        ? [...rule.allowedLayers, ...(rule.testLayers ?? [])]
+        : rule.allowedLayers;
+      const allowed = layers.some((root) => resolved === root || resolved.startsWith(`${root}/`));
       if (!allowed) {
         violations.push(
           `${file}: mengimpor "${target}" (${resolved}), di luar ${rule.allowedLayers.join(' dan ')}`,

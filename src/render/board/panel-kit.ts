@@ -61,6 +61,8 @@ export function itemColor(item: ItemDef): number {
 
 /** Baris kecil di bawah nama item: jenis, kelangkaan, dan tanda terkutuk. */
 export function itemTag(item: ItemDef): string {
+  // Benda cerita tidak punya kelangkaan yang berarti; yang penting asalnya.
+  if (item.keepsake === true) return 'Benda cerita';
   const parts = [ITEM_KIND_LABELS[item.kind], RARITY_COLORS[item.rarity].label];
   if (item.cursed === true) parts.push('TERKUTUK');
   return parts.join(' · ');

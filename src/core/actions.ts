@@ -1,4 +1,4 @@
-import type { SourceKind, StatName, TriggerType } from './effects';
+import type { HeroStatName, SourceKind, StatName, TriggerType } from './effects';
 import type { EquipSlot } from './rules';
 import type { BoardRow, CombatantRef, GameState, Intent, RunOutcome } from './state';
 
@@ -9,7 +9,8 @@ import type { BoardRow, CombatantRef, GameState, Intent, RunOutcome } from './st
  * Di papan sah `pickCard` dan mengatur tas (`equip`, `unequip`, `discard`).
  * Begitu kartu monster dipilih, battle dimulai dan hanya action battle yang sah
  * sampai battle selesai. Kartu pedagang membuka toko, dan hanya action toko
- * (dan mengatur tas) yang sah sampai toko ditinggalkan. Selama ada tawaran
+ * (dan mengatur tas) yang sah sampai toko ditinggalkan. Kartu event membuka
+ * cerita, dan hanya action event yang sah sampai event ditutup. Selama ada tawaran
  * perk, satu-satunya yang sah adalah `choosePerk`.
  */
 export type Action =
@@ -81,6 +82,15 @@ export type Action =
   | {
       /** Tinggalkan toko: hero pindah ke kolom pedagang dan papan maju. */
       readonly type: 'leaveShop';
+    }
+  | {
+      /** Ambil pilihan ke-`index` di kartu event (`EventChoice.index`). */
+      readonly type: 'chooseEvent';
+      readonly index: number;
+    }
+  | {
+      /** Tutup event yang sudah tamat: hero pindah ke kolom kartu event dan papan maju. */
+      readonly type: 'leaveEvent';
     };
 
 /** Untuk apa sebuah lemparan dadu dipakai. */
@@ -117,7 +127,10 @@ export type GameEvent =
   | { readonly type: 'xpGained'; readonly amount: number; readonly xp: number }
   | { readonly type: 'heroMoved'; readonly column: number }
   | {
-      /** Baris terdepan dibuang dan baris lain turun. `drawn` adalah baris baru, atau `null` kalau dek habis. */
+      /**
+       * Baris terdepan dibuang dan baris lain turun. `drawn` adalah baris baru, atau `null`
+       * kalau tidak ada yang ditarik: dek habis, atau yang baru dilewati baris cerita sisipan.
+       */
       readonly type: 'boardAdvanced';
       readonly drawn: BoardRow | null;
     }
@@ -172,10 +185,10 @@ export type GameEvent =
   | { readonly type: 'itemEquipped'; readonly itemId: string; readonly slot: EquipSlot }
   | { readonly type: 'itemUnequipped'; readonly itemId: string; readonly slot: EquipSlot }
   | {
-      /** Item meninggalkan hero: dibuang pemain, atau lenyap bersama kutukannya. */
+      /** Item meninggalkan hero: dibuang pemain, lenyap bersama kutukannya, atau diambil cerita. */
       readonly type: 'itemRemoved';
       readonly itemId: string;
-      readonly reason: 'discard' | 'uncursed';
+      readonly reason: 'discard' | 'uncursed' | 'story';
     }
   | {
       /** Naik level: HP maksimum dan HP bertambah, dan satu perk menunggu dipilih. */
@@ -192,6 +205,24 @@ export type GameEvent =
       readonly column: number;
       readonly monsterId: string;
     }
+  // Event dan cerita
+  | { readonly type: 'eventStarted'; readonly column: number; readonly storyId: string }
+  | {
+      /** Satu baris teks cerita muncul; `tags` dari naskahnya. */
+      readonly type: 'eventText';
+      readonly text: string;
+      readonly tags: readonly string[];
+    }
+  /** Pemain mengambil pilihan ke-`index`; `text` adalah tulisan pilihannya. */
+  | { readonly type: 'eventChosen'; readonly index: number; readonly text: string }
+  /** Naskah sudah tamat; event menunggu ditutup lewat `leaveEvent`. */
+  | { readonly type: 'eventFinished' }
+  | { readonly type: 'eventClosed' }
+  | { readonly type: 'flagChanged'; readonly flag: string; readonly value: number }
+  /** Beat cerita muncul sebagai baris terdepan: `cardId` sendirian di kolom tengah. */
+  | { readonly type: 'storyRowPlaced'; readonly beatId: string; readonly cardId: string }
+  /** Naskah menutup run dengan akhir cerita ini; `runEnded` menyusul. */
+  | { readonly type: 'endingReached'; readonly endingId: string }
   | { readonly type: 'shopOpened'; readonly column: number; readonly stock: readonly string[] }
   | { readonly type: 'shopClosed' }
   | { readonly type: 'itemBought'; readonly itemId: string; readonly price: number }
@@ -225,7 +256,7 @@ export type GameEvent =
     }
   | {
       readonly type: 'skillCheckResolved';
-      readonly stat: string;
+      readonly stat: HeroStatName;
       readonly dc: number;
       readonly total: number;
       readonly success: boolean;
@@ -328,7 +359,14 @@ export type ActionErrorCode =
   | 'not_enough_coins'
   | 'no_room'
   | 'hp_full'
-  | 'not_cursed';
+  | 'not_cursed'
+  | 'keepsake'
+  | 'in_event'
+  | 'not_in_event'
+  | 'invalid_choice'
+  | 'choice_locked'
+  | 'event_not_ended'
+  | 'event_ended';
 
 export interface ActionError {
   /** Kode stabil untuk dicek program. */

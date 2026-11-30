@@ -1,5 +1,5 @@
 import type { Action, ActionError, GameEvent } from './actions';
-import type { MutableState } from './combat';
+import { type MutableState, relicCount } from './combat';
 import { type ContentIndex, slotOf } from './content';
 import type { Draft } from './draft';
 import { BAG_LIMIT, EQUIP_SLOTS, INVENTORY_LIMIT, RELIC_LIMIT } from './rules';
@@ -44,7 +44,7 @@ export function hasRoomFor(hero: Carried, content: ContentIndex, itemId: string)
   const slot = slotOf(item.kind);
   if (item.kind === 'consumable') return hero.consumables.length < INVENTORY_LIMIT;
   if (slot !== null) return hero.equipment[slot] === null || hero.bag.length < BAG_LIMIT;
-  return hero.items.length < RELIC_LIMIT;
+  return item.keepsake === true || relicCount(hero, content) < RELIC_LIMIT;
 }
 
 const cursedError = (name: string): ActionError => ({
@@ -116,6 +116,12 @@ export function checkInventoryAction(
         };
       }
       const item = content.item(action.itemId);
+      if (item.keepsake === true) {
+        return {
+          code: 'keepsake',
+          message: `${item.name} adalah pemberian yang tidak bisa dibuang.`,
+        };
+      }
       return item.cursed === true ? cursedError(item.name) : null;
     }
   }

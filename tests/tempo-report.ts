@@ -1,8 +1,9 @@
-import { heroStart, loadContent } from '../src/data';
+import { heroStart } from '../src/data';
+import { loadGameContent } from '../src/story';
 import { playRun, summarize } from './sim';
 
 /** Cetak ringkasan tempo dari ratusan run bot: `bun run sim [jumlah]`. */
-const content = loadContent();
+const content = loadGameContent();
 const [region] = content.db.regions;
 if (!region) throw new Error('Konten tanpa wilayah');
 const count = Number(process.argv[2] ?? 500);

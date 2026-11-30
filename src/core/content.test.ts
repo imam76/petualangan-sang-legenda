@@ -33,6 +33,8 @@ const baseline = {
   portraitParts: fixturePortraitParts,
   progression: fixtureProgression,
   shop: fixtureShop,
+  stories: [],
+  endings: [],
 } satisfies Partial<ContentDb>;
 
 /** Skill yang sah untuk `target`-nya: efeknya menyasar yang cocok. */
@@ -98,7 +100,7 @@ function validContent(): ContentDb {
           { cardId: 'kartu_tikus', weight: 4 },
           { cardId: 'ramuan', weight: 1 },
         ],
-        bossCardId: 'kartu_raja',
+        finalCardId: 'kartu_raja',
       },
     ],
   };
@@ -203,7 +205,7 @@ describe('validateContent', () => {
             { cardId: 'kartu_hantu', weight: 1 },
             { cardId: 'ramuan', weight: 1 },
           ],
-          bossCardId: 'kartu_tak_ada',
+          finalCardId: 'kartu_tak_ada',
         },
       ],
     };
@@ -217,7 +219,7 @@ describe('validateContent', () => {
     expectIssue(
       issues,
       'regions[0] (id "gua")',
-      'bossCardId merujuk kartu yang tidak ada: "kartu_tak_ada"',
+      'finalCardId merujuk kartu yang tidak ada: "kartu_tak_ada"',
     );
   });
 
@@ -226,13 +228,16 @@ describe('validateContent', () => {
     const [region] = base.regions;
     if (!region) throw new Error('fixture tanpa wilayah');
 
-    const potionBoss = validateContent({ ...base, regions: [{ ...region, bossCardId: 'ramuan' }] });
+    const potionBoss = validateContent({
+      ...base,
+      regions: [{ ...region, finalCardId: 'ramuan' }],
+    });
     expect(potionBoss).toHaveLength(1);
     expectIssue(potionBoss, HUTAN, 'harus kartu monster');
 
     const weakBoss = validateContent({
       ...base,
-      regions: [{ ...region, bossCardId: 'kartu_tikus' }],
+      regions: [{ ...region, finalCardId: 'kartu_tikus' }],
     });
     expect(weakBoss).toHaveLength(1);
     expectIssue(weakBoss, HUTAN, '"tikus" ber-tier normal');
@@ -340,9 +345,9 @@ describe('validateContent', () => {
     expectIssue(issues, HUTAN, 'deck[2].cardId tidak boleh kartu boss ("kartu_raja")');
   });
 
-  test('dek harus punya kartu selain elite yang boleh muncul sejak baris 0', () => {
+  test('dek harus punya kartu selain elite di tiap baris, mulai baris 0', () => {
     const message =
-      'minimal satu kartu selain elite, boss, dan pedagang yang boleh muncul sejak baris 0';
+      'minimal satu kartu selain elite, boss, dan pedagang di tiap baris; tidak ada di baris 0';
 
     const onlyEliteAtStart = validateContent(
       withDeck([
@@ -363,8 +368,8 @@ describe('validateContent', () => {
     expectIssue(nothingAtStart, HUTAN, message);
   });
 
-  test('dek harus punya potion yang boleh muncul sebelum baris 4', () => {
-    const message = 'kartu potion yang boleh muncul sebelum baris 4';
+  test('dek harus punya potion yang boleh muncul di tiap baris mulai baris 3', () => {
+    const message = 'kartu potion yang boleh muncul di tiap baris mulai baris 3';
 
     const noPotion = validateContent(withDeck([{ cardId: 'kartu_tikus', weight: 4 }]));
     expect(noPotion).toHaveLength(1);

@@ -6,6 +6,7 @@ import {
   resolveQuickWin,
   startBattle,
 } from './battle';
+import { placeStoryRow } from './beats';
 import {
   addCoins,
   gainShield,
@@ -43,6 +44,13 @@ import {
 } from './rules';
 import { checkShopAction, isShopAction, openShop, performShopAction } from './shop';
 import type { Equipment, GameState, HeroStats, Portrait } from './state';
+import {
+  checkEventAction,
+  isEventAction,
+  openEvent,
+  performEventAction,
+  resumeEventAfterBattle,
+} from './story';
 
 /**
  * Bekal awal hero. Tanpa `classId`, hero memakai stat dasar dan tangan kosong;
@@ -99,7 +107,10 @@ function buildPortrait(portrait: Portrait | undefined, content: ContentIndex): P
   return result;
 }
 
-/** State awal sebuah run baru: dek wilayah disusun dan tiga baris pertama dibuka. */
+/**
+ * State awal sebuah run baru: dek wilayah disusun, tiga baris pertama dibuka,
+ * dan alur cerita wilayah diperiksa (cerita pembuka langsung menjadi baris terdepan).
+ */
 export function createGame(config: GameConfig, content: ContentIndex): GameState {
   const region = content.region(config.regionId);
   const rng = cloneAsDraft(createRng(config.seed));
@@ -151,7 +162,7 @@ export function createGame(config: GameConfig, content: ContentIndex): GameState
   }
   const maxHp = start.maxHp ?? cls?.maxHp ?? HERO_BASE_MAX_HP;
 
-  return {
+  const state: MutableState = {
     seed: config.seed,
     rng,
     phase: 'exploring',
@@ -180,12 +191,19 @@ export function createGame(config: GameConfig, content: ContentIndex): GameState
       skills,
       statuses: [],
     },
-    board: { rows, deck },
+    board: { rows, deck, storyRow: null },
     battle: null,
     shop: null,
+    event: null,
+    flags: {},
+    beats: [],
+    ending: null,
     perkOffer: null,
     stats: { cardsTaken: 0, monstersDefeated: 0 },
   };
+  // Alur cerita: cerita pembuka (kalau ada) langsung menjadi baris terdepan.
+  placeStoryRow(state, content, []);
+  return state;
 }
 
 function checkPickCard(
@@ -229,12 +247,14 @@ const BATTLE_ACTIONS: readonly Action['type'][] = [
 ];
 const SHOP_ACTIONS: readonly Action['type'][] = ['buy', 'buyHeal', 'buyUncurse', 'leaveShop'];
 const BAG_ACTIONS: readonly Action['type'][] = ['equip', 'unequip', 'discard'];
+const EVENT_ACTIONS: readonly Action['type'][] = ['chooseEvent', 'leaveEvent'];
 const KNOWN_ACTIONS: readonly Action['type'][] = [
   'pickCard',
   'choosePerk',
   ...BATTLE_ACTIONS,
   ...SHOP_ACTIONS,
   ...BAG_ACTIONS,
+  ...EVENT_ACTIONS,
 ];
 
 /**
@@ -295,6 +315,18 @@ export function checkAction(
       message: `Action "${action.type}" hanya bisa dipakai saat battle; sekarang hero sedang menjelajah.`,
     };
   }
+
+  // Selama kartu event terbuka, hanya pilihan cerita yang sah.
+  if (state.phase === 'event') {
+    if (isEventAction(action)) return checkEventAction(state, action, content);
+    return {
+      code: 'in_event',
+      message: 'Hero sedang di tengah cerita; selesaikan dulu sebelum melakukan itu.',
+    };
+  }
+  if (isEventAction(action)) {
+    return { code: 'not_in_event', message: 'Tidak ada kartu event yang sedang dibuka.' };
+  }
   if (isInventoryAction(action)) return checkInventoryAction(state, action, content);
 
   if (state.phase === 'shop') {
@@ -313,8 +345,8 @@ export function checkAction(
 
 /**
  * Semua action yang sah saat ini. Kosong kalau run sudah berakhir. Action yang
- * melanjutkan permainan (memilih kartu, meninggalkan toko) selalu di depan,
- * jadi pemain otomatis yang memilih yang pertama tidak terjebak mengatur tas.
+ * melanjutkan permainan (memilih kartu, meninggalkan toko, menutup event) selalu
+ * di depan, jadi pemain otomatis yang memilih yang pertama tidak terjebak mengatur tas.
  */
 export function legalActions(state: GameState, content: ContentIndex): Action[] {
   const candidates: Action[] = [];
@@ -346,6 +378,11 @@ export function legalActions(state: GameState, content: ContentIndex): Action[] 
       candidates.push({ type: 'buyUncurse', itemId });
     }
     candidates.push(...bagCandidates());
+  } else if (state.phase === 'event' && state.event) {
+    candidates.push({ type: 'leaveEvent' });
+    for (const choice of state.event.choices) {
+      candidates.push({ type: 'chooseEvent', index: choice.index });
+    }
   } else if (state.phase === 'battle' && state.battle) {
     const slots = state.battle.enemies.filter((enemy) => enemy.hp > 0).map((enemy) => enemy.slot);
     for (const target of slots) candidates.push({ type: 'attack', target });
@@ -379,7 +416,12 @@ export function applyAction(state: GameState, action: Action, content: ContentIn
   else if (action.type === 'choosePerk') performChoosePerk(draft, content, action, events);
   else if (isInventoryAction(action)) performInventoryAction(draft, content, action, events);
   else if (isShopAction(action)) performShopAction(draft, content, action, events);
-  else performBattleAction(draft, content, action, events);
+  else if (isEventAction(action)) performEventAction(draft, content, action, events);
+  else {
+    performBattleAction(draft, content, action, events);
+    // Battle yang dimulai sebuah pilihan event baru saja dimenangkan: naskahnya berlanjut.
+    if (draft.phase === 'event') resumeEventAfterBattle(draft, content, events);
+  }
 
   // Naik level menyisakan poin perk; tawarannya muncul begitu hero kembali ke papan.
   settlePerkOffer(draft, content, events);
@@ -419,7 +461,12 @@ function pickCard(
     openShop(state, content, column, events);
     return;
   }
-  advanceBoard(state, column, events);
+  // Kartu event membuka cerita; papan maju saat event ditutup.
+  if (card.kind === 'event') {
+    openEvent(state, content, column, card.storyId, events);
+    return;
+  }
+  advanceBoard(state, content, column, events);
 }
 
 /** Selesaikan kartu non-monster. Mengembalikan kejadian yang dipicunya, untuk dilaporkan ke mesin efek. */
@@ -434,7 +481,8 @@ function resolveCard(
       // Monster diselesaikan lewat battle (`startBattle`), bukan di sini.
       return [];
     case 'merchant':
-      // Tokonya dibuka sesudah aturan item dan status menyala; lihat `pickCard`.
+    case 'event':
+      // Toko dan cerita dibuka sesudah aturan item dan status menyala; lihat `pickCard`.
       return [];
     case 'potion':
       healCombatant(state, HERO_REF, card.heal, events);

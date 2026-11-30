@@ -1,5 +1,6 @@
 import type { CardDef, ContentIndex, DeckEntry, RegionDef } from './content';
 import type { Draft } from './draft';
+import { entryAvailableAt } from './region';
 import { nextInt, type RngState } from './rng';
 import {
   BOARD_COLUMNS,
@@ -29,15 +30,19 @@ function pickWeighted(entries: readonly DeckEntry[], rng: Draft<RngState>): Deck
 }
 
 /**
- * Susun seluruh dek satu wilayah: `region.length` baris biasa, lalu baris boss.
- * Hasilnya ditentukan sepenuhnya oleh data wilayah dan state RNG.
+ * Susun seluruh dek satu wilayah: `region.length` baris biasa, lalu baris penutup
+ * (boss atau cerita penutup). Hasilnya ditentukan sepenuhnya oleh data wilayah dan
+ * state RNG. Kartu cerita dari alur wilayah (`RegionDef.beats`) tidak disusun di
+ * sini; mereka ditaruh saat papan berjalan (`beats.ts`), karena bergantung pada
+ * keadaan run.
  *
  * Aturan keadilan yang selalu dipenuhi (lihat docs/gdd.md):
  * - `ELITE_FREE_ROWS` baris pertama tidak memuat elite;
  * - tidak ada baris yang berisi tiga elite;
  * - tiap baris memuat paling banyak satu pedagang;
  * - tiap `POTION_WINDOW` baris berurutan memuat minimal satu kartu potion;
- * - kartu baru muncul mulai baris `fromRow`-nya, jadi kesulitan naik seiring kedalaman.
+ * - kartu hanya muncul di rentang baris dan babaknya (`fromRow`, `toRow`, `act`), jadi
+ *   kesulitan naik seiring kedalaman dan isi dek bisa berbeda tiap babak.
  */
 export function generateRegionDeck(
   region: RegionDef,
@@ -51,7 +56,8 @@ export function generateRegionDeck(
   for (let rowIndex = 0; rowIndex < region.length; rowIndex++) {
     const available = entries.filter(
       ({ entry, card }) =>
-        (entry.fromRow ?? 0) <= rowIndex && !(rowIndex < ELITE_FREE_ROWS && isElite(card, content)),
+        entryAvailableAt(region, entry, rowIndex) &&
+        !(rowIndex < ELITE_FREE_ROWS && isElite(card, content)),
     );
 
     const row: (string | null)[] = new Array(BOARD_COLUMNS).fill(null);
@@ -94,9 +100,9 @@ export function generateRegionDeck(
     rows.push(row);
   }
 
-  const bossRow: (string | null)[] = new Array(BOARD_COLUMNS).fill(null);
-  bossRow[CENTER_COLUMN] = region.bossCardId;
-  rows.push(bossRow);
+  const finalRow: (string | null)[] = new Array(BOARD_COLUMNS).fill(null);
+  finalRow[CENTER_COLUMN] = region.finalCardId;
+  rows.push(finalRow);
   return rows;
 }
 
@@ -113,18 +119,15 @@ export function findDeckViolations(
   const violations: string[] = [];
 
   if (rows.length !== region.length + 1) {
-    violations.push(`jumlah baris ${rows.length}, seharusnya ${region.length + 1} (termasuk boss)`);
+    violations.push(
+      `jumlah baris ${rows.length}, seharusnya ${region.length + 1} (termasuk penutup)`,
+    );
     return violations;
   }
 
   const normalRows = rows.slice(0, region.length);
-  const bossRow = rows[region.length] ?? [];
-  const fromRowByCard = new Map<string, number>();
-  for (const entry of region.deck) {
-    const known = fromRowByCard.get(entry.cardId);
-    const fromRow = entry.fromRow ?? 0;
-    fromRowByCard.set(entry.cardId, known === undefined ? fromRow : Math.min(known, fromRow));
-  }
+  const finalRow = rows[region.length] ?? [];
+  const inDeck = new Set(region.deck.map((entry) => entry.cardId));
 
   normalRows.forEach((row, rowIndex) => {
     if (row.length !== BOARD_COLUMNS || row.some((cardId) => cardId === null)) {
@@ -134,14 +137,18 @@ export function findDeckViolations(
     const cards = row.map((cardId) => content.card(cardId as string));
 
     for (const card of cards) {
-      const fromRow = fromRowByCard.get(card.id);
-      if (fromRow === undefined) {
+      if (!inDeck.has(card.id)) {
         violations.push(`baris ${rowIndex}: kartu ${card.id} bukan bagian dari dek wilayah`);
-      } else if (rowIndex < fromRow) {
-        violations.push(
-          `baris ${rowIndex}: kartu ${card.id} baru boleh muncul di baris ${fromRow}`,
-        );
+        continue;
       }
+      const entries = region.deck.filter((entry) => entry.cardId === card.id);
+      if (entries.some((entry) => entryAvailableAt(region, entry, rowIndex))) continue;
+      const firstRow = Math.min(...entries.map((entry) => entry.fromRow ?? 0));
+      violations.push(
+        rowIndex < firstRow
+          ? `baris ${rowIndex}: kartu ${card.id} baru boleh muncul di baris ${firstRow}`
+          : `baris ${rowIndex}: kartu ${card.id} tidak boleh muncul di baris atau babak ini`,
+      );
     }
 
     const elites = cards.filter((card) => isElite(card, content)).length;
@@ -166,10 +173,10 @@ export function findDeckViolations(
     }
   }
 
-  const expectedBossRow = new Array<string | null>(BOARD_COLUMNS).fill(null);
-  expectedBossRow[CENTER_COLUMN] = region.bossCardId;
-  if (JSON.stringify(bossRow) !== JSON.stringify(expectedBossRow)) {
-    violations.push(`baris boss: seharusnya hanya ${region.bossCardId} di kolom tengah`);
+  const expectedFinalRow = new Array<string | null>(BOARD_COLUMNS).fill(null);
+  expectedFinalRow[CENTER_COLUMN] = region.finalCardId;
+  if (JSON.stringify(finalRow) !== JSON.stringify(expectedFinalRow)) {
+    violations.push(`baris penutup: seharusnya hanya ${region.finalCardId} di kolom tengah`);
   }
 
   return violations;

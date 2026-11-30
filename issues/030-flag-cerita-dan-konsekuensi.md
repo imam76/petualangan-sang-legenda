@@ -3,7 +3,7 @@ id: 30
 title: "Flag cerita dan konsekuensi"
 milestone: "M4: Cerita dan Event"
 labels: [cerita, core]
-status: todo
+status: doing
 ---
 
 # #30 Flag cerita dan konsekuensi
@@ -20,3 +20,7 @@ status: todo
 - [ ] Jurnal menampilkan keputusan itu.
 
 **Bergantung pada:** #9, #28
+
+**Catatan pengerjaan**
+- Sudah: flag cerita di state run, dibaca naskah dan alur wilayah (beat), jadi pilihan di satu cerita bisa memunculkan cerita lain.
+- Belum: flag yang mengubah isi dek atau pedagang, dan jurnal keputusan.

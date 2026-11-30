@@ -5,8 +5,9 @@ import type { EquipSlot, PortraitLayer } from './rules';
 /**
  * - `battle`: hero sedang melawan monster; papan berhenti sampai battle selesai.
  * - `shop`: hero sedang di toko pedagang; papan berhenti sampai toko ditinggalkan.
+ * - `event`: hero sedang membaca kartu event (cerita bercabang); papan berhenti sampai event ditutup.
  */
-export type GamePhase = 'exploring' | 'battle' | 'shop' | 'ended';
+export type GamePhase = 'exploring' | 'battle' | 'shop' | 'event' | 'ended';
 export type RunOutcome = 'won' | 'lost';
 
 /**
@@ -20,6 +21,12 @@ export interface BoardState {
   readonly rows: readonly BoardRow[];
   /** Baris yang belum terlihat, urut dari yang akan ditarik berikutnya. */
   readonly deck: readonly BoardRow[];
+  /**
+   * Id beat yang barisnya sedang menjadi baris terdepan (baris cerita wajib yang
+   * disisipkan di depan baris biasa), atau `null` kalau baris terdepan baris biasa.
+   * Baris cerita tidak menambah `depth`, dan selama ia ada papan memuat satu baris lebih banyak.
+   */
+  readonly storyRow: string | null;
 }
 
 /**
@@ -68,7 +75,10 @@ export interface HeroState {
   readonly column: number;
   /** Stat dasar; tambahan dari item terpasang dan perk dihitung terpisah (`heroStat` di `hero.ts`). */
   readonly stats: HeroStats;
-  /** Id jimat (item pasif) yang dibawa, urut dari yang pertama didapat; paling banyak `RELIC_LIMIT`. Selalu aktif. */
+  /**
+   * Id jimat (item pasif) yang dibawa, urut dari yang pertama didapat. Selalu aktif. Paling
+   * banyak `RELIC_LIMIT`, tidak termasuk benda cerita (`ItemDef.keepsake`), yang selalu muat.
+   */
   readonly items: readonly string[];
   /** Senjata, zirah, dan aksesori yang terpasang. Hanya yang terpasang yang aktif. */
   readonly equipment: Equipment;
@@ -133,7 +143,12 @@ export interface PendingEnemy {
 }
 
 export interface BattleState {
-  /** Kolom kartu monster yang dipilih; hero pindah ke sini setelah menang. */
+  /**
+   * Dari mana battle ini berasal: kartu monster di papan (papan maju setelah menang)
+   * atau pilihan di kartu event (event dilanjutkan setelah menang).
+   */
+  readonly origin: 'board' | 'event';
+  /** Kolom kartu yang dipilih (monster atau event); hero pindah ke sini setelah menang. */
   readonly column: number;
   /** Ronde sekarang, mulai dari 1. */
   readonly round: number;
@@ -160,6 +175,47 @@ export interface ShopState {
   /** Kolom kartu pedagang; hero pindah ke sini saat toko ditinggalkan. */
   readonly column: number;
   readonly stock: readonly ShopStockItem[];
+}
+
+/** Satu baris teks cerita yang sudah tampil, beserta tag dari naskahnya. */
+export interface EventLine {
+  readonly text: string;
+  readonly tags: readonly string[];
+}
+
+/**
+ * Satu pilihan yang sedang terbuka di kartu event. `tags` adalah tag mentah dari
+ * naskah (syarat, skill check, battle); artinya diurai `describeChoice` di `story.ts`.
+ */
+export interface EventChoice {
+  /** Nomor pilihan di naskah; ini yang dikirim action `chooseEvent`. */
+  readonly index: number;
+  readonly text: string;
+  readonly tags: readonly string[];
+}
+
+/** Event yang sedang berjalan (`phase` `event`, atau `battle` yang dimulai sebuah event). */
+export interface EventState {
+  /** Kolom kartu event; hero pindah ke sini saat event ditutup. */
+  readonly column: number;
+  readonly storyId: string;
+  /** Keadaan naskah (teks buram dari runner); ikut tersimpan di save. */
+  readonly script: string;
+  /** Seluruh teks yang sudah tampil, berurutan. Dipakai riwayat dan saat save dimuat. */
+  readonly lines: readonly EventLine[];
+  /** Pilihan yang sedang terbuka. Kosong kalau cerita sudah tamat. */
+  readonly choices: readonly EventChoice[];
+  /** `true` kalau naskah sudah tamat; event baru ditutup lewat action `leaveEvent`. */
+  readonly ended: boolean;
+  /** Pilihan yang menunggu battle selesai, atau `null`. Naskah baru lanjut setelah hero menang. */
+  readonly pendingChoice: number | null;
+  /** Hasil skill check terakhir di event ini (dibaca naskah lewat `lolos()`), atau `null` kalau belum ada. */
+  readonly lastCheck: boolean | null;
+  /**
+   * Akhir cerita yang diminta naskah lewat `tamat(id)`, atau `null`. Kalau terisi,
+   * menutup event mengakhiri run sebagai kemenangan dengan akhir cerita ini.
+   */
+  readonly finale: string | null;
 }
 
 /** Catatan untuk ringkasan di layar hasil. */
@@ -190,6 +246,17 @@ export interface GameState {
   readonly battle: BattleState | null;
   /** Terisi selama `phase` adalah `shop`, dan hanya saat itu. */
   readonly shop: ShopState | null;
+  /** Terisi selama `phase` adalah `event`, atau `battle` yang dimulai sebuah event, dan hanya saat itu. */
+  readonly event: EventState | null;
+  /**
+   * Flag cerita: nama ke bilangan bulat, dipasang naskah event. Flag yang tidak ada
+   * bernilai 0. Dibaca event berikutnya, dek wilayah, pedagang, dan boss (#30).
+   */
+  readonly flags: Readonly<Record<string, number>>;
+  /** Id beat cerita wilayah ini yang sudah ditaruh di papan; tiap beat hanya muncul sekali. */
+  readonly beats: readonly string[];
+  /** Akhir cerita yang dicapai (`EndingDef.id`), atau `null` kalau run belum berakhir atau berakhir tanpa akhir khusus. */
+  readonly ending: string | null;
   /**
    * Perk yang sedang ditawarkan sesudah naik level. Selama terisi, satu-satunya
    * action yang sah adalah memilih salah satunya.

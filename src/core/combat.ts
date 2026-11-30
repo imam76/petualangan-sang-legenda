@@ -340,7 +340,7 @@ export function addXp(
 /**
  * Beri hero sebuah item. Item habis pakai masuk inventory; jimat masuk daftar
  * jimat; equipment langsung dipasang kalau slotnya kosong, kalau tidak masuk
- * tas. Kalau tempatnya penuh, item terbuang.
+ * tas. Kalau tempatnya penuh, item terbuang, kecuali benda cerita yang selalu muat.
  */
 export function grantItem(
   state: MutableState,
@@ -370,12 +370,18 @@ export function grantItem(
     } else {
       events.push({ type: 'itemDiscarded', itemId });
     }
-  } else if (hero.items.length < RELIC_LIMIT) {
+  } else if (item.keepsake === true || relicCount(hero, content) < RELIC_LIMIT) {
+    // Benda cerita tidak memakan slot jimat, jadi pemberian cerita tidak pernah terbuang.
     hero.items.push(itemId);
     events.push({ type: 'itemGained', itemId });
   } else {
     events.push({ type: 'itemDiscarded', itemId });
   }
+}
+
+/** Jumlah jimat yang memakan slot: benda cerita (`keepsake`) tidak dihitung. */
+export function relicCount(hero: Pick<HeroState, 'items'>, content: ContentIndex): number {
+  return hero.items.filter((id) => content.item(id).keepsake !== true).length;
 }
 
 // Status

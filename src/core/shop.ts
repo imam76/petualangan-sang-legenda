@@ -3,12 +3,12 @@ import { grantItem, HERO_REF, healCombatant, type MutableState, spendCoins } fro
 import type { ContentIndex } from './content';
 import { cloneAsDraft } from './draft';
 import { advanceBoard } from './flow';
-import { heroStat } from './hero';
+import { type HeroGear, heroStat } from './hero';
 import { cursedCarried, hasRoomFor, removeCarried } from './inventory';
 import { createRng } from './rng';
 import { RARITY_WEIGHTS } from './rules';
 import { sampleWeighted } from './sampling';
-import type { GameState, HeroState } from './state';
+import type { GameState } from './state';
 
 /**
  * Toko pedagang (#23). Memilih kartu pedagang membuka toko (`phase` `shop`);
@@ -20,11 +20,7 @@ import type { GameState, HeroState } from './state';
  * Harga setelah potongan Karisma. Harga dasar 0 tetap 0; selain itu tidak
  * pernah di bawah 1 koin.
  */
-export function discountedPrice(
-  hero: Pick<HeroState, 'items' | 'equipment' | 'perks' | 'stats' | 'skills'>,
-  content: ContentIndex,
-  basePrice: number,
-): number {
+export function discountedPrice(hero: HeroGear, content: ContentIndex, basePrice: number): number {
   if (basePrice <= 0) return 0;
   const { charismaDiscountPercent, maxDiscountPercent } = content.db.shop;
   const discount = Math.min(
@@ -187,7 +183,7 @@ export function performShopAction(
       state.shop = null;
       state.phase = 'exploring';
       events.push({ type: 'shopClosed' });
-      advanceBoard(state, column, events);
+      advanceBoard(state, content, column, events);
       return;
     }
   }

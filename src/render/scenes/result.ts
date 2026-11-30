@@ -16,21 +16,27 @@ export function createResultScene(context: SceneContext): Scene {
   const centerX = DESIGN_WIDTH / 2;
   const won = state.outcome === 'won';
 
-  const heading = createLabel(won ? 'Menang!' : 'Kalah', {
-    size: 130,
+  // Run yang ditutup cerita menampilkan akhir ceritanya, bukan sekadar "Menang".
+  const ending = won && state.ending !== null ? session.content.ending(state.ending) : null;
+  const heading = createLabel(ending ? ending.name : won ? 'Menang!' : 'Kalah', {
+    size: ending ? 104 : 130,
     bold: true,
     color: won ? COLORS.success : COLORS.danger,
   });
-  heading.position.set(centerX, 200);
+  if (heading.width > DESIGN_WIDTH - 200) heading.scale.set((DESIGN_WIDTH - 200) / heading.width);
+  heading.position.set(centerX, 190);
 
-  const atBoss = state.depth >= region.length;
-  const lostWhere = atBoss
-    ? `Hero tumbang di hadapan boss ${region.name}.`
+  const atEnd = state.depth >= region.length;
+  const endsWithBoss = session.content.card(region.finalCardId).kind === 'monster';
+  const lostWhere = atEnd
+    ? endsWithBoss
+      ? `Hero tumbang di hadapan boss ${region.name}.`
+      : `Hero tumbang di ujung ${region.name}.`
     : `Hero tumbang di ${region.name}, baris ${state.depth + 1} dari ${region.length}.`;
-  const subtitle = createLabel(won ? `${region.name} berhasil dilewati.` : lostWhere, {
-    size: 44,
-    color: COLORS.textMuted,
-  });
+  const subtitle = createLabel(
+    ending ? ending.description : won ? `${region.name} berhasil dilewati.` : lostWhere,
+    { size: ending ? 38 : 44, color: COLORS.textMuted, wrapWidth: 1500 },
+  );
   subtitle.position.set(centerX, 320);
 
   const summaryLines = [

@@ -6,7 +6,7 @@ import {
   type HeroStart,
   parseSave,
 } from './core';
-import { heroStart, loadContent } from './data';
+import { heroStart } from './data';
 import { LocalStorageSaveStore, loadHeroDraft, storeHeroDraft } from './platform/save-store';
 import { createGameApp } from './render/app';
 import { initAssets, loadAudio, loadBundle } from './render/assets';
@@ -19,6 +19,7 @@ import { createPlaceholderScene } from './render/scenes/placeholder';
 import { createResultScene } from './render/scenes/result';
 import { createRunScene } from './render/scenes/run';
 import { createTitleScene } from './render/scenes/title';
+import { loadGameContent } from './story';
 
 const SEED_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const MAX_SEED_LENGTH = 32;
@@ -47,7 +48,7 @@ function showFatalError(error: unknown): void {
 
 async function start(): Promise<void> {
   // Melempar error berisi daftar masalah kalau data konten tidak sah.
-  const content = loadContent();
+  const content = loadGameContent();
   const firstRegion = content.db.regions[0];
   if (!firstRegion) throw new Error('Konten tidak punya wilayah');
 

@@ -11,7 +11,29 @@ import type { HeroState, HeroStats } from './state';
  */
 
 /** Bagian `HeroState` yang dibaca di sini. Versi `Draft` juga memenuhinya. */
-export type HeroGear = Pick<HeroState, 'items' | 'equipment' | 'perks' | 'stats' | 'skills'>;
+export type HeroGear = Pick<
+  HeroState,
+  'items' | 'equipment' | 'perks' | 'stats' | 'skills' | 'level' | 'classId' | 'backgroundId'
+>;
+
+/**
+ * Apakah kemampuan pasif `passive` sedang berlaku untuk hero ini. Tanpa
+ * `activeWhen` selalu berlaku; dengan `activeWhen`, pemiliknya "tertidur" sampai
+ * syaratnya terpenuhi (misalnya level 5). Hanya syarat tentang hero sendiri yang
+ * dibaca; `validateContent` menolak syarat lain di `activeWhen`.
+ */
+export function passiveAwake(
+  hero: Pick<HeroState, 'level' | 'classId' | 'backgroundId'>,
+  passive: PassiveDef,
+): boolean {
+  const when = passive.activeWhen;
+  if (when === undefined) return true;
+  if (when.minLevel !== undefined && hero.level < when.minLevel) return false;
+  if (when.maxLevel !== undefined && hero.level > when.maxLevel) return false;
+  if (when.classId !== undefined && hero.classId !== when.classId) return false;
+  if (when.backgroundId !== undefined && hero.backgroundId !== when.backgroundId) return false;
+  return true;
+}
 
 /** Id equipment yang sedang terpasang, urut: senjata, zirah, aksesori. */
 export function equippedIds(hero: Pick<HeroState, 'equipment'>): string[] {
@@ -30,12 +52,13 @@ export function activeItemIds(hero: Pick<HeroState, 'items' | 'equipment'>): str
   return [...hero.items, ...equippedIds(hero)];
 }
 
-/** Semua pemilik kemampuan pasif yang sedang berlaku: item aktif, lalu perk. */
+/** Semua pemilik kemampuan pasif yang sedang berlaku: item aktif, lalu perk. Yang tertidur tidak ikut. */
 function activePassives(hero: HeroGear, content: ContentIndex): PassiveDef[] {
-  return [
+  const owned: PassiveDef[] = [
     ...activeItemIds(hero).map((id) => content.item(id)),
     ...hero.perks.map((id) => content.perk(id)),
   ];
+  return owned.filter((passive) => passiveAwake(hero, passive));
 }
 
 /** Tambahan `stat` dari semua item aktif dan perk. Boleh negatif. */

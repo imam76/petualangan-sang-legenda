@@ -10,9 +10,10 @@ import {
 } from '../core';
 import { cloneAsDraft } from '../core/draft';
 import { createRng } from '../core/rng';
-import { heroStart, loadContent } from './index';
+import { loadGameContent } from '../story';
+import { heroStart } from './index';
 
-const content = loadContent();
+const content = loadGameContent();
 const [firstRegion] = content.db.regions;
 if (!firstRegion) throw new Error('Konten tanpa wilayah');
 
@@ -167,7 +168,7 @@ describe('boss Penjaga Gerbang (#15)', () => {
     const state: GameState = {
       ...base,
       hero: { ...base.hero, hp: 999, maxHp: 999 },
-      board: { rows: [[null, 'boss_penjaga_gerbang', null]], deck: [] },
+      board: { rows: [[null, 'boss_penjaga_gerbang', null]], deck: [], storyRow: null },
     };
     let current = must(state, { type: 'pickCard', column: 1 }).state;
     expect(current.battle?.reinforcements).toEqual([]);

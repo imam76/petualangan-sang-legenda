@@ -1,5 +1,5 @@
 import { Container, Graphics, type Text } from 'pixi.js';
-import type { ContentIndex, GameState } from '../../core';
+import { actAt, type ContentIndex, type GameState, type RegionDef } from '../../core';
 import type { Animator } from '../animator';
 import { PortraitView } from '../portrait';
 import { CARD_COLORS, COLORS } from '../theme';
@@ -21,12 +21,17 @@ const TONE_COLORS: Record<FeedbackTone, number> = {
 
 export type HudStat = 'hp' | 'shield' | 'coins';
 
-/** Panel kiri: nama wilayah, kemajuan menuju boss, hero (nama, level, HP, Perisai, koin, XP), catatan, tombol tas, dan seed. */
+/**
+ * Panel kiri: nama wilayah, babak dan kemajuan menuju kartu penutup, hero (nama,
+ * level, HP, Perisai, koin, XP), catatan, tombol tas, dan seed.
+ */
 export class Hud {
   readonly view = new Container();
 
   readonly #content: ContentIndex;
-  readonly #regionLength: number;
+  readonly #region: RegionDef;
+  /** Wilayah ini ditutup boss; kalau tidak, penutupnya kartu cerita. */
+  readonly #endsWithBoss: boolean;
   readonly #nameText: Text;
   readonly #portrait = new PortraitView(62);
   readonly #xpFill = new Graphics();
@@ -42,15 +47,15 @@ export class Hud {
 
   constructor(
     content: ContentIndex,
-    regionName: string,
-    regionLength: number,
+    regionDef: RegionDef,
     seed: string,
     handlers: { onBag: () => void },
   ) {
     this.#content = content;
-    this.#regionLength = regionLength;
+    this.#region = regionDef;
+    this.#endsWithBoss = content.card(regionDef.finalCardId).kind === 'monster';
 
-    const region = createLabel(regionName, {
+    const region = createLabel(regionDef.name, {
       size: 56,
       bold: true,
       color: COLORS.gold,
@@ -63,8 +68,9 @@ export class Hud {
 
     const { x: px, y: py, width: pw, height: ph } = PROGRESS_BAR;
     const progressTrack = new Graphics().roundRect(px, py, pw, ph, ph / 2).fill(COLORS.panel);
-    // Tanda boss di ujung batang kemajuan.
-    const bossMark = drawIcon('boss', CARD_COLORS.boss.icon, COLORS.letterbox);
+    // Tanda kartu penutup di ujung batang kemajuan: boss, atau cerita penutup.
+    const finalLook = this.#endsWithBoss ? 'boss' : 'event';
+    const bossMark = drawIcon(finalLook, CARD_COLORS[finalLook].icon, COLORS.letterbox);
     bossMark.scale.set(0.34);
     bossMark.position.set(px + pw + 34, py + 2);
 
@@ -153,12 +159,17 @@ export class Hud {
 
   /** Samakan semua angka dengan state. */
   sync(state: GameState): void {
-    const atBoss = state.depth >= this.#regionLength;
-    this.#progressText.text = atBoss
-      ? 'Boss menanti'
-      : `Baris ${state.depth + 1} dari ${this.#regionLength}`;
+    const length = this.#region.length;
+    const atEnd = state.depth >= length;
+    const act = actAt(this.#region, state.depth);
+    const where = atEnd
+      ? this.#endsWithBoss
+        ? 'Boss menanti'
+        : 'Ujung perjalanan'
+      : `Baris ${state.depth + 1} dari ${length}`;
+    this.#progressText.text = act ? `${where}  ·  ${act.name}` : where;
     const { x: px, y: py, width: pw, height: ph } = PROGRESS_BAR;
-    const progress = Math.min(1, state.depth / this.#regionLength);
+    const progress = Math.min(1, state.depth / length);
     this.#progressFill.clear();
     if (progress > 0) {
       this.#progressFill

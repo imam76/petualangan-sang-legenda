@@ -9,7 +9,8 @@ export type CardLook =
   | 'shield'
   | 'coin'
   | 'merchant'
-  | 'treasure';
+  | 'treasure'
+  | 'event';
 
 export interface CardText {
   readonly look: CardLook;
@@ -29,6 +30,7 @@ const KIND_LABELS: Record<CardLook, string> = {
   coin: 'KOIN',
   merchant: 'PEDAGANG',
   treasure: 'PETI',
+  event: 'CERITA',
 };
 
 /** Tulisan yang tampil di sebuah kartu papan. */
@@ -82,6 +84,13 @@ export function describeCard(card: CardDef, content: ContentIndex): CardText {
         value: cursed ? 'Terkutuk!' : 'Item acak',
       };
     }
+    case 'event':
+      return {
+        look: 'event',
+        kindLabel: KIND_LABELS.event,
+        name: card.name,
+        value: 'Buka cerita',
+      };
   }
 }
 
@@ -176,4 +185,54 @@ export function describeStep(
     }
   }
   return null;
+}
+
+/**
+ * Yang didapat dan hilang dari hero selama satu langkah cerita, sebagai potongan
+ * pendek seperti `+4 Perisai` atau `Mendapat Cincin Nenek`. Dipakai panel event
+ * supaya akibat sebuah pilihan langsung terlihat. Daftar kosong berarti tidak ada
+ * yang berubah.
+ */
+export function describeStoryEffects(
+  events: readonly GameEvent[],
+  content: ContentIndex,
+): string[] {
+  const parts: string[] = [];
+  for (const event of events) {
+    switch (event.type) {
+      case 'itemGained':
+        parts.push(`Mendapat ${content.item(event.itemId).name}`);
+        break;
+      case 'itemDiscarded':
+        parts.push(`${content.item(event.itemId).name} tidak muat dan terbuang`);
+        break;
+      case 'itemRemoved':
+        if (event.reason === 'story') {
+          parts.push(`Menyerahkan ${content.item(event.itemId).name}`);
+        }
+        break;
+      case 'coinsGained':
+        parts.push(`+${event.amount} koin`);
+        break;
+      case 'coinsSpent':
+        parts.push(`-${event.amount} koin`);
+        break;
+      case 'heroHealed':
+        if (event.amount > 0) parts.push(`+${event.amount} HP`);
+        break;
+      case 'heroDamaged':
+        if (event.amount - event.absorbed > 0) parts.push(`-${event.amount - event.absorbed} HP`);
+        break;
+      case 'shieldGained':
+        parts.push(`+${event.amount} Perisai`);
+        break;
+      case 'xpGained':
+        parts.push(`+${event.amount} XP`);
+        break;
+      case 'levelUp':
+        parts.push(`Naik ke level ${event.level}!`);
+        break;
+    }
+  }
+  return parts;
 }

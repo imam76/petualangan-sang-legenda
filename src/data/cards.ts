@@ -1,8 +1,11 @@
 import type { CardDef } from '../core/content';
 
-/** Kartu papan contoh. Nama dan angka masih sementara sampai konten wilayah 1 (#34). */
+/**
+ * Kartu papan. Angka kartu biasa masih sementara sampai konten wilayah 1 (#34).
+ * Kartu boss Penjaga Gerbang tidak dipakai prolog; ia disimpan untuk bab berikutnya.
+ */
 export const cards: readonly CardDef[] = [
-  { id: 'monster_tikus_gua', name: 'Tikus Gua', kind: 'monster', monsterId: 'tikus_gua' },
+  { id: 'monster_tikus_gua', name: 'Tikus Hutan', kind: 'monster', monsterId: 'tikus_gua' },
   {
     id: 'monster_serigala_hutan',
     name: 'Serigala Hutan',
@@ -56,4 +59,21 @@ export const cards: readonly CardDef[] = [
     kind: 'treasure',
     loot: ['cincin_serakah', 'topeng_darah', 'jubah_terkutuk'],
   },
+
+  // Kartu cerita prolog (docs/cerita.md). Tempat munculnya diatur alur wilayah di `regions.ts`.
+  { id: 'cerita_mimpi_besar', name: 'Mimpi Besar', kind: 'event', storyId: 'mimpi_besar' },
+  {
+    id: 'cerita_nenek_tersesat',
+    name: 'Nenek di Tepi Jalan',
+    kind: 'event',
+    storyId: 'nenek_tersesat',
+  },
+  { id: 'cerita_rumah_nenek', name: 'Rumah Nenek', kind: 'event', storyId: 'rumah_nenek' },
+  {
+    id: 'cerita_cincin_terjaga',
+    name: 'Cincin yang Terjaga',
+    kind: 'event',
+    storyId: 'cincin_terjaga',
+  },
+  { id: 'cerita_pulang', name: 'Jalan Pulang', kind: 'event', storyId: 'pulang' },
 ];

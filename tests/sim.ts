@@ -3,6 +3,7 @@ import {
   applyAction,
   type ContentIndex,
   createGame,
+  describeChoice,
   diceRange,
   type GameEvent,
   type GameState,
@@ -88,6 +89,9 @@ function scoreCard(state: GameState, content: ContentIndex, column: number): num
       return state.hero.coins >= 15 ? 4 : 1;
     case 'treasure':
       return 3.5;
+    case 'event':
+      // Cerita tidak pernah merugikan dengan pasti, dan sering memberi sesuatu.
+      return 4;
     case 'monster': {
       const preview = previewBattle(state, content, column);
       if (!preview) return Number.NEGATIVE_INFINITY;
@@ -254,10 +258,25 @@ function chooseBattleAction(state: GameState, content: ContentIndex): Action {
   return has((action) => action.type === 'endTurn') ?? (legal[0] as Action);
 }
 
+/**
+ * Kartu event: bot mengambil pilihan pertama yang terbuka dan tidak memulai battle,
+ * seperti pemain yang berhati-hati; kalau hanya ada pilihan bertarung, ia bertarung.
+ */
+function chooseEventAction(state: GameState, content: ContentIndex): Action {
+  const legal = legalActions(state, content);
+  const peaceful = legal.find((action) => {
+    if (action.type !== 'chooseEvent') return action.type === 'leaveEvent';
+    const choice = state.event?.choices.find((one) => one.index === action.index);
+    return choice !== undefined && describeChoice(state, content, choice).battle === null;
+  });
+  return peaceful ?? (legal[0] as Action);
+}
+
 export function chooseAction(state: GameState, content: ContentIndex): Action {
   if (state.perkOffer !== null) return choosePerkAction(state, content);
   if (state.phase === 'battle') return chooseBattleAction(state, content);
   if (state.phase === 'shop') return chooseShopAction(state, content);
+  if (state.phase === 'event') return chooseEventAction(state, content);
   return chooseBoardAction(state, content);
 }
 

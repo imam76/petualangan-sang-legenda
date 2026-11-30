@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { applyAction, createGame, type GameState, parseSave, serializeSave } from '../src/core';
-import { heroStart, loadContent } from '../src/data';
+import { heroStart } from '../src/data';
+import { loadGameContent } from '../src/story';
 import { chooseAction } from './sim';
 
 /**
@@ -8,7 +9,7 @@ import { chooseAction } from './sim';
  * dimainkan dari level 1 sampai selesai. Tiap langkahnya juga disimpan dan
  * dimuat ulang, karena save harus memuat state di titik mana pun.
  */
-const content = loadContent();
+const content = loadGameContent();
 const [region] = content.db.regions;
 if (!region) throw new Error('Konten tanpa wilayah');
 

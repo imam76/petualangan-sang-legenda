@@ -4,6 +4,7 @@ import { cloneAsDraft, type Draft } from './draft';
 import { applyAction } from './engine';
 import { createRng } from './rng';
 import type { BoardRow, GameState, HeroState } from './state';
+import type { StoryRunner } from './story';
 import { fixtureDb, stateWith } from './test-fixtures';
 
 /**
@@ -36,6 +37,12 @@ export interface DbExtras {
   readonly backgrounds?: ContentDb['backgrounds'];
   readonly progression?: ContentDb['progression'];
   readonly shop?: ContentDb['shop'];
+  readonly stories?: ContentDb['stories'];
+  readonly endings?: ContentDb['endings'];
+  /** Wilayah tambahan, misalnya yang punya babak atau alur cerita. */
+  readonly regions?: ContentDb['regions'];
+  /** Penjalan naskah; test cerita memakai `fakeRunner` dari `story-kit.ts`. */
+  readonly storyRunner?: StoryRunner;
 }
 
 /** Konten fixture ditambah `extras`; tiap monster tambahan otomatis punya kartu `m_<id>`. */
@@ -62,8 +69,11 @@ export function makeContent(extras: DbExtras = {}): ContentIndex {
     backgrounds: [...fixtureDb.backgrounds, ...(extras.backgrounds ?? [])],
     progression: extras.progression ?? fixtureDb.progression,
     shop: extras.shop ?? fixtureDb.shop,
+    stories: [...fixtureDb.stories, ...(extras.stories ?? [])],
+    endings: [...fixtureDb.endings, ...(extras.endings ?? [])],
+    regions: [...fixtureDb.regions, ...(extras.regions ?? [])],
   };
-  return indexContent(db);
+  return indexContent(db, extras.storyRunner ?? null);
 }
 
 export function mustApply(state: GameState, action: Action, content: ContentIndex) {

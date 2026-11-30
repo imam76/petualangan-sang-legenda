@@ -1,17 +1,20 @@
-import { Container } from 'pixi.js';
+import { Container, Graphics } from 'pixi.js';
 import {
   type Action,
   type ActionResult,
+  actAt,
   CENTER_COLUMN,
   type GameEvent,
   type GameState,
   isQuickWin,
   previewBattle,
+  VISIBLE_ROWS,
 } from '../../core';
 import { Animator, easeInOutCubic } from '../animator';
 import { BattlePreviewPanel } from '../board/battle-preview';
 import { CardView } from '../board/card-view';
 import { describeStep, type FeedbackTone } from '../board/describe';
+import { EventPanel } from '../board/event-panel';
 import { HeroCardView } from '../board/hero-card';
 import { HeroDrag } from '../board/hero-drag';
 import { Hud } from '../board/hud';
@@ -19,9 +22,10 @@ import { InventoryPanel } from '../board/inventory-panel';
 import { PerkPanel } from '../board/perk-panel';
 import { ShopPanel } from '../board/shop-panel';
 import { destroyView } from '../destroy';
+import { DESIGN_HEIGHT, DESIGN_WIDTH } from '../layout';
 import type { Scene } from '../scene';
-import { COLORS } from '../theme';
-import { createBackdrop, createLabel } from '../ui';
+import { COLORS, MOOD_COLORS, MOOD_FALLBACK } from '../theme';
+import { createLabel } from '../ui';
 import type { SceneContext } from './context';
 
 /**
@@ -86,9 +90,29 @@ export function createRunScene(context: SceneContext): Scene {
   /** Panel yang menutupi papan: perk, toko, dan tas. */
   const panelLayer = new Container();
   const animator = new Animator();
-  const hud = new Hud(content, region.name, region.length, session.state.seed, {
+  const hud = new Hud(content, region, session.state.seed, {
     onBag: () => openInventory(),
   });
+
+  // Suasana babak: latar papan dan selubung tipis di atas kartu berganti saat babak berganti.
+  const backdrop = new Graphics();
+  const veil = new Graphics();
+  let mood: string | null = null;
+  const applyMood = (state: GameState) => {
+    const wanted = actAt(region, state.depth)?.mood ?? MOOD_FALLBACK;
+    if (wanted === mood) return;
+    mood = wanted;
+    const colors = MOOD_COLORS[wanted] ?? MOOD_COLORS[MOOD_FALLBACK];
+    if (!colors) return;
+    backdrop.clear().rect(0, 0, DESIGN_WIDTH, DESIGN_HEIGHT).fill(colors.backdrop);
+    veil.clear();
+    if (colors.veilAlpha > 0) {
+      veil.rect(0, 0, DESIGN_WIDTH, DESIGN_HEIGHT).fill({
+        color: colors.veil,
+        alpha: colors.veilAlpha,
+      });
+    }
+  };
 
   // Label memudahkan mencari bagian scene di PixiJS DevTools.
   cardLayer.label = 'cards';
@@ -105,9 +129,14 @@ export function createRunScene(context: SceneContext): Scene {
   let previewPanel: BattlePreviewPanel | null = null;
   let perkPanel: PerkPanel | null = null;
   let shopPanel: ShopPanel | null = null;
+  let eventPanel: EventPanel | null = null;
   let inventoryPanel: InventoryPanel | null = null;
   const overlayOpen = () =>
-    previewPanel !== null || perkPanel !== null || shopPanel !== null || inventoryPanel !== null;
+    previewPanel !== null ||
+    perkPanel !== null ||
+    shopPanel !== null ||
+    eventPanel !== null ||
+    inventoryPanel !== null;
 
   /** Kirim action dari panel, dan kembalikan hasilnya supaya panel bisa menampilkan alasan penolakan. */
   const dispatchFromPanel = (action: Action): ActionResult => session.dispatch(action);
@@ -209,10 +238,16 @@ export function createRunScene(context: SceneContext): Scene {
       return card;
     });
 
+  /**
+   * Baris yang terlihat. Selama baris cerita sisipan ada di depan, papan memuat
+   * satu baris lebih banyak; baris terjauhnya menunggu di luar pandangan.
+   */
+  const visibleRows = (state: GameState) => state.board.rows.slice(0, VISIBLE_ROWS);
+
   /** Bangun ulang seluruh papan dari state. */
   const rebuild = (state: GameState) => {
     for (const card of rows.flat()) if (card) destroyView(card.view);
-    rows = state.board.rows.map((row, rowIndex) =>
+    rows = visibleRows(state).map((row, rowIndex) =>
       createRow(row, ROW_SLOTS[rowIndex] ?? ROW_SLOTS[2]),
     );
     hero.position.set(columnX(state.hero.column), HERO_Y);
@@ -239,7 +274,7 @@ export function createRunScene(context: SceneContext): Scene {
 
   const matchesState = (state: GameState) =>
     JSON.stringify(rows.map((row) => row.map((card) => card?.cardId ?? null))) ===
-    JSON.stringify(state.board.rows);
+    JSON.stringify(visibleRows(state));
 
   const showPopup = (text: string, tone: FeedbackTone, x: number, y: number) => {
     const popup = createLabel(text, { size: 54, bold: true, color: POPUP_COLORS[tone] });
@@ -273,13 +308,19 @@ export function createRunScene(context: SceneContext): Scene {
     inventoryPanel.destroy();
     inventoryPanel = null;
   };
+  const closeEventPanel = () => {
+    if (!eventPanel) return;
+    panelLayer.removeChild(eventPanel.view);
+    eventPanel.destroy();
+    eventPanel = null;
+  };
 
   const choosePerk = (perkId: string) => {
     if (!animating && !destroyed) session.dispatch({ type: 'choosePerk', perkId });
   };
 
   const openInventory = (): void => {
-    if (inventoryPanel || animating || destroyed || previewPanel || perkPanel) return;
+    if (inventoryPanel || animating || destroyed || previewPanel || perkPanel || eventPanel) return;
     inventoryPanel = new InventoryPanel(content, {
       dispatch: dispatchFromPanel,
       onClose: closeInventory,
@@ -326,6 +367,46 @@ export function createRunScene(context: SceneContext): Scene {
     } else {
       closeShopPanel();
     }
+
+    // Kartu event: panel cerita terbuka selama event berjalan (juga sepulang dari battle yang dimulainya).
+    if (state.phase === 'event' && state.event) {
+      if (eventPanel === null) {
+        closeInventory();
+        const card = content.card(state.board.rows[0]?.[state.event.column] ?? '');
+        eventPanel = new EventPanel(content, card.name, { dispatch: dispatchFromPanel });
+        panelLayer.addChild(eventPanel.view);
+        eventPanel.sync(state);
+      }
+    } else {
+      closeEventPanel();
+    }
+  };
+
+  /** Satu langkah di dalam kartu event: teks baru tampil, atau cerita beralih ke battle atau berakhir. */
+  const playEventStep = async (state: GameState, events: readonly GameEvent[]) => {
+    hud.sync(state);
+    heroCard.sync(state.hero);
+    for (const event of events) {
+      if (event.type === 'heroDamaged' || event.type === 'heroHealed') hud.bump('hp', animator);
+      if (event.type === 'shieldGained') hud.bump('shield', animator);
+      if (event.type === 'coinsGained' || event.type === 'coinsSpent') hud.bump('coins', animator);
+    }
+    // Pilihan yang berujung battle: papan menunggu, dan cerita berlanjut sepulang dari battle.
+    if (events.some((event) => event.type === 'battleStarted')) {
+      animating = true;
+      await animator.wait(220);
+      if (!destroyed) context.goTo('battle');
+      return;
+    }
+    // Hero tumbang di tengah cerita.
+    if (events.some((event) => event.type === 'runEnded')) {
+      animating = true;
+      eventPanel?.sync(state, events);
+      await animator.wait(900);
+      if (!destroyed) context.goTo('result');
+      return;
+    }
+    eventPanel?.sync(state, events);
   };
 
   /** Teks singkat tentang apa yang baru terjadi di panel, dari event. */
@@ -372,6 +453,8 @@ export function createRunScene(context: SceneContext): Scene {
   const playStep = async (state: GameState, events: readonly GameEvent[]) => {
     animating = true;
     drag.cancel();
+    // Event yang baru ditutup: panelnya hilang dulu, baru papan bergerak.
+    if (state.phase !== 'event') closeEventPanel();
     for (const card of rows.flat()) card?.setMode('upcoming');
 
     // Kartu hero yang dilepas dari seretan sudah berada di atas kartu tujuan: ia langsung
@@ -410,8 +493,28 @@ export function createRunScene(context: SceneContext): Scene {
       return;
     }
 
+    // Kartu event membuka cerita; papan menunggu sampai event ditutup.
+    if (events.some((event) => event.type === 'eventStarted')) {
+      hud.sync(state);
+      heroCard.sync(state.hero);
+      if (state.phase === 'ended') {
+        // Cerita yang langsung menumbangkan hero: tidak ada panel untuk dibuka.
+        await animator.wait(800);
+        if (!destroyed) context.goTo('result');
+        return;
+      }
+      hud.setLog('Sebuah cerita terbuka.', 'neutral');
+      animating = false;
+      refreshModes();
+      syncPanels(state);
+      // Halaman pertama bisa langsung memberi atau mengambil sesuatu; tampilkan bersama teksnya.
+      eventPanel?.sync(state, events);
+      return;
+    }
+
     hud.sync(state);
     heroCard.sync(state.hero);
+    applyMood(state);
     const feedback = describeStep(events, content);
     if (feedback) {
       hud.setLog(feedback.log, feedback.tone);
@@ -456,11 +559,13 @@ export function createRunScene(context: SceneContext): Scene {
     ]);
     if (destroyed) return;
     for (const card of leaving) destroyView(card.view);
+    // Baris terdepan sudah tidak punya tampilan, juga kalau papan tidak maju (run yang ditutup cerita).
+    rows.shift();
 
     // Baris lain turun dan baris baru masuk dari belakang.
     const advanced = events.find((event) => event.type === 'boardAdvanced');
+    const story = events.find((event) => event.type === 'storyRowPlaced');
     if (advanced?.type === 'boardAdvanced') {
-      rows.shift();
       const moves: Promise<void>[] = [];
       rows.forEach((row, rowIndex) => {
         const slot = ROW_SLOTS[rowIndex] ?? ROW_SLOTS[2];
@@ -468,9 +573,13 @@ export function createRunScene(context: SceneContext): Scene {
           if (card) moves.push(moveTo(card, slot, column, 230));
         });
       });
-      if (advanced.drawn) {
+      // Baris biasa yang seharusnya terlihat sesudah langkah ini. Yang belum punya tampilan
+      // masuk dari belakang: baris yang baru ditarik, atau baris yang tadi menunggu di luar pandangan.
+      const normal = (story ? state.board.rows.slice(1) : state.board.rows).slice(0, VISIBLE_ROWS);
+      const incoming = normal[rows.length];
+      if (incoming) {
         const slot = ROW_SLOTS[rows.length] ?? ROW_SLOTS[2];
-        const entering = createRow(advanced.drawn, ENTRY_SLOT);
+        const entering = createRow(incoming, ENTRY_SLOT);
         // Kartu baru berada di belakang kartu lain selama masuk.
         for (const card of entering) if (card) cardLayer.addChildAt(card.view, 0);
         rows.push(entering);
@@ -480,6 +589,35 @@ export function createRunScene(context: SceneContext): Scene {
       }
       await Promise.all(moves);
       if (destroyed) return;
+    }
+
+    // Beat cerita utama: kartunya muncul di depan, dan baris biasa mundur satu langkah.
+    if (story?.type === 'storyRowPlaced') {
+      const moves: Promise<void>[] = [];
+      const hidden = rows.length >= VISIBLE_ROWS ? rows.pop() : undefined;
+      for (const card of hidden ?? []) {
+        if (card) {
+          moves.push(animator.to(card.view, { alpha: 0 }, 200).then(() => destroyView(card.view)));
+        }
+      }
+      rows.forEach((row, rowIndex) => {
+        const slot = ROW_SLOTS[rowIndex + 1] ?? ROW_SLOTS[2];
+        row.forEach((card, column) => {
+          if (card) moves.push(moveTo(card, slot, column, 260));
+        });
+      });
+      const arriving = createRow(state.board.rows[0] ?? [], {
+        y: ROW_SLOTS[0].y + 70,
+        scale: 0.9,
+        alpha: 0,
+      });
+      rows.unshift(arriving);
+      arriving.forEach((card, column) => {
+        if (card) moves.push(moveTo(card, ROW_SLOTS[0], column, 320));
+      });
+      await Promise.all(moves);
+      if (destroyed) return;
+      hud.setLog(`Ada yang menanti di depan: ${content.card(story.cardId).name}.`, 'neutral');
     }
 
     if (outcome?.type === 'runEnded') {
@@ -522,6 +660,7 @@ export function createRunScene(context: SceneContext): Scene {
 
   rebuild(session.state);
   hud.sync(session.state);
+  applyMood(session.state);
   refreshModes();
   // Hasil battle yang baru selesai tampil sebagai catatan pertama di HUD.
   const note = context.takeNote();
@@ -532,6 +671,10 @@ export function createRunScene(context: SceneContext): Scene {
       else closePreview();
     } else if (perkPanel && /^[1-9]$/.test(event.key)) {
       perkPanel.chooseByIndex(Number(event.key) - 1, choosePerk);
+    } else if (eventPanel && !animating && /^[1-9]$/.test(event.key)) {
+      eventPanel.chooseByOrder(Number(event.key) - 1);
+    } else if (eventPanel && !animating && (event.key === 'Enter' || event.key === ' ')) {
+      eventPanel.proceed();
     } else if (event.key === 'i' || event.key === 'I') {
       if (inventoryPanel) closeInventory();
       else openInventory();
@@ -540,12 +683,18 @@ export function createRunScene(context: SceneContext): Scene {
   window.addEventListener('keydown', onKey);
 
   const unsubscribe = session.subscribe((state, events, action) => {
-    // Memilih kartu dan meninggalkan toko menggeser papan; yang lain hanya menyegarkan tampilan.
-    if (action.type === 'pickCard' || action.type === 'leaveShop') void playStep(state, events);
-    else manage(state, events);
+    // Memilih kartu, meninggalkan toko, dan menutup event menggeser papan; pilihan di dalam
+    // event menjalankan ceritanya; yang lain hanya menyegarkan tampilan.
+    if (action.type === 'pickCard' || action.type === 'leaveShop' || action.type === 'leaveEvent') {
+      void playStep(state, events);
+    } else if (action.type === 'chooseEvent') {
+      void playEventStep(state, events);
+    } else {
+      manage(state, events);
+    }
   });
 
-  view.addChild(createBackdrop(0x16212b), hud.view, cardLayer, hero, popupLayer, panelLayer);
+  view.addChild(backdrop, hud.view, cardLayer, veil, hero, popupLayer, panelLayer);
   // Tawaran perk dan toko yang menunggu (misalnya sesudah battle, atau run yang dimuat dari save).
   syncPanels(session.state);
 
@@ -554,6 +703,7 @@ export function createRunScene(context: SceneContext): Scene {
     update(deltaMs) {
       animator.update(deltaMs);
       for (const card of rows.flat()) card?.update(deltaMs);
+      eventPanel?.update(deltaMs);
     },
     destroy() {
       destroyed = true;
@@ -563,6 +713,7 @@ export function createRunScene(context: SceneContext): Scene {
       window.removeEventListener('keydown', onKey);
       closePerkPanel();
       closeShopPanel();
+      closeEventPanel();
       closeInventory();
       animator.clear();
     },

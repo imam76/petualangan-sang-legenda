@@ -21,7 +21,24 @@ export const CARD_COLORS = {
   coin: { base: 0x4d3f17, band: 0x80691f, icon: 0xf7e2a0 },
   merchant: { base: 0x143b40, band: 0x23707a, icon: 0xa8ece8 },
   treasure: { base: 0x3f2a18, band: 0x9a5b2a, icon: 0xf5c08a },
+  event: { base: 0x2f2a4d, band: 0x5b4fa0, icon: 0xe6dcff },
 } as const;
+
+/**
+ * Suasana babak wilayah (`ActDef.mood`): warna latar papan dan selubung tipis di
+ * atas kartu. Satu papan yang sama terasa berbeda saat senja tanpa aset baru.
+ * Suasana yang tidak tercantum memakai `MOOD_FALLBACK`.
+ */
+export const MOOD_COLORS: Record<
+  string,
+  { readonly backdrop: number; readonly veil: number; readonly veilAlpha: number }
+> = {
+  siang: { backdrop: 0x16212b, veil: 0x000000, veilAlpha: 0 },
+  pagi: { backdrop: 0x1a2a2e, veil: 0xfff2c2, veilAlpha: 0.05 },
+  senja: { backdrop: 0x2c1a22, veil: 0xff7a3d, veilAlpha: 0.13 },
+  malam: { backdrop: 0x0e1220, veil: 0x23307a, veilAlpha: 0.18 },
+};
+export const MOOD_FALLBACK = 'siang';
 
 /** Warna per kelangkaan item dan perk. */
 export const RARITY_COLORS = {

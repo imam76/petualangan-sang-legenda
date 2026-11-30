@@ -72,4 +72,4 @@ export const HERO_NAME_MAX_LENGTH = 16;
 /** Nama hero kalau pemain tidak menulis apa pun. */
 export const DEFAULT_HERO_NAME = 'Hero';
 /** Versi skema save. Naikkan tiap bentuk `GameState` berubah, dan tambahkan migrasinya di `save.ts`. */
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;

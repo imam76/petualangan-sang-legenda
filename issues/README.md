@@ -61,8 +61,8 @@ Level, perk, item, kelas, kustomisasi hero, dan save.
 
 Kartu event bercabang dengan skill check dan konsekuensi.
 
-- [ ] [#27 Kerangka dunia dan cerita utama](027-kerangka-dunia-dan-cerita-utama.md) `cerita` `desain`
-- [ ] [#28 Integrasi Ink untuk kartu event](028-integrasi-ink-untuk-kartu-event.md) `cerita` `core`
+- [x] [#27 Kerangka dunia dan cerita utama](027-kerangka-dunia-dan-cerita-utama.md) `cerita` `desain`
+- [x] [#28 Integrasi Ink untuk kartu event](028-integrasi-ink-untuk-kartu-event.md) `cerita` `core`
 - [ ] [#29 UI kartu event: pilihan dan skill check dadu](029-ui-kartu-event-pilihan-dan-skill-check-dadu.md) `cerita` `ui`
 - [ ] [#30 Flag cerita dan konsekuensi](030-flag-cerita-dan-konsekuensi.md) `cerita` `core`
 

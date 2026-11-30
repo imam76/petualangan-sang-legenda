@@ -1,3 +1,4 @@
+import { type Condition, conditionRefs, HERO_CONDITION_KEYS, isFlagName } from './condition';
 import { diceProblem } from './dice';
 import {
   EFFECT_TARGETS,
@@ -10,6 +11,7 @@ import {
   type StatBonuses,
   TRIGGER_TYPES,
 } from './effects';
+import { entryAvailableAt } from './region';
 import {
   CLASS_SKILL_COUNT,
   EQUIP_SLOTS,
@@ -20,6 +22,7 @@ import {
   type PortraitLayer,
   WEAPON_DICE,
 } from './rules';
+import type { StoryRunner } from './story';
 
 /**
  * Skema konten game. Kartu, monster, item, skill, dan wilayah adalah data di
@@ -43,7 +46,9 @@ export type CardDef =
   /** Membuka toko (#23). */
   | (DefBase & { readonly kind: 'merchant' })
   /** Peti harta: memberi satu item yang diundi dari `loot` (#22). */
-  | (DefBase & { readonly kind: 'treasure'; readonly loot: readonly string[] });
+  | (DefBase & { readonly kind: 'treasure'; readonly loot: readonly string[] })
+  /** Membuka cerita bercabang `storyId` (#28). */
+  | (DefBase & { readonly kind: 'event'; readonly storyId: string });
 
 export type CardKind = CardDef['kind'];
 
@@ -144,6 +149,13 @@ export interface PassiveDef {
   readonly bonuses?: StatBonuses;
   /** Skill tambahan selama pemiliknya dimiliki. */
   readonly grantsSkills?: readonly string[];
+  /**
+   * Kemampuan pasif di atas (aturan, bonus, dan skill) baru berlaku selama syarat
+   * ini terpenuhi; sebelum itu pemiliknya "tertidur". Hanya boleh memakai syarat
+   * tentang hero sendiri (`HERO_CONDITION_KEYS`: level, kelas, latar belakang).
+   * Contoh: cincin yang baru terbangun di level 5.
+   */
+  readonly activeWhen?: Condition;
 }
 
 export interface ItemDef extends DefBase, PassiveDef {
@@ -160,6 +172,12 @@ export interface ItemDef extends DefBase, PassiveDef {
    * sampai kutukannya dihapus di pedagang (item itu ikut lenyap).
    */
   readonly cursed?: boolean;
+  /**
+   * Benda cerita: pemberian yang tidak boleh hilang. Selalu muat (tidak memakan
+   * slot jimat), tidak bisa dibuang, dan tidak dijual; hanya naskah yang bisa
+   * mengambilnya lagi. Hanya untuk jimat (`relic`).
+   */
+  readonly keepsake?: boolean;
   /**
    * Efek saat item habis pakai dipakai di battle (aksi Item). Hanya mengenai
    * hero sendiri. Item habis pakai masuk inventory, bukan daftar item pasif.
@@ -297,14 +315,87 @@ export interface DeckEntry {
    * berat baru muncul di kedalaman tertentu.
    */
   readonly fromRow?: number;
+  /** Baris terakhir tempat kartu ini boleh muncul; tanpa ini sampai akhir wilayah. */
+  readonly toRow?: number;
+  /**
+   * Hanya muncul di babak ini (`ActDef.id`). Kartu yang sama boleh ditulis lebih
+   * dari sekali dengan babak dan bobot berbeda, misalnya serigala yang lebih
+   * sering muncul saat senja.
+   */
+  readonly act?: string;
+}
+
+/**
+ * Babak: potongan wilayah yang punya nama dan suasana sendiri, misalnya siang
+ * dan senja di hutan yang sama. Babak tidak menambah papan baru; yang berubah
+ * suasana tampilan (`mood`) dan isi dek (lewat `DeckEntry.act`).
+ */
+export interface ActDef extends DefBase {
+  /** Baris pertama babak ini; babak berlaku sampai babak berikutnya dimulai. */
+  readonly fromRow: number;
+  /** Suasana untuk lapisan tampilan (pencahayaan, musik), misalnya `senja`. Core tidak menafsirkannya. */
+  readonly mood?: string;
+}
+
+/**
+ * Satu ketukan cerita di sebuah wilayah: begitu `when` terpenuhi, kartu `cardId`
+ * menjadi baris terdepan berikutnya, sendirian di kolom tengah, jadi tidak bisa
+ * dilewati. Tiap beat muncul sekali, dan beat diperiksa menurut urutan di data
+ * tiap kali papan maju. Inilah cara cerita digerakkan oleh level, flag, dan
+ * kedalaman tanpa kode: menambah cabang berarti menambah naskah dan satu beat.
+ * (Cerita sampingan yang boleh dilewati cukup ditaruh di `deck` seperti kartu lain.)
+ */
+export interface BeatDef {
+  /** Id unik di dalam wilayahnya; dicatat di state supaya beat tidak muncul dua kali. */
+  readonly id: string;
+  /** Kartu yang ditaruh, biasanya kartu event. Tidak boleh kartu boss. */
+  readonly cardId: string;
+  /** Syarat muncul; tanpa syarat berarti di awal run. */
+  readonly when?: Condition;
 }
 
 export interface RegionDef extends DefBase {
-  /** Jumlah baris kartu sebelum boss. */
+  /** Jumlah baris kartu sebelum kartu penutup. */
   readonly length: number;
   readonly deck: readonly DeckEntry[];
-  /** Kartu penutup wilayah; harus kartu monster dengan tier `boss`. */
-  readonly bossCardId: string;
+  /**
+   * Kartu penutup wilayah, sendirian di kolom tengah baris terakhir: kartu
+   * monster ber-tier `boss`, atau kartu event (cerita penutup).
+   */
+  readonly finalCardId: string;
+  /** Babak wilayah, urut menurut `fromRow`; yang pertama harus mulai di baris 0. */
+  readonly acts?: readonly ActDef[];
+  /** Alur cerita wilayah ini. */
+  readonly beats?: readonly BeatDef[];
+}
+
+/** Akhir cerita yang bisa dicapai lewat naskah (`tamat(id)`), ditampilkan di layar hasil. */
+export interface EndingDef extends DefBase {
+  readonly description: string;
+}
+
+/**
+ * Hal-hal dalam konten yang dirujuk sebuah naskah lewat teks (id item, monster,
+ * kelas, latar belakang). Diambil saat naskah dikompilasi, supaya id yang salah
+ * tertangkap oleh `validateContent` dan bukan di tengah permainan.
+ */
+export interface StoryUses {
+  readonly items: readonly string[];
+  readonly monsters: readonly string[];
+  readonly classes: readonly string[];
+  readonly backgrounds: readonly string[];
+  readonly endings: readonly string[];
+  /** Flag yang dibaca naskah (`flag(...)` dan tag `syarat:`). */
+  readonly flagsRead: readonly string[];
+  /** Flag yang dipasang naskah (`set_flag` dan `tambah_flag`). */
+  readonly flagsWritten: readonly string[];
+}
+
+/** Naskah cerita sebuah kartu event, ditulis di `src/data/story` dan dikompilasi saat build. */
+export interface StoryDef extends DefBase {
+  /** Naskah yang sudah dikompilasi (JSON). Isinya buram bagi core; yang membacanya `StoryRunner`. */
+  readonly script: string;
+  readonly uses: StoryUses;
 }
 
 export interface ContentDb {
@@ -320,6 +411,8 @@ export interface ContentDb {
   readonly portraitParts: readonly PortraitPartDef[];
   readonly progression: ProgressionDef;
   readonly shop: ShopDef;
+  readonly stories: readonly StoryDef[];
+  readonly endings: readonly EndingDef[];
 }
 
 /** Batas wajar tiap angka (keduanya termasuk). Tujuannya menangkap salah ketik, bukan membatasi desain. */
@@ -381,6 +474,7 @@ const CARD_KIND_SET: Record<CardKind, true> = {
   coin: true,
   merchant: true,
   treasure: true,
+  event: true,
 };
 
 /**
@@ -440,11 +534,48 @@ export function validateContent(content: ContentDb): ContentIssue[] {
   checkBase('classes', content.classes);
   checkBase('backgrounds', content.backgrounds);
   checkBase('portraitParts', content.portraitParts);
+  checkBase('stories', content.stories);
+  checkBase('endings', content.endings);
 
   const statusIds = new Set(content.statuses.map((status) => status.id));
   const itemIds = new Set(content.items.map((item) => item.id));
   const skillIds = new Set(content.skills.map((skill) => skill.id));
   const classIds = new Set(content.classes.map((def) => def.id));
+  const storyIds = new Set(content.stories.map((def) => def.id));
+  const backgroundIds = new Set(content.backgrounds.map((def) => def.id));
+  const endingIds = new Set(content.endings.map((def) => def.id));
+
+  /**
+   * Periksa sebuah syarat: bentuknya, dan id yang dirujuknya. `acts` adalah babak
+   * yang boleh dirujuk (kosong untuk syarat di luar wilayah). Mengembalikan flag yang dibacanya.
+   */
+  const checkCondition = (
+    where: string,
+    path: string,
+    condition: unknown,
+    acts: ReadonlySet<string>,
+  ): readonly string[] => {
+    const refs = conditionRefs(condition as Condition);
+    const lists: readonly [readonly string[], string, ReadonlySet<string>][] = [
+      [refs.items, 'item', itemIds],
+      [refs.classes, 'kelas', classIds],
+      [refs.backgrounds, 'latar belakang', backgroundIds],
+      [refs.acts, 'babak', acts],
+    ];
+    for (const [ids, label, known] of lists) {
+      for (const id of ids) {
+        if (!known.has(id)) {
+          issues.push({
+            where,
+            message: `${path} merujuk ${label} yang tidak ada: ${JSON.stringify(id)}`,
+          });
+        }
+      }
+    }
+    return refs.flags;
+  };
+  /** Flag yang dibaca syarat di data (beat), beserta tempatnya, untuk dicocokkan dengan yang dipasang naskah. */
+  const flagReads: { readonly where: string; readonly flag: string }[] = [];
 
   /**
    * Periksa daftar aturan sebuah status atau item. `perPotency` hanya masuk
@@ -763,6 +894,14 @@ export function validateContent(content: ContentDb): ContentIssue[] {
         break;
       case 'merchant':
         break;
+      case 'event':
+        if (!storyIds.has(card.storyId)) {
+          issues.push({
+            where,
+            message: `storyId merujuk naskah yang tidak ada: ${JSON.stringify(card.storyId)}`,
+          });
+        }
+        break;
       case 'treasure': {
         const loot: unknown = card.loot;
         if (!Array.isArray(loot) || loot.length === 0) {
@@ -805,6 +944,18 @@ export function validateContent(content: ContentDb): ContentIssue[] {
         });
       }
     });
+    if (passive.activeWhen !== undefined) {
+      checkCondition(where, 'activeWhen', passive.activeWhen, new Set());
+      const beyondHero = Object.keys(passive.activeWhen ?? {}).filter(
+        (key) => !(HERO_CONDITION_KEYS as readonly string[]).includes(key),
+      );
+      if (beyondHero.length > 0) {
+        issues.push({
+          where,
+          message: `activeWhen hanya boleh memakai ${HERO_CONDITION_KEYS.join(', ')}, tetapi memuat ${beyondHero.join(', ')}`,
+        });
+      }
+    }
   };
 
   content.items.forEach((item, index) => {
@@ -818,6 +969,20 @@ export function validateContent(content: ContentDb): ContentIssue[] {
     }
     if (item.rules !== undefined) checkRules(where, item.rules, false);
     checkPassive(where, item);
+    if (item.keepsake === true) {
+      if (item.kind !== 'relic') {
+        issues.push({
+          where,
+          message: `keepsake hanya berlaku untuk jimat (relic), tetapi kind-nya ${item.kind}`,
+        });
+      }
+      if (item.cursed === true) {
+        issues.push({ where, message: 'benda cerita (keepsake) tidak boleh terkutuk' });
+      }
+      if (item.price !== 0) {
+        issues.push({ where, message: 'benda cerita (keepsake) tidak dijual; price harus 0' });
+      }
+    }
     if (item.use !== undefined) {
       if (item.kind !== 'consumable') {
         issues.push({
@@ -852,8 +1017,10 @@ export function validateContent(content: ContentDb): ContentIssue[] {
     if (item.kind === 'consumable' && item.cursed === true) {
       issues.push({ where, message: 'item habis pakai tidak bisa terkutuk' });
     }
+    // Benda cerita boleh tanpa kemampuan: nilainya ada di ceritanya, atau kemampuannya menyusul.
     if (
       item.kind === 'relic' &&
+      item.keepsake !== true &&
       item.rules === undefined &&
       item.bonuses === undefined &&
       item.grantsSkills === undefined
@@ -983,6 +1150,54 @@ export function validateContent(content: ContentDb): ContentIssue[] {
       issues.push({ where, message: 'description tidak boleh kosong' });
     }
     checkPassive(where, { bonuses: background.bonuses });
+  });
+
+  const flagsWritten = new Set<string>();
+  content.stories.forEach((story, index) => {
+    const where = at('stories', index, story);
+    if (typeof story.script !== 'string' || story.script.trim() === '') {
+      issues.push({ where, message: 'script tidak boleh kosong' });
+    }
+    const uses: Partial<StoryUses> = story.uses ?? {};
+    const references: readonly [keyof StoryUses, string, ReadonlySet<string> | null][] = [
+      ['items', 'item', itemIds],
+      ['monsters', 'monster', new Set(content.monsters.map((monster) => monster.id))],
+      ['classes', 'kelas', classIds],
+      ['backgrounds', 'latar belakang', backgroundIds],
+      ['endings', 'akhir cerita', endingIds],
+      ['flagsRead', 'flag', null],
+      ['flagsWritten', 'flag', null],
+    ];
+    for (const [field, label, known] of references) {
+      const ids: unknown = uses[field];
+      if (!Array.isArray(ids)) {
+        issues.push({ where, message: `uses.${field} harus berupa daftar id` });
+        continue;
+      }
+      for (const id of ids) {
+        if (known === null) {
+          if (!isFlagName(id)) {
+            issues.push({ where, message: `nama flag tidak sah: ${JSON.stringify(id)}` });
+          }
+        } else if (!known.has(id)) {
+          issues.push({
+            where,
+            message: `naskah merujuk ${label} yang tidak ada: ${JSON.stringify(id)}`,
+          });
+        }
+      }
+    }
+    for (const flag of uses.flagsWritten ?? []) flagsWritten.add(flag);
+    for (const flag of uses.flagsRead ?? []) flagReads.push({ where, flag });
+  });
+
+  content.endings.forEach((ending, index) => {
+    if (typeof ending.description !== 'string' || ending.description.trim() === '') {
+      issues.push({
+        where: at('endings', index, ending),
+        message: 'description tidak boleh kosong',
+      });
+    }
   });
 
   content.portraitParts.forEach((part, index) => {
@@ -1176,6 +1391,33 @@ export function validateContent(content: ContentDb): ContentIssue[] {
   content.regions.forEach((region, index) => {
     const where = at('regions', index, region);
     checkRange(where, 'length', region.length, CONTENT_LIMITS.regionLength);
+    const lastRow = Math.max(0, region.length - 1);
+
+    // Babak
+    const actIds = new Set<string>();
+    (region.acts ?? []).forEach((act, actIndex) => {
+      const path = `acts[${actIndex}]`;
+      if (typeof act.id !== 'string' || !ID_PATTERN.test(act.id)) {
+        issues.push({ where, message: `${path}.id tidak sah: ${JSON.stringify(act.id)}` });
+      } else if (actIds.has(act.id)) {
+        issues.push({ where, message: `${path}.id ganda: ${JSON.stringify(act.id)}` });
+      }
+      actIds.add(act.id);
+      if (typeof act.name !== 'string' || act.name.trim() === '') {
+        issues.push({ where, message: `${path}.name tidak boleh kosong` });
+      }
+      checkRange(where, `${path}.fromRow`, act.fromRow, [0, lastRow]);
+      const previous = region.acts?.[actIndex - 1];
+      if (actIndex === 0 && act.fromRow !== 0) {
+        issues.push({ where, message: 'babak pertama harus mulai di baris 0 (fromRow: 0)' });
+      }
+      if (previous && act.fromRow <= previous.fromRow) {
+        issues.push({
+          where,
+          message: `${path}.fromRow harus lebih besar dari babak sebelumnya (${previous.fromRow})`,
+        });
+      }
+    });
 
     if (region.deck.length === 0) {
       issues.push({ where, message: 'deck tidak boleh kosong' });
@@ -1190,64 +1432,113 @@ export function validateContent(content: ContentDb): ContentIssue[] {
       } else if (tierOf(card) === 'boss') {
         issues.push({
           where,
-          message: `deck[${entryIndex}].cardId tidak boleh kartu boss (${JSON.stringify(card.id)}); boss hanya lewat bossCardId`,
+          message: `deck[${entryIndex}].cardId tidak boleh kartu boss (${JSON.stringify(card.id)}); boss hanya lewat finalCardId`,
         });
       }
       checkRange(where, `deck[${entryIndex}].weight`, entry.weight, CONTENT_LIMITS.deckWeight);
       if (entry.fromRow !== undefined) {
-        checkRange(where, `deck[${entryIndex}].fromRow`, entry.fromRow, [
-          0,
-          Math.max(0, region.length - 1),
-        ]);
+        checkRange(where, `deck[${entryIndex}].fromRow`, entry.fromRow, [0, lastRow]);
+      }
+      if (entry.toRow !== undefined) {
+        checkRange(where, `deck[${entryIndex}].toRow`, entry.toRow, [entry.fromRow ?? 0, lastRow]);
+      }
+      if (entry.act !== undefined && !actIds.has(entry.act)) {
+        issues.push({
+          where,
+          message: `deck[${entryIndex}].act merujuk babak yang tidak ada: ${JSON.stringify(entry.act)}`,
+        });
       }
     });
 
-    // Generator baris (deck.ts) butuh dua jaminan ini supaya aturan keadilan selalu bisa dipenuhi.
-    if (region.deck.length > 0) {
+    // Generator baris (deck.ts) butuh dua jaminan ini di tiap baris supaya aturan keadilan selalu bisa dipenuhi.
+    if (region.deck.length > 0 && Number.isInteger(region.length)) {
       const known = region.deck.flatMap((entry) => {
         const card = cardsById.get(entry.cardId);
-        return card ? [{ card, fromRow: entry.fromRow ?? 0 }] : [];
+        return card ? [{ card, entry }] : [];
       });
-      if (
-        !known.some(
-          ({ card, fromRow }) => fromRow === 0 && tierOf(card) === null && card.kind !== 'merchant',
-        )
-      ) {
+      const rowsWithout = (wanted: (card: CardDef) => boolean, firstRow: number): number[] => {
+        const rows: number[] = [];
+        for (let row = firstRow; row < Math.min(region.length, 99); row++) {
+          const found = known.some(
+            ({ card, entry }) => wanted(card) && entryAvailableAt(region, entry, row),
+          );
+          if (!found) rows.push(row);
+        }
+        return rows;
+      };
+      const noPlain = rowsWithout((card) => tierOf(card) === null && card.kind !== 'merchant', 0);
+      if (noPlain.length > 0) {
         issues.push({
           where,
-          message:
-            'deck harus memuat minimal satu kartu selain elite, boss, dan pedagang yang boleh muncul sejak baris 0',
+          message: `deck harus memuat minimal satu kartu selain elite, boss, dan pedagang di tiap baris; tidak ada di baris ${noPlain.join(', ')}`,
         });
       }
-      if (!known.some(({ card, fromRow }) => card.kind === 'potion' && fromRow < POTION_WINDOW)) {
+      const noPotion = rowsWithout((card) => card.kind === 'potion', POTION_WINDOW - 1);
+      if (noPotion.length > 0) {
         issues.push({
           where,
-          message: `deck harus memuat kartu potion yang boleh muncul sebelum baris ${POTION_WINDOW} (aturan: potion tiap ${POTION_WINDOW} baris)`,
+          message: `deck harus memuat kartu potion yang boleh muncul di tiap baris mulai baris ${POTION_WINDOW - 1} (aturan: potion tiap ${POTION_WINDOW} baris); tidak ada di baris ${noPotion.join(', ')}`,
         });
       }
     }
 
-    const bossCard = cardsById.get(region.bossCardId);
-    if (!bossCard) {
+    const finalCard = cardsById.get(region.finalCardId);
+    if (!finalCard) {
       issues.push({
         where,
-        message: `bossCardId merujuk kartu yang tidak ada: ${JSON.stringify(region.bossCardId)}`,
+        message: `finalCardId merujuk kartu yang tidak ada: ${JSON.stringify(region.finalCardId)}`,
       });
-    } else if (bossCard.kind !== 'monster') {
-      issues.push({
-        where,
-        message: `bossCardId harus kartu monster, tetapi ${JSON.stringify(bossCard.id)} berjenis ${bossCard.kind}`,
-      });
-    } else {
-      const boss = monstersById.get(bossCard.monsterId);
+    } else if (finalCard.kind === 'monster') {
+      const boss = monstersById.get(finalCard.monsterId);
       if (boss && boss.tier !== 'boss') {
         issues.push({
           where,
-          message: `bossCardId harus merujuk monster ber-tier boss, tetapi ${JSON.stringify(boss.id)} ber-tier ${boss.tier}`,
+          message: `finalCardId harus merujuk monster ber-tier boss, tetapi ${JSON.stringify(boss.id)} ber-tier ${boss.tier}`,
         });
       }
+    } else if (finalCard.kind !== 'event') {
+      issues.push({
+        where,
+        message: `finalCardId harus kartu monster boss atau kartu event, tetapi ${JSON.stringify(finalCard.id)} berjenis ${finalCard.kind}`,
+      });
     }
+
+    // Alur cerita
+    const beatIds = new Set<string>();
+    (region.beats ?? []).forEach((beat, beatIndex) => {
+      const path = `beats[${beatIndex}]`;
+      if (typeof beat.id !== 'string' || !ID_PATTERN.test(beat.id)) {
+        issues.push({ where, message: `${path}.id tidak sah: ${JSON.stringify(beat.id)}` });
+      } else if (beatIds.has(beat.id)) {
+        issues.push({ where, message: `${path}.id ganda: ${JSON.stringify(beat.id)}` });
+      }
+      beatIds.add(beat.id);
+      const card = cardsById.get(beat.cardId);
+      if (!card) {
+        issues.push({
+          where,
+          message: `${path}.cardId merujuk kartu yang tidak ada: ${JSON.stringify(beat.cardId)}`,
+        });
+      } else if (tierOf(card) === 'boss') {
+        issues.push({ where, message: `${path}.cardId tidak boleh kartu boss` });
+      }
+      if (beat.when !== undefined) {
+        for (const flag of checkCondition(where, `${path}.when`, beat.when, actIds)) {
+          flagReads.push({ where: `${where} ${path}`, flag });
+        }
+      }
+    });
   });
+
+  // Flag yang dibaca tetapi tidak pernah dipasang naskah mana pun hampir pasti salah ketik.
+  for (const { where, flag } of flagReads) {
+    if (!flagsWritten.has(flag)) {
+      issues.push({
+        where,
+        message: `flag ${JSON.stringify(flag)} dibaca tetapi tidak pernah dipasang naskah mana pun (set_flag atau tambah_flag)`,
+      });
+    }
+  }
 
   return issues;
 }
@@ -1279,6 +1570,13 @@ export interface ContentIndex {
   class(id: string): ClassDef;
   background(id: string): BackgroundDef;
   portraitPart(id: string): PortraitPartDef;
+  story(id: string): StoryDef;
+  ending(id: string): EndingDef;
+  /**
+   * Penjalan naskah cerita, disuntikkan dari luar karena core tidak boleh memakai paket.
+   * `null` berarti game ini tidak bisa menjalankan kartu event (misalnya di test core).
+   */
+  readonly storyRunner: StoryRunner | null;
 }
 
 /**
@@ -1287,7 +1585,7 @@ export interface ContentIndex {
  * Mencari id yang tidak ada juga melempar error (misalnya save lama yang
  * merujuk konten yang sudah dihapus).
  */
-export function indexContent(db: ContentDb): ContentIndex {
+export function indexContent(db: ContentDb, storyRunner: StoryRunner | null = null): ContentIndex {
   assertValidContent(db);
 
   const lookup = <T extends DefBase>(kind: string, defs: readonly T[]) => {
@@ -1311,5 +1609,8 @@ export function indexContent(db: ContentDb): ContentIndex {
     class: lookup('kelas', db.classes),
     background: lookup('latar belakang', db.backgrounds),
     portraitPart: lookup('bagian portrait', db.portraitParts),
+    story: lookup('naskah', db.stories),
+    ending: lookup('akhir cerita', db.endings),
+    storyRunner,
   };
 }

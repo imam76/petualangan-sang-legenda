@@ -3,7 +3,7 @@ id: 28
 title: "Integrasi Ink untuk kartu event"
 milestone: "M4: Cerita dan Event"
 labels: [cerita, core]
-status: todo
+status: done
 ---
 
 # #28 Integrasi Ink untuk kartu event
@@ -21,3 +21,7 @@ status: todo
 - [ ] Kesalahan naskah (variabel atau fungsi tak dikenal) tertangkap saat build.
 
 **Bergantung pada:** #13, #26
+
+**Catatan pengerjaan**
+- Naskah `.ink` dikompilasi saat diimpor (plugin Vite dan Bun di `tools/`); salah tulis menggagalkan build. Penjalan naskahnya di `src/story`, dan core hanya mengenal antarmuka `StoryRunner`.
+- Kosakata fungsi dan tag pilihan (`syarat:`, `uji:`, `lawan:`) ada di `src/core/story.ts`. Lima naskah prolog ada di `src/data/story`.

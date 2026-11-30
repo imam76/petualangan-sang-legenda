@@ -268,4 +268,19 @@ export const items: readonly ItemDef[] = [
     bonuses: { strength: 2, agility: -2 },
     rules: [{ on: 'battleStart', effects: [{ type: 'gainTempShield', amount: 3 }] }],
   },
+
+  // Benda cerita: pemberian yang tidak memakan slot jimat dan tidak bisa dibuang.
+  {
+    id: 'cincin_nenek',
+    name: 'Cincin Nenek',
+    description:
+      'Pemberian Nenek. "Tidak terlalu istimewa, Nak. Tapi cukup berguna untuk membantu keseharianmu."',
+    kind: 'relic',
+    rarity: 'common',
+    price: 0,
+    keepsake: true,
+    // Tertidur sampai level 5. Kemampuannya sengaja belum diputuskan (docs/cerita.md):
+    // begitu diputuskan, cukup tulis `rules`, `bonuses`, atau `grantsSkills` di sini.
+    activeWhen: { minLevel: 5 },
+  },
 ];
