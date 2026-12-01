@@ -1,9 +1,10 @@
-import { Container, Graphics } from 'pixi.js';
+import { Container, Graphics, Sprite } from 'pixi.js';
 import type { ContentIndex, Portrait } from '../../core';
+import { texture } from '../assets';
 import { drawIcon } from '../board/icons';
 import { PortraitView } from '../portrait';
 import { CARD_COLORS, COLORS } from '../theme';
-import { createLabel } from '../ui';
+import { BarView, createLabel } from '../ui';
 import { ChipRow, statusChip } from './chips';
 import { drawTempShieldIcon } from './icons';
 import type { ViewHero } from './view-model';
@@ -17,7 +18,7 @@ export class HeroPanel {
   readonly view = new Container();
 
   readonly #content: ContentIndex;
-  readonly #hpFill = new Graphics();
+  readonly #hpBar = new BarView(HP_BAR.width, HP_BAR.height, COLORS.danger);
   readonly #hpText;
   readonly #shieldText;
   readonly #tempShieldText;
@@ -41,13 +42,8 @@ export class HeroPanel {
 
     this.#portraitRing.position.set(PANEL_LEFT + 60, 212);
     this.#portrait.view.position.set(PANEL_LEFT + 60, 212);
-    const portraitFrame = new Graphics()
-      .circle(PANEL_LEFT + 60, 212, 62)
-      .stroke({ color: COLORS.gold, width: 4 });
 
-    const hpTrack = new Graphics()
-      .roundRect(HP_BAR.x, HP_BAR.y, HP_BAR.width, HP_BAR.height, 10)
-      .fill(COLORS.panel);
+    this.#hpBar.view.position.set(HP_BAR.x, HP_BAR.y);
     this.#hpText = createLabel('', { size: 34, bold: true, align: 'left' });
     this.#hpText.position.set(HP_BAR.x, HP_BAR.y - 30);
 
@@ -63,8 +59,9 @@ export class HeroPanel {
     this.#tempShieldText = createLabel('', { size: 28, align: 'left' });
     this.#tempShieldText.position.set(HP_BAR.x + 46, 306);
 
-    const coinIcon = drawIcon('coin', CARD_COLORS.coin.icon, COLORS.letterbox);
-    coinIcon.scale.set(0.34);
+    const coinIcon = new Sprite(texture('ikon/koin'));
+    coinIcon.anchor.set(0.5);
+    coinIcon.setSize(32, 32);
     coinIcon.position.set(PANEL_LEFT + 18, 356);
     this.#coinsText = createLabel('', { size: 28, align: 'left' });
     this.#coinsText.position.set(PANEL_LEFT + 46, 356);
@@ -77,9 +74,7 @@ export class HeroPanel {
       this.#title,
       this.#portraitRing,
       this.#portrait.view,
-      portraitFrame,
-      hpTrack,
-      this.#hpFill,
+      this.#hpBar.view,
       this.#hpText,
       shieldIcon,
       this.#shieldText,
@@ -125,14 +120,7 @@ export class HeroPanel {
   }
 
   #drawHp(): void {
-    this.#hpFill.clear();
-    const fraction = Math.max(0, Math.min(1, this.#shownHp));
-    if (fraction > 0) {
-      const width = HP_BAR.width * fraction;
-      this.#hpFill
-        .roundRect(HP_BAR.x, HP_BAR.y, width, HP_BAR.height, Math.min(10, width / 2))
-        .fill(COLORS.danger);
-    }
+    this.#hpBar.set(this.#shownHp);
   }
 
   update(deltaMs: number): void {
@@ -149,7 +137,7 @@ export class HeroPanel {
     this.#portraitRing.clear();
     if (this.#hit > 0) {
       this.#portraitRing
-        .circle(0, 0, 66)
+        .circle(0, 0, 70)
         .stroke({ color: COLORS.danger, width: 10 * this.#hit + 2, alpha: this.#hit });
     }
   }

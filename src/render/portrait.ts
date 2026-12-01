@@ -12,10 +12,16 @@ import { COLORS } from './theme';
 const HERO_ART = 'hero/petualang-pemula';
 /** Bagian gambar yang masuk lingkaran potret (kepala dan bahu), dalam piksel gambar. */
 const ART_FOCUS = { x: 495, y: 490, radius: 340 };
+/**
+ * Jari-jari bagian dalam bingkai bulat (di dalam cincin emasnya), dalam piksel
+ * gambar. Potret menutupi bagian dalam itu; cincinnya tampil di luar `radius`.
+ */
+const FRAME_INNER_RADIUS = 54;
 
 /**
- * Potret hero berbentuk lingkaran. Tanpa pilihan (`null`), yang tampil bidak
- * hero polos.
+ * Potret hero berbentuk lingkaran dalam bingkai kayu bercincin emas. Bingkainya
+ * menonjol sekitar seperempat `radius` di luar lingkaran potret. Tanpa pilihan
+ * (`null`), yang tampil bidak hero polos.
  */
 export class PortraitView {
   readonly view = new Container();
@@ -29,6 +35,9 @@ export class PortraitView {
     this.#size = radius;
     this.view.label = 'portrait';
 
+    const frame = new Sprite(texture('ui/bingkai-bulat'));
+    frame.anchor.set(0.5);
+    frame.scale.set(radius / FRAME_INNER_RADIUS);
     const backdrop = new Graphics().circle(0, 0, radius).fill(COLORS.panel);
 
     const art = new Sprite(texture(HERO_ART));
@@ -42,7 +51,7 @@ export class PortraitView {
     this.#fallback.scale.set((radius / 62) * 0.95);
     this.#fallback.position.set(0, radius * 0.05);
 
-    this.view.addChild(backdrop, art, mask, this.#fallback);
+    this.view.addChild(frame, backdrop, art, mask, this.#fallback);
     this.set(null);
   }
 

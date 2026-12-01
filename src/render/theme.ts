@@ -48,6 +48,11 @@ export const REGION_SCENERY: Record<string, string> = {
   hutan_awal: 'latar/hutan-luar',
 };
 
+/** Ikon di lambang wilayah pada HUD papan (alias aset). Wilayah lain memakai lambang game. */
+export const REGION_EMBLEMS: Record<string, string> = {
+  hutan_awal: 'ikon/herba',
+};
+
 /** Warna per kelangkaan item dan perk. */
 export const RARITY_COLORS = {
   common: { label: 'Biasa', color: 0xc9c2d6 },
@@ -58,12 +63,11 @@ export const RARITY_COLORS = {
 /** Warna untuk hal terkutuk. */
 export const CURSE_COLOR = 0xc77dff;
 
-/** Kartu hero bukan kartu papan, jadi warnanya terpisah: ungu keemasan dengan bingkai lavender. */
+/** Kartu hero bukan kartu papan, jadi warnanya terpisah: ungu dengan bingkai lavender. */
 export const HERO_CARD_COLORS = {
   base: 0x2c2342,
   band: 0x6b5a9a,
   border: 0xc9b8f2,
-  icon: 0xe8c36a,
 } as const;
 
 /** Nama keluarga huruf yang dimuat lewat `assets.ts`. */

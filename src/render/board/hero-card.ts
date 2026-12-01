@@ -3,7 +3,7 @@ import type { HeroState } from '../../core';
 import type { Animator } from '../animator';
 import { PortraitView } from '../portrait';
 import { CARD_COLORS, COLORS, HERO_CARD_COLORS } from '../theme';
-import { createLabel } from '../ui';
+import { BarView, createLabel } from '../ui';
 import { drawIcon } from './icons';
 
 export const HERO_CARD_WIDTH = 220;
@@ -12,7 +12,7 @@ export const HERO_CARD_HEIGHT = 164;
 const HALF_W = HERO_CARD_WIDTH / 2;
 const HALF_H = HERO_CARD_HEIGHT / 2;
 const BAND_HEIGHT = 38;
-const HP_BAR = { x: -26, y: 4, width: 112, height: 12 };
+const HP_BAR = { x: -26, y: 2, width: 120, height: 18 };
 /** Tepi kanan yang tidak boleh dilewati teks; teks yang lebih panjang (angka besar) dikecilkan. */
 const TEXT_RIGHT = HALF_W - 10;
 
@@ -30,9 +30,9 @@ export class HeroCardView {
 
   readonly #body = new Container();
   readonly #hpText: Text;
-  readonly #hpFill = new Graphics();
+  readonly #hpBar = new BarView(HP_BAR.width, HP_BAR.height, COLORS.danger);
   readonly #shieldText: Text;
-  readonly #portrait = new PortraitView(38);
+  readonly #portrait = new PortraitView(33);
   /** Skala dasar dari penekanan singkat (`bump`), terpisah dari skala seretan. */
   #bump = 0;
   #dragging = false;
@@ -58,13 +58,8 @@ export class HeroCardView {
     const kind = createLabel('HERO', { size: 22, bold: true, letterSpacing: 3 });
     kind.position.set(0, -HALF_H + BAND_HEIGHT / 2);
 
-    this.#portrait.view.position.set(-66, 20);
-    const portraitRing = new Graphics().circle(0, 0, 38).stroke({ color: colors.icon, width: 4 });
-    portraitRing.position.set(-66, 20);
-
-    const hpTrack = new Graphics()
-      .roundRect(HP_BAR.x, HP_BAR.y, HP_BAR.width, HP_BAR.height, 6)
-      .fill(COLORS.letterbox);
+    this.#portrait.view.position.set(-64, 20);
+    this.#hpBar.view.position.set(HP_BAR.x, HP_BAR.y);
     this.#hpText = createLabel('', { size: 28, bold: true, align: 'left' });
     this.#hpText.position.set(HP_BAR.x, -12);
 
@@ -81,9 +76,7 @@ export class HeroCardView {
       border,
       kind,
       this.#portrait.view,
-      portraitRing,
-      hpTrack,
-      this.#hpFill,
+      this.#hpBar.view,
       this.#hpText,
       shieldIcon,
       this.#shieldText,
@@ -101,13 +94,7 @@ export class HeroCardView {
     this.#portrait.set(hero.portrait);
     this.#hpText.text = `HP ${hero.hp} / ${hero.maxHp}`;
     fitBefore(this.#hpText, TEXT_RIGHT);
-    this.#hpFill.clear();
-    if (hero.hp > 0) {
-      const width = HP_BAR.width * (hero.hp / hero.maxHp);
-      this.#hpFill
-        .roundRect(HP_BAR.x, HP_BAR.y, width, HP_BAR.height, Math.min(6, width / 2))
-        .fill(COLORS.danger);
-    }
+    this.#hpBar.set(hero.hp / hero.maxHp);
     this.#shieldText.text = `Perisai ${hero.shield}`;
     fitBefore(this.#shieldText, TEXT_RIGHT);
   }

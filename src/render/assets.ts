@@ -1,10 +1,14 @@
+import fontItalicUrl from '@fontsource/alegreya/files/alegreya-latin-400-italic.woff2?url';
 import fontRegularUrl from '@fontsource/alegreya/files/alegreya-latin-400-normal.woff2?url';
 import fontBoldUrl from '@fontsource/alegreya/files/alegreya-latin-700-normal.woff2?url';
 import type { Sound } from '@pixi/sound';
 import { Assets, type AssetsManifest, type Texture } from 'pixi.js';
 import { FONT_FAMILY } from './theme';
 
-const publicUrl = (path: string) => `${import.meta.env.BASE_URL}${path}`;
+const publicUrl = (path: string) => `${import.meta.env.BASE_URL}${encodeURI(path)}`;
+/** Gambar dari paket UI "Cozy Free" (ZSSGameLab); lihat docs/lisensi-aset.md. */
+const cozy = (path: string) => publicUrl(`assets/ui/Cozy Free/png/${path}`);
+const cozyButton = (name: string) => cozy(`ui_components/buttons/cozy_button_${name}.png`);
 
 /** Daftar semua aset, dikelompokkan per bundle. */
 const manifest: AssetsManifest = {
@@ -16,12 +20,43 @@ const manifest: AssetsManifest = {
         { alias: 'ui/lambang', src: publicUrl('assets/ui/lambang.svg') },
         { alias: 'latar/hutan-luar', src: publicUrl('assets/ui/hutan-luar.png') },
         { alias: 'hero/petualang-pemula', src: publicUrl('assets/ui/petualang-pemula.png') },
+        { alias: 'ikon/koin', src: publicUrl('assets/ui/coin.png') },
+        { alias: 'ikon/herba', src: cozy('icons/cozy_icon_herb_bundle__97x107.png') },
+        { alias: 'tombol/utama', src: cozyButton('primary_normal__353x76') },
+        { alias: 'tombol/utama-sorot', src: cozyButton('primary_hover__353x76') },
+        { alias: 'tombol/utama-tekan', src: cozyButton('primary_pressed__353x76') },
+        { alias: 'tombol/utama-mati', src: cozyButton('primary_disabled__353x76') },
+        { alias: 'tombol/kedua', src: cozyButton('secondary_normal__356x77') },
+        { alias: 'tombol/kedua-sorot', src: cozyButton('secondary_hover__356x77') },
+        { alias: 'tombol/kedua-tekan', src: cozyButton('secondary_pressed__356x77') },
+        { alias: 'tombol/kedua-mati', src: cozyButton('secondary_disabled__356x77') },
+        {
+          alias: 'tombol/panah-kiri',
+          src: cozy('ui_components/other_controls/cozy_arrow_left__143x112.png'),
+        },
+        {
+          alias: 'tombol/panah-kanan',
+          src: cozy('ui_components/other_controls/cozy_arrow_right__143x112.png'),
+        },
+        {
+          alias: 'ui/bingkai-bar',
+          src: cozy('ui_components/bars/cozy_bar_frame_parchment__721x80.png'),
+        },
+        {
+          alias: 'ui/bingkai-bulat',
+          src: cozy('ui_components/slots_frames/cozy_slot_item_round__134x133.png'),
+        },
         {
           alias: 'font/regular',
           src: fontRegularUrl,
           data: { family: FONT_FAMILY, weights: ['400'] },
         },
         { alias: 'font/bold', src: fontBoldUrl, data: { family: FONT_FAMILY, weights: ['700'] } },
+        {
+          alias: 'font/italic',
+          src: fontItalicUrl,
+          data: { family: FONT_FAMILY, weights: ['400'], style: 'italic' },
+        },
       ],
     },
     {

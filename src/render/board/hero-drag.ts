@@ -155,8 +155,8 @@ export class HeroDrag {
     this.#dragging = true;
     this.#reachable = this.#host.reachable();
     this.#card.setDragging(true);
-    // Hero selalu digambar di atas kartu papan.
-    this.#card.view.parent?.addChild(this.#card.view);
+    // Tidak perlu memindah urutan gambar: scene papan sudah menaruh hero di atas kartu papan
+    // dan di bawah panel. Memindahnya ke anak terakhir membuat hero menutupi panel event/toko.
     this.#markHovered(null);
   }
 

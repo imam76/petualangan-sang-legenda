@@ -1,4 +1,4 @@
-import { Container, Graphics } from 'pixi.js';
+import { Container } from 'pixi.js';
 import {
   createGame,
   HERO_NAME_MAX_LENGTH,
@@ -12,7 +12,7 @@ import { PortraitView } from '../portrait';
 import type { Scene } from '../scene';
 import { TextField } from '../text-input';
 import { COLORS } from '../theme';
-import { createBackdrop, createButton, createLabel } from '../ui';
+import { createBackdrop, createButton, createImageButton, createLabel } from '../ui';
 import type { SceneContext } from './context';
 
 const LAYER_LABELS: Record<PortraitLayer, string> = {
@@ -93,7 +93,6 @@ export function createCreateScene(context: SceneContext): Scene {
   // Kolom kiri: potret, nama, dan ringkasan
   const portrait = new PortraitView(160);
   portrait.view.position.set(330, 290);
-  const frame = new Graphics().circle(330, 290, 160).stroke({ color: COLORS.gold, width: 6 });
   const shuffle = createButton(
     'Acak tampilan',
     () => {
@@ -178,9 +177,9 @@ export function createCreateScene(context: SceneContext): Scene {
         if (next) draft.portrait[layer] = next.id;
         refresh();
       };
-      const previous = createButton('<', step(-1), { width: 70, height: 64, size: 40 });
+      const previous = createImageButton('tombol/panah-kiri', step(-1), 60);
       previous.position.set(130, y + 24);
-      const following = createButton('>', step(1), { width: 70, height: 64, size: 40 });
+      const following = createImageButton('tombol/panah-kanan', step(1), 60);
       following.position.set(470, y + 24);
       looks.addChild(label, name, previous, following);
     });
@@ -274,7 +273,6 @@ export function createCreateScene(context: SceneContext): Scene {
     createBackdrop(0x1b1428),
     title,
     portrait.view,
-    frame,
     shuffle,
     nameLabel,
     nameField.view,
