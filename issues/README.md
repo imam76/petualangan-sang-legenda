@@ -73,7 +73,7 @@ Desa menjadi markas di antara run; hero tumbuh dari run ke run, mencari bahan di
 - [x] [#67 Profil hero yang dibawa terus, dan kalah membuang hasil run](067-profil-hero-yang-dibawa-terus.md) `progresi` `core` `infra`
 - [x] [#68 Desa minimal: berangkat dari desa dan pulang ke desa](068-desa-minimal.md) `ui` `progresi`
 - [x] [#78 Quest sebagai data: berurutan, muncul dengan peluang, selesai sekali](078-quest-tidak-terikat-wilayah.md) `cerita` `core` `papan`
-- [ ] [#69 Hutan Luar: kartu bahan, dek, dan ikon](069-hutan-luar-kartu-bahan.md) `konten` `papan` `art`
+- [x] [#69 Hutan Luar: kartu bahan, dek, dan ikon](069-hutan-luar-kartu-bahan.md) `konten` `papan` `art`
 - [ ] [#70 Akhir wilayah: lanjut ke Hutan Dalam atau pulang](070-akhir-wilayah-lanjut-atau-pulang.md) `papan` `core` `ui`
 - [ ] [#71 Buruan: skill check melawan stat buruan](071-buruan-skill-check.md) `papan` `core` `konten`
 - [ ] [#72 Kelangkaan empat tingkat](072-kelangkaan-empat-tingkat.md) `progresi` `konten` `ui`

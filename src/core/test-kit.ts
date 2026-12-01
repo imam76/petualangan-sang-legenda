@@ -30,6 +30,7 @@ export interface DbExtras {
   readonly monsters?: readonly MonsterDef[];
   readonly skills?: ContentDb['skills'];
   readonly items?: ContentDb['items'];
+  readonly materials?: ContentDb['materials'];
   readonly statuses?: ContentDb['statuses'];
   readonly cards?: ContentDb['cards'];
   readonly perks?: ContentDb['perks'];
@@ -64,6 +65,7 @@ export function makeContent(extras: DbExtras = {}): ContentIndex {
     ],
     skills: [...fixtureDb.skills, ...(extras.skills ?? [])],
     items: [...fixtureDb.items, ...(extras.items ?? [])],
+    materials: [...fixtureDb.materials, ...(extras.materials ?? [])],
     statuses: [...fixtureDb.statuses, ...(extras.statuses ?? [])],
     perks: [...fixtureDb.perks, ...(extras.perks ?? [])],
     classes: [...fixtureDb.classes, ...(extras.classes ?? [])],

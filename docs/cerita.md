@@ -34,14 +34,14 @@ Kode baru hanya perlu kalau cerita butuh **kemampuan baru**, misalnya fungsi nas
 
 Prolog terjadi di dua wilayah yang dipilih dari desa. Hero dibawa terus dari run ke run (level, perk, barang, koin; #67), dan desa terbuka sejak awal (#68). Ceritanya menumpang di wilayah sebagai **quest** (#78): kartunya muncul dengan peluang, boleh dilewati tanpa akibat apa pun, dan quest yang selesai tidak muncul lagi. Wilayahnya sendiri tetap hutan biasa.
 
-**Hutan Awal** (10 baris, babak Siang dan Senja). Hutan dekat desa: sepi, kebanyakan koin, ramuan, dan peti, sesekali tikus; saat senja serigala lebih sering. Tanpa kartu penutup.
+**Hutan Luar** (10 baris, babak Siang dan Senja; dulu Hutan Awal, #69). Hutan dekat desa, tempat mencari bahan: kebanyakan kartu bahan (ranting, rumput, kayu, jamur; batu, tanaman obat, dan telur di baris belakang), sesekali temuan langka, dan tikus yang jarang sekali. Tanpa potion dan tanpa kartu penutup.
 
 | Quest | Di papan | Naskah |
 | --- | --- | --- |
 | Mimpi Besar | Kartu cerita di baris pertama (peluang 100%). Cita-cita hero, dan uang saku untuk satu bekal: ramuan, perisai, atau disimpan. Selesai begitu diambil. | `mimpi_besar` |
 | Misi Nenek | Kartu "Nenek di Tepi Jalan" muncul saat senja di sekitar separuh run *(awal)*. Mengambilnya berarti menolong: Nenek ikut pulang, dan "Rumah Nenek" menunggu di akhir hutan. Melewatinya tidak memicu apa pun; tidak ada cincin, dan run berjalan biasa. | `nenek_tersesat`, `rumah_nenek` |
 
-Misi Nenek selesai begitu Nenek sampai di rumahnya, ternyata di desa yang sama: sup, nasihat, dan tawaran cincin. Run berakhir di sana, jadi hero yang menolong Nenek pulang dari Hutan Awal. Cincin hanya bisa didapat di sini. Ia memakan satu slot jimat; kalau slot penuh, pilihan "Terima" terkunci, dan pemain membuang satu jimat lewat Tas (tas boleh dibuka selama kartu cerita terbuka), atau menolak. Dua penutup:
+Misi Nenek selesai begitu Nenek sampai di rumahnya, ternyata di desa yang sama: sup, nasihat, dan tawaran cincin. Run berakhir di sana, jadi hero yang menolong Nenek pulang dari Hutan Luar, membawa bahan yang sudah dikumpulkan. Cincin hanya bisa didapat di sini. Ia memakan satu slot jimat; kalau slot penuh, pilihan "Terima" terkunci, dan pemain membuang satu jimat lewat Tas (tas boleh dibuka selama kartu cerita terbuka), atau menolak. Dua penutup:
 
 - **Cincin dari Nenek**: cincin diterima.
 - **Cincin Masih di Jari Nenek**: cincin ditolak. Cincin dan kemungkinan ceritanya hilang; Nenek tidak menawarkannya lagi.
@@ -79,7 +79,7 @@ Pedoman menulis: orang kedua ("kamu"), kalimat pendek, satu layar sekitar 60 kat
 ## Belum diputuskan
 
 - **Kemampuan cincin.** Sengaja belum ditentukan. Calon: deteksi, penyimpanan, penghangat, penarik, identifikasi, efisiensi. Begitu diputuskan, cukup tulis `rules`, `bonuses`, atau `grantsSkills` di item `cincin_nenek`; ia otomatis baru berlaku di level 5.
-- **Angka prolog** (panjang wilayah, bobot dek, peluang misi Nenek). Simulasi bot (500 run, hero baru): di Hutan Awal 100% selamat dengan sekitar 1 battle per run, kartu Nenek muncul di 51% run dan bot sampai ke rumah Nenek di 40% run; di Hutan Dalam 94% selamat dengan 6,5 battle per run, dan 49% run mencapai level 5. Perlu diuji pemain sungguhan.
+- **Angka prolog** (panjang wilayah, bobot dek, peluang misi Nenek). Simulasi bot (500 run, hero baru): di Hutan Luar 100% selamat dengan hampir tanpa battle, kartu Nenek muncul di 51% run dan bot sampai ke rumah Nenek di 39% run; di Hutan Dalam 94% selamat dengan 6,5 battle per run, dan 49% run mencapai level 5. Perlu diuji pemain sungguhan.
 - **Sesudah prolog.** Belum ada; engine-nya siap, ceritanya menunggu loop level 1 sampai 5 terasa hidup.
 
-Bagian yang berupa terjemahan konsep ke game kartu (bukan dari konsep aslinya) dan boleh diubah lewat data: pilihan bekal di cerita pembuka, pembagian babak dan nomor barisnya, misi Nenek sebagai quest berpeluang di Hutan Awal, serta cincin sebagai jimat yang memakan slot dan boleh dibuang.
+Bagian yang berupa terjemahan konsep ke game kartu (bukan dari konsep aslinya) dan boleh diubah lewat data: pilihan bekal di cerita pembuka, pembagian babak dan nomor barisnya, misi Nenek sebagai quest berpeluang di Hutan Luar, serta cincin sebagai jimat yang memakan slot dan boleh dibuang.

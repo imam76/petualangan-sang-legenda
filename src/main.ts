@@ -119,7 +119,12 @@ async function start(): Promise<void> {
       hasSave = state.phase !== 'ended';
       // Run berakhir: hasilnya masuk profil (pulang membawa semuanya, kalah kembali ke keberangkatan).
       if (state.phase === 'ended')
-        storeProfile(settleProfile(profile ?? { endings: legacyEndings, quests: [] }, state));
+        storeProfile(
+          settleProfile(
+            profile ?? { endings: legacyEndings, quests: [], storage: { materials: {} } },
+            state,
+          ),
+        );
     });
   };
 
@@ -168,7 +173,12 @@ async function start(): Promise<void> {
       saver.clear();
       hasSave = false;
       // Quest milik hero; hero baru mengalaminya lagi dari awal.
-      storeProfile({ hero: fresh, endings: [...reachedEndings()], quests: [] });
+      storeProfile({
+        hero: fresh,
+        endings: [...reachedEndings()],
+        quests: [],
+        storage: { materials: {} },
+      });
     },
     get hasSave() {
       return hasSave;

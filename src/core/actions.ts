@@ -124,6 +124,13 @@ export type GameEvent =
   /** Perisai sementara hero hilang di awal gilirannya. */
   | { readonly type: 'tempShieldExpired'; readonly amount: number }
   | { readonly type: 'coinsGained'; readonly amount: number; readonly coins: number }
+  /** Hero mendapat bahan; `total` adalah jumlah bahan itu yang kini dibawa. */
+  | {
+      readonly type: 'materialGained';
+      readonly materialId: string;
+      readonly amount: number;
+      readonly total: number;
+    }
   | { readonly type: 'xpGained'; readonly amount: number; readonly xp: number }
   | { readonly type: 'heroMoved'; readonly column: number }
   | {

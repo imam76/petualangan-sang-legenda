@@ -1,12 +1,18 @@
 import { describe, expect, test } from 'bun:test';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import type { GameEvent } from '../../core';
 import { fixture } from '../../core/test-fixtures';
+import { contentDb } from '../../data';
+import { MATERIAL_ICONS, OBJECT_ICON_DIR } from '../theme';
 import { describeCard, describeStep } from './describe';
+
+const PUBLIC_DIR = join(import.meta.dir, '../../../public');
 
 describe('describeCard', () => {
   test('tiap jenis kartu punya tulisan jenis dan arti angkanya sendiri', () => {
-    const texts = ['m_tikus', 'm_beruang', 'm_raja', 'ramuan', 'perisai', 'koin'].map((id) =>
-      describeCard(fixture.card(id), fixture),
+    const texts = ['m_tikus', 'm_beruang', 'm_raja', 'ramuan', 'perisai', 'koin', 'kayu'].map(
+      (id) => describeCard(fixture.card(id), fixture),
     );
     expect(texts).toEqual([
       { look: 'monster', kindLabel: 'MONSTER', name: 'Tikus', value: 'Serang 2' },
@@ -15,10 +21,19 @@ describe('describeCard', () => {
       { look: 'potion', kindLabel: 'RAMUAN', name: 'Ramuan', value: '+5 HP' },
       { look: 'shield', kindLabel: 'PERISAI', name: 'Perisai', value: '+3 Perisai' },
       { look: 'coin', kindLabel: 'KOIN', name: 'Koin', value: '+4 Koin' },
+      { look: 'material', kindLabel: 'BAHAN', name: 'Kayu', value: '+3 Kayu' },
     ]);
     // Jenis kartu tidak hanya dibedakan warna: tulisan jenisnya unik.
     expect(new Set(texts.map((text) => text.kindLabel)).size).toBe(texts.length);
   });
+});
+
+test('tiap bahan di data punya ikon, dan berkas ikonnya ada (#69)', () => {
+  for (const material of contentDb.materials) {
+    const file = MATERIAL_ICONS[material.id];
+    expect(file, material.id).toBeDefined();
+    expect(existsSync(join(PUBLIC_DIR, OBJECT_ICON_DIR, `${file}.png`)), material.id).toBe(true);
+  }
 });
 
 describe('describeStep', () => {

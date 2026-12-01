@@ -3,7 +3,7 @@ id: 69
 title: "Hutan Luar: kartu bahan, dek, dan ikon"
 milestone: "M4.5: Desa dan Ekspedisi"
 labels: [konten, papan, art]
-status: todo
+status: done
 ---
 
 # #69 Hutan Luar: kartu bahan, dek, dan ikon
@@ -21,15 +21,23 @@ status: todo
 - Bot simulasi mengenal kartu bahan. `tests/tempo.test.ts` mendapat penjaga untuk run Hutan Luar biasa (angkanya dari `bun run sim`), dan penjaga misi Nenek (#78) tetap dijaga.
 - GDD: bagian Hutan Luar dipindah ke aturan yang berlaku, entri Riwayat ditambah.
 
-**Menunggu keputusan**
-- Aturan "potion minimal sekali tiap 4 baris": dek Hutan Luar di GDD tidak punya potion, sedangkan generator dek sekarang mewajibkannya (dan melempar error kalau dek tidak punya potion).
+**Keputusan**
+- Aturan "potion minimal sekali tiap 4 baris" hanya berlaku untuk wilayah yang deknya memuat potion (usulan, disetujui pemilik proyek 1 Des 2026). Dek Hutan Luar tanpa potion.
 
 **Selesai jika**
-- [ ] Run Hutan Luar 10 baris berisi kebanyakan kartu bahan; menurut `bun run sim`, rata-rata battle per run di bawah 1.
-- [ ] Mengambil kartu Kayu ×3 menambah 3 Kayu; pulang menambah gudang dengan bahan run itu; kalah tidak menambah apa pun.
-- [ ] Batu, Tanaman Obat, dan Telur tidak pernah muncul sebelum baris yang ditulis di data (test dek).
-- [ ] Bobot, jumlah per kartu, dan kelangkaan bahan hanya ada di data.
-- [ ] Ikon bahan tampil benar di kartu papan dan di gudang desa (dicek di browser).
-- [ ] `tests/tempo.test.ts` lulus dengan angka Hutan Luar yang baru, tanpa test yang dihapus.
+- [x] Run Hutan Luar 10 baris berisi kebanyakan kartu bahan; menurut `bun run sim`, rata-rata battle per run di bawah 1.
+- [x] Mengambil kartu Kayu ×3 menambah 3 Kayu; pulang menambah gudang dengan bahan run itu; kalah tidak menambah apa pun.
+- [x] Batu, Tanaman Obat, dan Telur tidak pernah muncul sebelum baris yang ditulis di data (test dek).
+- [x] Bobot, jumlah per kartu, dan kelangkaan bahan hanya ada di data.
+- [x] Ikon bahan tampil benar di kartu papan dan di gudang desa (dicek di browser).
+- [x] `tests/tempo.test.ts` lulus dengan angka Hutan Luar yang baru, tanpa test yang dihapus.
+
+**Hasil**
+- Bahan (`src/data/materials.ts`), kartu bahan (`kind: 'material'`), dan Temuan Langka (kartu peti dengan daftar isinya sendiri) ada di data. Hutan Awal sekarang `hutan_luar`.
+- Bahan dibawa di `hero.materials` dan tampil sebagai baris ikon di HUD papan. Gudang ada di profil (`storage.materials`) dan dilihat lewat tombol Gudang di desa. Layar hasil menyebut bahan yang masuk gudang atau yang hilang.
+- Save run versi 5 (bahan hero; `hutan_awal` dipetakan ke `hutan_luar`), profil versi 3 (gudang).
+- Bot (500 run, hero baru): Hutan Luar 100% selamat, 0 battle per run, 12,9 bahan per run; kartu Nenek muncul di 51% run, rumah Nenek dicapai di 39% run. Hutan Dalam tidak berubah.
+- Cek browser: 14 pemeriksaan lulus (kartu bahan dengan ikon di papan, HUD, layar hasil pulang dan kalah, gudang kosong dan berisi); console hanya berisi pesan koneksi Vite.
+- Dua test battle tampilan (`src/render/battle/*.test.ts`) dulu memakai wilayah pertama di data; sekarang memakai Hutan Dalam, karena Hutan Luar hampir tanpa battle.
 
 **Bergantung pada:** #67, #68, #78

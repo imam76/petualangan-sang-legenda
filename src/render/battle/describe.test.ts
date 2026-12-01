@@ -16,7 +16,8 @@ import { describeEvent, describeIntent, skillAvailability } from './describe';
 import { viewOf } from './view-model';
 
 const content = loadGameContent();
-const [region] = content.db.regions;
+// Battle diuji di Hutan Dalam, wilayah yang monsternya rapat.
+const region = content.region('hutan_dalam');
 const noStatuses = { statuses: [] };
 
 const enemy = (intent: Intent, statuses: EnemyState['statuses'] = []) => ({ intent, statuses });
@@ -130,7 +131,7 @@ describe('describeEvent', () => {
     const described = new Set<string>();
     for (let i = 0; i < 120; i++) {
       let state: GameState = createGame(
-        { seed: `log-${i}`, regionId: region?.id ?? '', hero: heroStart },
+        { seed: `log-${i}`, regionId: region.id, hero: heroStart },
         content,
       );
       for (let n = 0; state.phase !== 'ended' && n < 300; n++) {

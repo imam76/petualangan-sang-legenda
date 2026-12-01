@@ -60,6 +60,45 @@ export const cards: readonly CardDef[] = [
     loot: ['cincin_serakah', 'topeng_darah', 'jubah_terkutuk'],
   },
 
+  // Hutan Luar (#69). Jumlah bahan per kartu berbeda supaya memilih kartu tetap
+  // sebuah keputusan walau kebanyakan bahan biasa *(awal, usulan)*.
+  { id: 'bahan_ranting', name: 'Ranting', kind: 'material', materialId: 'ranting', amount: 1 },
+  { id: 'bahan_rumput', name: 'Rumput', kind: 'material', materialId: 'rumput', amount: 2 },
+  { id: 'bahan_kayu', name: 'Kayu', kind: 'material', materialId: 'kayu', amount: 3 },
+  { id: 'bahan_jamur', name: 'Jamur', kind: 'material', materialId: 'jamur', amount: 1 },
+  { id: 'bahan_batu', name: 'Batu', kind: 'material', materialId: 'batu', amount: 2 },
+  {
+    id: 'bahan_tanaman_obat',
+    name: 'Tanaman Obat',
+    kind: 'material',
+    materialId: 'tanaman_obat',
+    amount: 1,
+  },
+  {
+    id: 'bahan_sarang_telur',
+    name: 'Sarang Telur',
+    kind: 'material',
+    materialId: 'telur',
+    amount: 2,
+  },
+  {
+    // Satu item, boleh di atas level hero: dijual atau disimpan sampai levelnya cukup.
+    // Isi undiannya *(awal, usulan)*.
+    id: 'temuan_langka',
+    name: 'Temuan Langka',
+    kind: 'treasure',
+    loot: [
+      'belati_tajam',
+      'rompi_kulit',
+      'cincin_tenaga',
+      'kalung_cendekia',
+      'lentera_tua',
+      'pedang_besi',
+      'zirah_besi',
+      'gelang_perak',
+    ],
+  },
+
   // Kartu cerita prolog (docs/cerita.md). Tempat munculnya diatur alur wilayah di `regions.ts`.
   { id: 'cerita_mimpi_besar', name: 'Mimpi Besar', kind: 'event', storyId: 'mimpi_besar' },
   {

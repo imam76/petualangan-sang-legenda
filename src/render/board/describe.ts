@@ -10,7 +10,8 @@ export type CardLook =
   | 'coin'
   | 'merchant'
   | 'treasure'
-  | 'event';
+  | 'event'
+  | 'material';
 
 /**
  * Kemajuan XP menuju level berikutnya: teks untuk pemain dan isian batang (0 sampai 1).
@@ -46,6 +47,7 @@ const KIND_LABELS: Record<CardLook, string> = {
   merchant: 'PEDAGANG',
   treasure: 'PETI',
   event: 'CERITA',
+  material: 'BAHAN',
 };
 
 /** Tulisan yang tampil di sebuah kartu papan. */
@@ -105,6 +107,13 @@ export function describeCard(card: CardDef, content: ContentIndex): CardText {
         kindLabel: KIND_LABELS.event,
         name: card.name,
         value: 'Buka cerita',
+      };
+    case 'material':
+      return {
+        look: 'material',
+        kindLabel: KIND_LABELS.material,
+        name: card.name,
+        value: `+${card.amount} ${content.material(card.materialId).name}`,
       };
   }
 }
@@ -197,6 +206,14 @@ export function describeStep(
           popup: `+${event.amount} Koin`,
           tone: 'good',
         };
+      case 'materialGained': {
+        const material = content.material(event.materialId).name;
+        return {
+          log: `${name}: dapat ${event.amount} ${material} (kini ${event.total}).`,
+          popup: `+${event.amount} ${material}`,
+          tone: 'good',
+        };
+      }
     }
   }
   return null;

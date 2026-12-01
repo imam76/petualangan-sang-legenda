@@ -3,7 +3,7 @@ import type { CardDef, ContentIndex } from '../../core';
 import { CARD_COLORS, COLORS } from '../theme';
 import { createLabel } from '../ui';
 import { type CardLook, describeCard } from './describe';
-import { drawIcon } from './icons';
+import { drawIcon, materialIcon } from './icons';
 
 export const CARD_WIDTH = 220;
 export const CARD_HEIGHT = 280;
@@ -105,15 +105,24 @@ export class CardView {
     kind.position.set(0, -HALF_H + BAND_HEIGHT / 2);
     this.#kind = kind;
 
-    const icon = drawIcon(text.look, colors.icon, colors.base);
+    // Kartu bahan memakai gambar bahannya; kartu lain memakai ikon jenis kartu.
+    let icon: Container;
+    if (card.kind === 'material') {
+      icon = materialIcon(card.materialId, 150);
+    } else {
+      icon = drawIcon(text.look, colors.icon, colors.base);
+      icon.scale.set(0.95);
+    }
     icon.position.set(0, -22);
-    icon.scale.set(0.95);
 
     const name = createLabel(text.name, { size: 27, wrapWidth: CARD_WIDTH - 28 });
     name.position.set(0, 66);
 
     const value = createLabel(text.value, { size: 32, bold: true, color: colors.icon });
     value.position.set(0, 112);
+    // Nilai yang panjang (misalnya `+1 Tanaman Obat`) dikecilkan supaya tetap di dalam kartu.
+    const valueWidth = CARD_WIDTH - 24;
+    if (value.width > valueWidth) value.scale.set(valueWidth / value.width);
 
     this.#body.addChild(base, bandMask, band, kind, icon, name, value, this.#border);
     this.view.addChild(this.#body);

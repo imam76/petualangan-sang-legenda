@@ -4,6 +4,7 @@ import { cards } from './cards';
 import { backgrounds, classes, portraitParts } from './classes';
 import { heroStart } from './hero';
 import { items } from './items';
+import { materials } from './materials';
 import { monsters } from './monsters';
 import { perks } from './perks';
 import { progression, shop } from './progression';
@@ -18,6 +19,7 @@ export const contentDb: ContentDb = {
   cards,
   monsters,
   items,
+  materials,
   skills,
   statuses,
   regions,

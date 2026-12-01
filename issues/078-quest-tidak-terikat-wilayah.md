@@ -57,7 +57,7 @@ status: done
 - Data quest di `src/data/quests.ts` (`QuestDef` di `content.ts`), aturannya di `src/core/quest.ts`: kartu pembuka diundi ke dek saat run dibuat (`placeQuestCards`), dan kartu yang diambil dicatat di `state.quests` (`noteQuestCard`). Melewati kartu tidak menyentuh state sama sekali. Validasi konten menolak kartu quest yang juga ada di dek, beat, atau penutup wilayah, jadi cincin Nenek hanya bisa didapat lewat misi Nenek.
 - Misi selesai saat kartu Rumah Nenek diambil, sebelum pilihan soal cincin, jadi menerima atau menolak sama-sama menyelesaikannya.
 - Mimpi Besar menjadi quest pembuka berpeluang 100% di baris pertama, tanpa penutup. Kalau baris pertama berisi potion semua (jarang), ia tidak muncul di run itu dan muncul lagi di run berikutnya.
-- Belum dibuat: kartu tambahan dari quest sesudah diterima (misalnya serigala saat senja). Dek Hutan Awal masih memuat serigala saat senja untuk semua run; dek Hutan Luar ditata ulang di #69.
+- Belum dibuat: kartu tambahan dari quest sesudah diterima (misalnya serigala saat senja). Sejak #69 dek Hutan Luar tidak memuat serigala, jadi jalan pulang bersama Nenek sama sepinya dengan run biasa; kartu tambahan dari quest belum punya issue.
 - Naskah `hutan_dalam`, `cincin_terjaga`, dan `pulang` beserta kartu dan akhir ceritanya tidak dipakai lagi tetapi belum dihapus; menunggu keputusan pemilik proyek.
 - Profil yang dibuat sebelum #78: hero yang sudah membawa cincin Nenek dicatat sudah menyelesaikan Mimpi Besar dan misi Nenek, supaya tidak ditawari cincin kedua (dijaga test data). Hero lain mulai dari daftar quest kosong.
 - Simulasi bot dan cek browser: lihat Riwayat GDD (1 Desember 2026, #78).

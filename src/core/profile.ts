@@ -26,6 +26,8 @@ export interface Profile {
   readonly endings: readonly string[];
   /** Quest yang sudah diselesaikan hero ini, urut dari yang pertama; tidak muncul lagi (#78). */
   readonly quests: readonly string[];
+  /** Gudang desa: bahan yang dibawa pulang, jumlah per id bahan (hanya yang 1 atau lebih) (#69). */
+  readonly storage: { readonly materials: Readonly<Record<string, number>> };
 }
 
 /**
@@ -136,7 +138,7 @@ export function newHeroProfile(start: HeroStart, content: ContentIndex): Profile
   };
 }
 
-/** Hero yang berangkat dari profil: HP penuh, Perisai 0, tanpa status, di kolom tengah. */
+/** Hero yang berangkat dari profil: HP penuh, Perisai 0, tanpa status dan bahan, di kolom tengah. */
 export function heroFromProfile(hero: ProfileHero): Draft<HeroState> {
   return {
     ...cloneAsDraft(hero),
@@ -144,12 +146,20 @@ export function heroFromProfile(hero: ProfileHero): Draft<HeroState> {
     shield: 0,
     column: CENTER_COLUMN,
     statuses: [],
+    materials: {},
   };
 }
 
-/** Bagian hero yang dibawa pulang: semuanya kecuali HP, Perisai, kolom, dan status. */
+/** Bagian hero yang dibawa pulang: semuanya kecuali HP, Perisai, kolom, status, dan bahan (bahan masuk gudang). */
 export function toProfileHero(hero: HeroState): ProfileHero {
-  const { hp: _hp, shield: _shield, column: _column, statuses: _statuses, ...kept } = hero;
+  const {
+    hp: _hp,
+    shield: _shield,
+    column: _column,
+    statuses: _statuses,
+    materials: _materials,
+    ...kept
+  } = hero;
   return cloneAsDraft(kept);
 }
 
@@ -173,20 +183,25 @@ export function heroAfterRun(state: GameState): ProfileHero {
 
 /**
  * Profil sesudah run `state` berakhir: hero sesuai `heroAfterRun`, akhir cerita
- * yang baru dicapai, dan quest yang selesai. Quest hanya tercatat kalau hero
- * pulang; kalah berarti quest itu belum selesai.
+ * yang baru dicapai, quest yang selesai, dan gudang. Quest dan bahan hanya
+ * tercatat kalau hero pulang: bahan run masuk gudang, dan kalah membuang
+ * keduanya (quest itu belum selesai).
  */
 export function settleProfile(
-  profile: Pick<Profile, 'endings' | 'quests'> | null,
+  profile: Pick<Profile, 'endings' | 'quests' | 'storage'> | null,
   state: GameState,
 ): Profile {
   const endings = [...(profile?.endings ?? [])];
   if (state.ending !== null && !endings.includes(state.ending)) endings.push(state.ending);
   const quests = [...(profile?.quests ?? [])];
+  const materials = { ...profile?.storage.materials };
   if (state.outcome === 'won') {
     for (const id of questsDone(state)) if (!quests.includes(id)) quests.push(id);
+    for (const [id, count] of Object.entries(state.hero.materials)) {
+      materials[id] = (materials[id] ?? 0) + count;
+    }
   }
-  return { hero: heroAfterRun(state), endings, quests };
+  return { hero: heroAfterRun(state), endings, quests, storage: { materials } };
 }
 
 /** Barang yang bertambah dan berkurang dari `before` ke `after`, dihitung per salinan. */

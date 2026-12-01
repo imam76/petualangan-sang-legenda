@@ -92,6 +92,7 @@ function validContent(): ContentDb {
     skills: [skill({ id: 'tebas', name: 'Tebas', actionCost: 1, cooldown: 2, target: 'enemy' })],
     statuses: [],
     ...baseline,
+    materials: [],
     regions: [
       {
         id: 'hutan',
@@ -306,6 +307,7 @@ describe('validateContent', () => {
       skills: [skill({ id: 'tebas', name: 'Tebas', actionCost: 3, cooldown: -1, target: 'enemy' })],
       statuses: [],
       ...baseline,
+      materials: [],
       regions: [
         {
           ...region,
@@ -402,12 +404,10 @@ describe('validateContent', () => {
     expectIssue(nothingAtStart, HUTAN, message);
   });
 
-  test('dek harus punya potion yang boleh muncul di tiap baris mulai baris 3', () => {
+  test('dek yang memuat potion harus bisa memunculkannya di tiap baris mulai baris 3; dek tanpa potion bebas dari aturan itu', () => {
     const message = 'kartu potion yang boleh muncul di tiap baris mulai baris 3';
 
-    const noPotion = validateContent(withDeck([{ cardId: 'kartu_tikus', weight: 4 }]));
-    expect(noPotion).toHaveLength(1);
-    expectIssue(noPotion, HUTAN, message);
+    expect(validateContent(withDeck([{ cardId: 'kartu_tikus', weight: 4 }]))).toEqual([]);
 
     const latePotion = validateContent(
       withDeck([

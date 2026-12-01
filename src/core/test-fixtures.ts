@@ -152,7 +152,9 @@ export const fixtureDb: ContentDb = {
     { id: 'ramuan', name: 'Ramuan', kind: 'potion', heal: 5 },
     { id: 'perisai', name: 'Perisai', kind: 'shield', shield: 3 },
     { id: 'koin', name: 'Koin', kind: 'coin', coins: 4 },
+    { id: 'kayu', name: 'Kayu', kind: 'material', materialId: 'kayu', amount: 3 },
   ],
+  materials: [{ id: 'kayu', name: 'Kayu', rarity: 'common' }],
   items: [
     {
       id: 'ramuan_botol',

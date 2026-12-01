@@ -61,6 +61,9 @@ export interface SaveMigration {
  *   kalah, hero kembali ke bekal kelasnya, seperti aturan lama run itu.
  * - 3 ke 4: quest (#78). State mendapat catatan quest, kosong untuk run lama. Kartu
  *   penutup quest yang sudah ada di papan run lama tetap menyelesaikan quest-nya.
+ * - 4 ke 5: bahan (#69). Hero mendapat daftar bahan, kosong untuk run lama. Hutan Awal
+ *   berganti id menjadi Hutan Luar, jadi run lama di `hutan_awal` dipetakan ke `hutan_luar`;
+ *   kartu yang sudah di papannya tetap kartu lama dan tetap ada di konten.
  */
 export const SAVE_MIGRATIONS: readonly SaveMigration[] = [
   {
@@ -99,6 +102,14 @@ export const SAVE_MIGRATIONS: readonly SaveMigration[] = [
     from: 3,
     migrate: (state) => (isRecord(state) ? { ...state, quests: {} } : state),
   },
+  {
+    from: 4,
+    migrate: (state) => {
+      if (!isRecord(state) || !isRecord(state.hero)) return state;
+      const regionId = state.regionId === 'hutan_awal' ? 'hutan_luar' : state.regionId;
+      return { ...state, regionId, hero: { ...state.hero, materials: {} } };
+    },
+  },
 ];
 
 /**
@@ -107,8 +118,11 @@ export const SAVE_MIGRATIONS: readonly SaveMigration[] = [
  *   berasal dari prolog lama, saat cincin Nenek hanya didapat di akhir misi Nenek:
  *   hero yang membawanya sudah menjalani misi itu dan pembukanya, jadi keduanya
  *   dicatat selesai supaya Nenek tidak menawarkan cincin kedua. Hero lain mulai
- *   dari daftar kosong. (Satu-satunya tempat core menyebut id konten; hanya untuk
- *   profil lama ini.)
+ *   dari daftar kosong.
+ * - 2 ke 3: gudang (#69). Profil mendapat gudang bahan yang masih kosong.
+ *
+ * Migrasi profil 1 ke 2 dan migrasi save 4 ke 5 adalah satu-satunya tempat core
+ * menyebut id konten; hanya untuk data lama itu.
  */
 export const PROFILE_MIGRATIONS: readonly SaveMigration[] = [
   {
@@ -123,6 +137,11 @@ export const PROFILE_MIGRATIONS: readonly SaveMigration[] = [
       const quests = carried.includes('cincin_nenek') ? ['mimpi_besar', 'misi_nenek'] : [];
       return { ...profile, quests };
     },
+  },
+  {
+    from: 2,
+    migrate: (profile) =>
+      isRecord(profile) ? { ...profile, storage: { materials: {} } } : profile,
   },
 ];
 
@@ -305,6 +324,13 @@ const isInt = (value: unknown, min = 0): value is number =>
 const isStringList = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((entry) => typeof entry === 'string');
 
+/** Jumlah per bahan: id yang ada di konten, masing-masing bilangan bulat 1 atau lebih. */
+const isMaterialCounts = (value: unknown, content: ContentIndex): boolean =>
+  isRecord(value) &&
+  Object.entries(value).every(
+    ([id, count]) => content.db.materials.some((material) => material.id === id) && isInt(count, 1),
+  );
+
 /**
  * Periksa bentuk dan rujukan sebuah state yang dibaca dari save. Mengembalikan
  * satu kalimat tentang masalah pertama yang ditemukan, atau `null` kalau state
@@ -387,6 +413,7 @@ export function findStateProblem(value: unknown, content: ContentIndex): string 
     if (!isInt(hero[key])) return `hero.${key} bukan bilangan bulat`;
   }
   if ((hero.hp as number) > (hero.maxHp as number)) return 'HP hero di luar batas';
+  if (!isMaterialCounts(hero.materials, content)) return 'bahan hero tidak sah';
   const heroStatusProblem = checkStatuses(hero.statuses, statuses);
   if (heroStatusProblem) return `hero: ${heroStatusProblem}`;
 
@@ -585,6 +612,9 @@ export function findProfileProblem(value: unknown, content: ContentIndex): strin
   const heroProblem = findProfileHeroProblem(value.hero, content, 'hero');
   if (heroProblem) return heroProblem;
   if (!isStringList(value.endings)) return 'daftar akhir cerita tidak ada';
+  if (!isRecord(value.storage) || !isMaterialCounts(value.storage.materials, content)) {
+    return 'isi gudang tidak sah';
+  }
   if (!isStringList(value.quests)) return 'daftar quest yang selesai tidak ada';
   const unknownQuest = value.quests.find(
     (id) => !content.db.quests.some((quest) => quest.id === id),

@@ -22,6 +22,7 @@ export const CARD_COLORS = {
   merchant: { base: 0x143b40, band: 0x23707a, icon: 0xa8ece8 },
   treasure: { base: 0x3f2a18, band: 0x9a5b2a, icon: 0xf5c08a },
   event: { base: 0x2f2a4d, band: 0x5b4fa0, icon: 0xe6dcff },
+  material: { base: 0x2b3a1c, band: 0x55702a, icon: 0xd8eeb0 },
 } as const;
 
 /**
@@ -45,12 +46,30 @@ export const MOOD_FALLBACK = 'siang';
  * memakai warna suasana di atas saja; selubung suasana tetap berlaku di atas gambar.
  */
 export const REGION_SCENERY: Record<string, string> = {
-  hutan_awal: 'latar/hutan-luar',
+  hutan_luar: 'latar/hutan-luar',
 };
 
 /** Ikon di lambang wilayah pada HUD papan (alias aset). Wilayah lain memakai lambang game. */
 export const REGION_EMBLEMS: Record<string, string> = {
-  hutan_awal: 'ikon/herba',
+  hutan_luar: 'ikon/herba',
+};
+
+/** Folder ikon benda paket "Cozy World UI Premium Pack" di `public/`; lihat docs/lisensi-aset.md. */
+export const OBJECT_ICON_DIR =
+  'assets/ui/COZY WORLD UI PREMIUM PACK/COZY WORLD UI PREMIUM PACK/ASSETS/ALL SPRITES/Icons objects';
+
+/**
+ * Ikon tiap bahan menurut id bahan (#69): berkas di `OBJECT_ICON_DIR`, tanpa `.png`.
+ * Dimuat sebagai alias `bahan/<id>`.
+ */
+export const MATERIAL_ICONS: Record<string, string> = {
+  ranting: 'b/icon_firewood',
+  rumput: 'a/icon_wheat',
+  kayu: 'b/icon_logs_brown',
+  jamur: 'a/icon_mushroom_red',
+  batu: 'b/icon_stone',
+  tanaman_obat: 'a/icon_herbs',
+  telur: 'b/icon_eggs',
 };
 
 /** Warna per kelangkaan item dan perk. */

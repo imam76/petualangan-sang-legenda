@@ -1,11 +1,11 @@
 import type { RegionDef } from '../core/content';
 
 /**
- * Wilayah prolog (docs/cerita.md), keduanya dipilih dari desa (`fromVillage`).
- * Hutan Awal adalah hutan dekat desa: sepi dan pendek. Hutan Dalam jauh dari
- * desa, tempat hero naik level; sementara ia bisa dipilih dari desa sampai #70
- * membuatnya dicapai lewat "lanjut". Keduanya tanpa kartu penutup: wilayah
- * selesai begitu baris terakhirnya dilewati.
+ * Wilayah yang dipilih dari desa (`fromVillage`). Hutan Luar adalah hutan dekat
+ * desa, tempat mencari bahan: kebanyakan kartu bahan, monster sangat jarang. Hutan
+ * Dalam jauh dari desa, tempat hero naik level; sementara ia bisa dipilih dari desa
+ * sampai #70 membuatnya dicapai lewat "lanjut". Keduanya tanpa kartu penutup:
+ * wilayah selesai begitu baris terakhirnya dilewati.
  *
  * Cerita yang menumpang di wilayah (misi Nenek, Mimpi Besar) ditulis sebagai
  * quest di `quests.ts`, bukan di sini. Cerita yang wajib dan tidak boleh
@@ -13,26 +13,28 @@ import type { RegionDef } from '../core/content';
  */
 export const regions: readonly RegionDef[] = [
   {
-    id: 'hutan_awal',
-    name: 'Hutan Awal',
-    description: 'Hutan dekat desa. Kebanyakan jalan tenang, sesekali tikus.',
+    id: 'hutan_luar',
+    name: 'Hutan Luar',
+    description: 'Hutan dekat desa, tempat mencari bahan. Monster jarang.',
     fromVillage: true,
     length: 10,
+    // Babak hanya suasana; isi deknya sama sepanjang hari.
     acts: [
       { id: 'siang', name: 'Siang', fromRow: 0, mood: 'siang' },
       { id: 'senja', name: 'Senja', fromRow: 7, mood: 'senja' },
     ],
+    // Bobot dari tabel GDD tanpa buruan (#71) *(awal, usulan)*. Tanpa potion, jadi aturan
+    // potion tiap 4 baris tidak berlaku di sini. Bahan langka baru muncul di baris belakang.
     deck: [
-      // Hutan dekat desa: kebanyakan jalan tenang, sesekali tikus.
-      { cardId: 'monster_tikus_gua', weight: 3 },
-      { cardId: 'monster_serigala_hutan', weight: 1, act: 'siang', fromRow: 3 },
-      // Senja: hutan sedikit lebih berbahaya.
-      { cardId: 'monster_serigala_hutan', weight: 3, act: 'senja' },
-      { cardId: 'potion_kecil', weight: 3 },
-      { cardId: 'perisai_kayu', weight: 1 },
-      { cardId: 'koin_segenggam', weight: 4 },
-      { cardId: 'pedagang_keliling', weight: 1, fromRow: 3 },
-      { cardId: 'peti_kayu', weight: 2 },
+      { cardId: 'bahan_ranting', weight: 18 },
+      { cardId: 'bahan_rumput', weight: 15 },
+      { cardId: 'bahan_kayu', weight: 12 },
+      { cardId: 'bahan_jamur', weight: 12 },
+      { cardId: 'bahan_batu', weight: 8, fromRow: 3 },
+      { cardId: 'bahan_tanaman_obat', weight: 6, fromRow: 5 },
+      { cardId: 'bahan_sarang_telur', weight: 4, fromRow: 6 },
+      { cardId: 'temuan_langka', weight: 4 },
+      { cardId: 'monster_tikus_gua', weight: 1 },
     ],
   },
   {

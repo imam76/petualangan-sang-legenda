@@ -19,6 +19,11 @@ function isMerchant(card: CardDef): boolean {
   return card.kind === 'merchant';
 }
 
+/** Aturan potion tiap `POTION_WINDOW` baris hanya berlaku untuk wilayah yang deknya memuat potion. */
+function hasPotion(region: RegionDef, content: ContentIndex): boolean {
+  return region.deck.some((entry) => content.card(entry.cardId).kind === 'potion');
+}
+
 function pickWeighted(entries: readonly DeckEntry[], rng: Draft<RngState>): DeckEntry {
   const total = entries.reduce((sum, entry) => sum + entry.weight, 0);
   let roll = nextInt(rng, 1, total);
@@ -40,7 +45,8 @@ function pickWeighted(entries: readonly DeckEntry[], rng: Draft<RngState>): Deck
  * - `ELITE_FREE_ROWS` baris pertama tidak memuat elite;
  * - tidak ada baris yang berisi tiga elite;
  * - tiap baris memuat paling banyak satu pedagang;
- * - tiap `POTION_WINDOW` baris berurutan memuat minimal satu kartu potion;
+ * - tiap `POTION_WINDOW` baris berurutan memuat minimal satu kartu potion, kalau
+ *   dek wilayahnya memuat potion (Hutan Luar, misalnya, tidak);
  * - kartu hanya muncul di rentang baris dan babaknya (`fromRow`, `toRow`, `act`), jadi
  *   kesulitan naik seiring kedalaman dan isi dek bisa berbeda tiap babak.
  */
@@ -51,6 +57,7 @@ export function generateRegionDeck(
 ): (string | null)[][] {
   const rows: (string | null)[][] = [];
   const entries = region.deck.map((entry) => ({ entry, card: content.card(entry.cardId) }));
+  const potionRule = hasPotion(region, content);
   let rowsSincePotion = 0;
 
   for (let rowIndex = 0; rowIndex < region.length; rowIndex++) {
@@ -64,15 +71,15 @@ export function generateRegionDeck(
 
     // Kalau baris ini adalah kesempatan terakhir untuk memenuhi aturan potion,
     // satu kolom acak diisi potion lebih dulu.
-    let hasPotion = false;
-    if (rowsSincePotion >= POTION_WINDOW - 1) {
+    let rowHasPotion = false;
+    if (potionRule && rowsSincePotion >= POTION_WINDOW - 1) {
       const potions = available.filter(({ card }) => card.kind === 'potion');
       const column = nextInt(rng, 0, BOARD_COLUMNS - 1);
       row[column] = pickWeighted(
         potions.map(({ entry }) => entry),
         rng,
       ).cardId;
-      hasPotion = true;
+      rowHasPotion = true;
     }
 
     let elites = 0;
@@ -92,11 +99,11 @@ export function generateRegionDeck(
       const card = content.card(picked.cardId);
       if (isElite(card, content)) elites += 1;
       if (isMerchant(card)) merchants += 1;
-      if (card.kind === 'potion') hasPotion = true;
+      if (card.kind === 'potion') rowHasPotion = true;
       row[column] = picked.cardId;
     }
 
-    rowsSincePotion = hasPotion ? 0 : rowsSincePotion + 1;
+    rowsSincePotion = rowHasPotion ? 0 : rowsSincePotion + 1;
     rows.push(row);
   }
 
@@ -164,12 +171,13 @@ export function findDeckViolations(
     }
   });
 
-  for (let start = 0; start + POTION_WINDOW <= normalRows.length; start++) {
+  const potionRule = hasPotion(region, content);
+  for (let start = 0; potionRule && start + POTION_WINDOW <= normalRows.length; start++) {
     const window = normalRows.slice(start, start + POTION_WINDOW);
-    const hasPotion = window.some((row) =>
+    const found = window.some((row) =>
       row.some((cardId) => cardId !== null && content.card(cardId).kind === 'potion'),
     );
-    if (!hasPotion) {
+    if (!found) {
       violations.push(`baris ${start} sampai ${start + POTION_WINDOW - 1}: tidak ada kartu potion`);
     }
   }

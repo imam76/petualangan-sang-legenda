@@ -1,5 +1,17 @@
-import { Graphics } from 'pixi.js';
+import { Graphics, Sprite } from 'pixi.js';
+import { materialIconAlias, texture } from '../assets';
 import type { CardLook } from './describe';
+
+/**
+ * Ikon bahan dari aset (`MATERIAL_ICONS` di theme), dimuatkan ke kotak `size`
+ * tanpa mengubah perbandingan sisinya. Titik acuan di tengah.
+ */
+export function materialIcon(materialId: string, size: number): Sprite {
+  const sprite = new Sprite(texture(materialIconAlias(materialId)));
+  sprite.anchor.set(0.5);
+  sprite.scale.set(size / Math.max(sprite.texture.width, sprite.texture.height));
+  return sprite;
+}
 
 /**
  * Ikon tiap ragam kartu, digambar di sekitar titik (0, 0) dengan tinggi sekitar

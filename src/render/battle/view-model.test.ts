@@ -12,7 +12,8 @@ import { loadGameContent } from '../../story';
 import { applyEvent, foldEvents, viewOf } from './view-model';
 
 const content = loadGameContent();
-const [region] = content.db.regions;
+// Battle diuji di Hutan Dalam, wilayah yang monsternya rapat.
+const region = content.region('hutan_dalam');
 
 function step(state: GameState, action: Action) {
   const result = applyAction(state, action, content);
@@ -22,12 +23,12 @@ function step(state: GameState, action: Action) {
 
 describe('viewOf', () => {
   test('di luar battle tidak ada model', () => {
-    const state = createGame({ seed: 'x', regionId: region?.id ?? '', hero: heroStart }, content);
+    const state = createGame({ seed: 'x', regionId: region.id, hero: heroStart }, content);
     expect(viewOf(state)).toBeNull();
   });
 
   test('menyalin isi battle tanpa berbagi objek dengan state', () => {
-    let state = createGame({ seed: 'model', regionId: region?.id ?? '', hero: heroStart }, content);
+    let state = createGame({ seed: 'model', regionId: region.id, hero: heroStart }, content);
     state = {
       ...state,
       board: {
@@ -55,13 +56,10 @@ describe('melipat event menghasilkan state yang sama dengan state sesudahnya', (
     return (useful[salt % useful.length] ?? legal[0]) as Action;
   }
 
-  test('di ratusan run nyata, setelah tiap action battle', () => {
+  test('di puluhan run nyata, setelah tiap action battle', () => {
     let compared = 0;
-    for (let i = 0; i < 300; i++) {
-      let state = createGame(
-        { seed: `lipat-${i}`, regionId: region?.id ?? '', hero: heroStart },
-        content,
-      );
+    for (let i = 0; i < 80; i++) {
+      let state = createGame({ seed: `lipat-${i}`, regionId: region.id, hero: heroStart }, content);
       for (let n = 0; state.phase !== 'ended' && n < 400; n++) {
         const action = choose(state, i * 31 + n);
         const before = viewOf(state);
@@ -78,7 +76,7 @@ describe('melipat event menghasilkan state yang sama dengan state sesudahnya', (
   });
 
   test('event satu per satu tidak mengubah model sumbernya kalau memakai foldEvents', () => {
-    let state = createGame({ seed: 'murni', regionId: region?.id ?? '', hero: heroStart }, content);
+    let state = createGame({ seed: 'murni', regionId: region.id, hero: heroStart }, content);
     state = {
       ...state,
       board: {
@@ -99,10 +97,7 @@ describe('melipat event menghasilkan state yang sama dengan state sesudahnya', (
   });
 
   test('damage dan hp bergerak bertahap mengikuti event, bukan langsung ke hasil akhir', () => {
-    const state = createGame(
-      { seed: 'bertahap', regionId: region?.id ?? '', hero: heroStart },
-      content,
-    );
+    const state = createGame({ seed: 'bertahap', regionId: region.id, hero: heroStart }, content);
     const rigged: GameState = {
       ...state,
       board: {

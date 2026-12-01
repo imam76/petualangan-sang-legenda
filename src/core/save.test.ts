@@ -250,9 +250,9 @@ describe('versi skema dan migrasi', () => {
     });
   });
 
-  test('versi terkini adalah 4, dan tiap versi lama punya migrasi ke versi berikutnya', () => {
+  test('versi terkini adalah 5, dan tiap versi lama punya migrasi ke versi berikutnya', () => {
     // Saat skema berubah, naikkan SAVE_VERSION dan tambahkan migrasinya; test ini menunjuk kewajiban itu.
-    expect(SAVE_VERSION).toBe(4);
+    expect(SAVE_VERSION).toBe(5);
     for (let version = 1; version < SAVE_VERSION; version++) {
       expect(SAVE_MIGRATIONS.some((migration) => migration.from === version)).toBe(true);
     }
@@ -261,7 +261,12 @@ describe('versi skema dan migrasi', () => {
 
 describe('profil hero (#67)', () => {
   test('profil disimpan lalu dibaca sama persis; yang rusak, terlalu baru, atau tidak cocok dilaporkan tanpa crash', () => {
-    const profile = { hero: newHeroProfile({ name: 'Ayu' }, content), endings: [], quests: [] };
+    const profile = {
+      hero: newHeroProfile({ name: 'Ayu' }, content),
+      endings: [],
+      quests: [],
+      storage: { materials: {} },
+    };
     const raw = serializeProfile(profile);
     expect(parseProfile(raw, content)).toEqual({ ok: true, profile, migratedFrom: null });
 
@@ -280,7 +285,7 @@ describe('profil hero (#67)', () => {
     expect(problem(serializeSave(enter(content, ['koin', 'koin', 'koin']).state))).toBe('corrupt');
     expect(parseSave(raw, content)).toMatchObject({ ok: false, problem: 'corrupt' });
     expect(problem(edited((envelope) => (envelope.version = PROFILE_VERSION + 1)))).toBe('too_new');
-    // Profil versi 1 (sebelum quest) dimuat dengan daftar quest yang selesai masih kosong.
+    // Profil versi 1 (sebelum quest dan gudang) dimuat dengan daftar quest dan gudang yang masih kosong.
     const oldProfile = parseProfile(
       edited((envelope) => {
         envelope.version = 1;
@@ -288,7 +293,11 @@ describe('profil hero (#67)', () => {
       }),
       content,
     );
-    expect(oldProfile).toMatchObject({ ok: true, profile: { quests: [] }, migratedFrom: 1 });
+    expect(oldProfile).toMatchObject({
+      ok: true,
+      profile: { quests: [], storage: { materials: {} } },
+      migratedFrom: 1,
+    });
     expect(
       problem(edited((envelope) => Object.assign(envelope.profile.hero, { perks: ['hantu'] }))),
     ).toBe('invalid');

@@ -48,7 +48,9 @@ export type CardDef =
   /** Peti harta: memberi satu item yang diundi dari `loot` (#22). */
   | (DefBase & { readonly kind: 'treasure'; readonly loot: readonly string[] })
   /** Membuka cerita bercabang `storyId` (#28). */
-  | (DefBase & { readonly kind: 'event'; readonly storyId: string });
+  | (DefBase & { readonly kind: 'event'; readonly storyId: string })
+  /** Memberi `amount` bahan `materialId` (#69). */
+  | (DefBase & { readonly kind: 'material'; readonly materialId: string; readonly amount: number });
 
 export type CardKind = CardDef['kind'];
 
@@ -139,6 +141,15 @@ export const ITEM_RARITIES = ['common', 'rare', 'legendary'] as const;
 /** Slot equipment untuk item `kind` ini, atau `null` kalau bukan equipment. */
 export function slotOf(kind: ItemKind): EquipSlot | null {
   return (EQUIP_SLOTS as readonly string[]).includes(kind) ? (kind as EquipSlot) : null;
+}
+
+/**
+ * Bahan dari wilayah (ranting, kayu, jamur, dan lainnya), untuk dibuat jadi item
+ * di pengrajin (#77). Selama run hero membawanya sebagai jumlah per bahan tanpa
+ * batas slot; pulang memindahkannya ke gudang desa.
+ */
+export interface MaterialDef extends DefBase {
+  readonly rarity: ItemRarity;
 }
 
 /** Kemampuan pasif yang dimiliki bersama item dan perk. */
@@ -431,6 +442,7 @@ export interface ContentDb {
   readonly cards: readonly CardDef[];
   readonly monsters: readonly MonsterDef[];
   readonly items: readonly ItemDef[];
+  readonly materials: readonly MaterialDef[];
   readonly skills: readonly SkillDef[];
   readonly statuses: readonly StatusDef[];
   readonly regions: readonly RegionDef[];
@@ -450,6 +462,7 @@ export const CONTENT_LIMITS = {
   cardHeal: [1, 99],
   cardShield: [1, 99],
   cardCoins: [1, 999],
+  cardMaterialAmount: [1, 99],
   monsterMaxHp: [1, 999],
   monsterAttack: [1, 99],
   monsterXp: [0, 999],
@@ -506,6 +519,7 @@ const CARD_KIND_SET: Record<CardKind, true> = {
   merchant: true,
   treasure: true,
   event: true,
+  material: true,
 };
 
 /**
@@ -558,6 +572,7 @@ export function validateContent(content: ContentDb): ContentIssue[] {
   checkBase('cards', content.cards);
   checkBase('monsters', content.monsters);
   checkBase('items', content.items);
+  checkBase('materials', content.materials);
   checkBase('skills', content.skills);
   checkBase('statuses', content.statuses);
   checkBase('regions', content.regions);
@@ -571,6 +586,7 @@ export function validateContent(content: ContentDb): ContentIssue[] {
 
   const statusIds = new Set(content.statuses.map((status) => status.id));
   const itemIds = new Set(content.items.map((item) => item.id));
+  const materialIds = new Set(content.materials.map((material) => material.id));
   const skillIds = new Set(content.skills.map((skill) => skill.id));
   const classIds = new Set(content.classes.map((def) => def.id));
   const storyIds = new Set(content.stories.map((def) => def.id));
@@ -926,6 +942,15 @@ export function validateContent(content: ContentDb): ContentIssue[] {
         break;
       case 'merchant':
         break;
+      case 'material':
+        if (!materialIds.has(card.materialId)) {
+          issues.push({
+            where,
+            message: `materialId merujuk bahan yang tidak ada: ${JSON.stringify(card.materialId)}`,
+          });
+        }
+        checkRange(where, 'amount', card.amount, CONTENT_LIMITS.cardMaterialAmount);
+        break;
       case 'event':
         if (!storyIds.has(card.storyId)) {
           issues.push({
@@ -989,6 +1014,15 @@ export function validateContent(content: ContentDb): ContentIssue[] {
       }
     }
   };
+
+  content.materials.forEach((material, index) => {
+    if (!(ITEM_RARITIES as readonly string[]).includes(material.rarity)) {
+      issues.push({
+        where: at('materials', index, material),
+        message: `rarity tidak dikenal: ${JSON.stringify(material.rarity)} (yang sah: ${ITEM_RARITIES.join(', ')})`,
+      });
+    }
+  });
 
   content.items.forEach((item, index) => {
     const where = at('items', index, item);
@@ -1505,7 +1539,10 @@ export function validateContent(content: ContentDb): ContentIssue[] {
           message: `deck harus memuat minimal satu kartu selain elite, boss, dan pedagang di tiap baris; tidak ada di baris ${noPlain.join(', ')}`,
         });
       }
-      const noPotion = rowsWithout((card) => card.kind === 'potion', POTION_WINDOW - 1);
+      // Aturan potion hanya berlaku untuk wilayah yang deknya memuat potion (lihat `deck.ts`).
+      const noPotion = known.some(({ card }) => card.kind === 'potion')
+        ? rowsWithout((card) => card.kind === 'potion', POTION_WINDOW - 1)
+        : [];
       if (noPotion.length > 0) {
         issues.push({
           where,
@@ -1653,6 +1690,7 @@ export interface ContentIndex {
   card(id: string): CardDef;
   monster(id: string): MonsterDef;
   item(id: string): ItemDef;
+  material(id: string): MaterialDef;
   skill(id: string): SkillDef;
   status(id: string): StatusDef;
   region(id: string): RegionDef;
@@ -1692,6 +1730,7 @@ export function indexContent(db: ContentDb, storyRunner: StoryRunner | null = nu
     card: lookup('kartu', db.cards),
     monster: lookup('monster', db.monsters),
     item: lookup('item', db.items),
+    material: lookup('bahan', db.materials),
     skill: lookup('skill', db.skills),
     status: lookup('status', db.statuses),
     region: lookup('wilayah', db.regions),

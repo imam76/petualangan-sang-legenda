@@ -20,29 +20,30 @@ Dokumen acuan aturan game. Angka bertanda *(awal)* adalah titik berangkat yang d
 
 ## Struktur run
 
-Rancangan penuhnya 3 wilayah berurutan, tiap wilayah satu papan kartu dengan panjang tetap yang ditutup boss. **Yang dimainkan sekarang adalah prolog** (`cerita.md`): dua wilayah, masing-masing satu run, tanpa boss dan tanpa kartu penutup, keduanya dipilih dari desa. Hutan Awal (10 baris, sepi) tempat misi Nenek bisa muncul sebagai quest; Hutan Dalam (15 baris, monster rapat) tempat hero naik level. Run baru memakai seed acak; seed yang sama dengan hero yang sama menghasilkan run yang sama. Hero baru dibuat di layar buat hero dari kelas, latar belakang, nama, dan tampilan pilihan pemain: level 1, XP 0, koin 0, serta equipment, skill, dan item habis pakai milik kelasnya (Petarung: Pedang Latih, empat skill, 1 Ramuan). Sesudah itu hero dibawa terus dari run ke run (lihat Desa dan ekspedisi): tiap run berangkat dengan HP penuh dan Perisai 0, sisanya seperti di profil.
+Rancangan penuhnya 3 wilayah berurutan, tiap wilayah satu papan kartu dengan panjang tetap yang ditutup boss. **Yang dimainkan sekarang adalah prolog** (`cerita.md`): dua wilayah, masing-masing satu run, tanpa boss dan tanpa kartu penutup, keduanya dipilih dari desa. Hutan Luar (10 baris, tempat mencari bahan) tempat misi Nenek bisa muncul sebagai quest; Hutan Dalam (15 baris, monster rapat) tempat hero naik level. Run baru memakai seed acak; seed yang sama dengan hero yang sama menghasilkan run yang sama. Hero baru dibuat di layar buat hero dari kelas, latar belakang, nama, dan tampilan pilihan pemain: level 1, XP 0, koin 0, serta equipment, skill, dan item habis pakai milik kelasnya (Petarung: Pedang Latih, empat skill, 1 Ramuan). Sesudah itu hero dibawa terus dari run ke run (lihat Desa dan ekspedisi): tiap run berangkat dengan HP penuh dan Perisai 0, sisanya seperti di profil.
 
 Struktur ini sedang diganti oleh desa dan ekspedisi (bagian berikut), bertahap; bagian yang sudah berlaku ditandai di sana.
 
 ## Desa dan ekspedisi
 
-*Ditetapkan 1 Desember 2026 bersama pemilik proyek, dibuat bertahap (#67 sampai #78).* **Sudah berlaku:** Yang dibawa terus (kecuali gudang) dan Kalah (#67); desa sebagai tempat berangkat dan pulang (#68). Bagian lain masih rancangan; sampai dibuat, yang berjalan adalah aturan lama.
+*Ditetapkan 1 Desember 2026 bersama pemilik proyek, dibuat bertahap (#67 sampai #78).* **Sudah berlaku:** Yang dibawa terus dan Kalah (#67); desa sebagai tempat berangkat dan pulang (#68); Hutan Luar (kecuali buruan), bahan, dan gudang bahan (#69). Bagian lain masih rancangan; sampai dibuat, yang berjalan adalah aturan lama.
 
 ### Alur
 
-- **Desa** adalah markas di antara run. Di desa pemain memilih: **Berpetualang** (pilih wilayah lalu berangkat), **Toko** (jual beli), atau **Pengrajin** (membuat item dari bahan). *Berlaku sejak #68:* desa menampilkan hero (potret, level, XP, perk, koin); Berpetualang membuka daftar wilayah dengan keterangannya. Toko dan Pengrajin tampil terkunci sampai isinya diputuskan (#76, #77).
+- **Desa** adalah markas di antara run. Di desa pemain memilih: **Berpetualang** (pilih wilayah lalu berangkat), **Gudang**, **Toko** (jual beli), atau **Pengrajin** (membuat item dari bahan). *Berlaku sejak #68:* desa menampilkan hero (potret, level, XP, perk, koin); Berpetualang membuka daftar wilayah dengan keterangannya. *Berlaku sejak #69:* Gudang menampilkan bahan yang tersimpan (hanya dilihat). Toko dan Pengrajin tampil terkunci sampai isinya diputuskan (#76, #77).
 - Satu run adalah satu kali berangkat dari desa sampai pulang atau kalah. *Berlaku sejak #68:* hero baru langsung masuk desa, dan run yang berakhir (pulang atau kalah) menampilkan layar hasil lalu kembali ke desa.
-- Wilayah yang bisa dipilih dari desa: **Hutan Luar**, dan nanti **Gua**. Hutan Luar adalah Hutan Awal yang sekarang (`hutan_awal`); keduanya satu tempat. *Sementara:* yang bisa dipilih sekarang Hutan Awal dan Hutan Dalam; Hutan Dalam dicabut dari pilihan desa begitu bisa dicapai lewat "lanjut" (#70).
+- Wilayah yang bisa dipilih dari desa: **Hutan Luar**, dan nanti **Gua**. *Berlaku sejak #69:* Hutan Awal sudah menjadi Hutan Luar (`hutan_luar`); run yang tersimpan di Hutan Awal berlanjut di Hutan Luar. *Sementara:* yang bisa dipilih sekarang Hutan Luar dan Hutan Dalam; Hutan Dalam dicabut dari pilihan desa begitu bisa dicapai lewat "lanjut" (#70).
 - Selesai Hutan Luar atau Gua, pemain memilih: **lanjut** ke Hutan Dalam, atau **pulang**. Selesai Hutan Dalam, hero pulang.
 - Pulang hanya bisa di akhir wilayah. Pulang membawa semua hasil run ke desa. Pilihan lanjut atau pulang adalah inti tegangnya: lanjut berarti hasil lebih bagus, tetapi semua yang sudah dikumpulkan ikut dipertaruhkan.
 
 ### Yang dibawa terus
 
-*Berlaku sejak #67, kecuali gudang.*
+*Berlaku sejak #67; gudang bahan sejak #69.*
 
-- Hero disimpan sebagai **profil**: nama, kelas, latar belakang, tampilan, stat dasar, HP maksimum, level, XP, poin perk yang belum dipilih, perk, koin, dan barang. Profil hanya berubah saat hero baru dibuat dan saat run berakhir; selama run berjalan, profil tetap keadaan saat berangkat.
+- Hero disimpan sebagai **profil**: nama, kelas, latar belakang, tampilan, stat dasar, HP maksimum, level, XP, poin perk yang belum dipilih, perk, koin, dan barang. Gudang desa ikut di profil. Profil hanya berubah saat hero baru dibuat dan saat run berakhir; selama run berjalan, profil tetap keadaan saat berangkat.
 - **Level, XP, dan perk** dibawa dari run ke run; hero tumbuh terus. Level maksimum belum ditetapkan; kurva XP (`xpToLevel`) diperpanjang sesuai kebutuhan. Poin perk yang belum dipilih ikut dibawa, dan tawarannya muncul begitu run berikutnya dimulai.
-- **Barang** yang dibawa pulang tetap di tempatnya pada hero: terpasang, jimat, tas, dan habis pakai. **Gudang** desa *(rancangan)*: bahan masuk gudang saat pulang (#69), dan barang bisa disimpan di sana (#75).
+- **Barang** yang dibawa pulang tetap di tempatnya pada hero: terpasang, jimat, tas, dan habis pakai.
+- **Bahan** dibawa hero selama run sebagai jumlah per bahan, tanpa batas slot, dan terlihat di HUD papan. Pulang memindahkan semua bahan run ke **gudang** desa, menumpuk dengan isinya; hero berangkat lagi tanpa bahan. Kalah membuang bahan run itu, dan gudang tidak berubah. Kapasitas gudang belum ditetapkan, jadi sementara tanpa batas. Menyimpan dan mengambil barang di gudang menyusul (#75).
 - **Koin** satu mata uang: koin di run dan di desa sama.
 
 ### Kalah
@@ -84,11 +85,13 @@ Empat tingkat, dipakai untuk item dan untuk seberapa jarang sebuah kartu muncul 
 
 ### Hutan Luar
 
-Wilayah untuk mencari bahan; monster sangat jarang.
+*Berlaku sejak #69, kecuali buruan (#71).* Wilayah untuk mencari bahan; monster sangat jarang. 10 baris, babak Siang dan Senja hanya sebagai suasana (isi deknya sama), tanpa kartu penutup.
 
-- **Bahan:** ranting, rumput, kayu, dan jamur paling sering; lalu batu, tanaman obat, dan telur.
-- **Buruan:** burung dan ikan (Biasa), rusa dan babi hutan (Sangat Langka).
-- **Monster level 1** (Legendaris): monster biasa, jadi tetap lewat battle.
+- **Bahan:** ranting, rumput, kayu, dan jamur paling sering (Biasa); lalu batu, tanaman obat, dan telur (Langka) *(awal, usulan)*. Kartu bahan memberi satu bahan sejumlah tertentu *(awal, usulan)*: Ranting ×1, Rumput ×2, Kayu ×3, Jamur ×1, Batu ×2, Tanaman Obat ×1, Sarang Telur (Telur ×2). Bahan langka baru muncul mulai baris 4 (batu), 6 (tanaman obat), dan 7 (sarang telur) *(awal, usulan)*.
+- **Temuan langka:** kartu yang memberi satu item acak dari daftar isinya di data *(awal, usulan)*, boleh di atas level hero. Item seperti itu menjadi pilihan pemain: dijual (begitu toko desa ada, #76) atau disimpan sampai levelnya cukup (#74).
+- **Buruan:** burung dan ikan (Biasa), rusa dan babi hutan (Sangat Langka). Belum dibuat (#71).
+- **Monster level 1** (Legendaris): Tikus Hutan, monster biasa, jadi tetap lewat battle.
+- **Tanpa potion**, jadi aturan potion tiap 4 baris tidak berlaku di sini (lihat Dek wilayah).
 
 **Menangkap buruan** memakai lemparan dadu, stat hero melawan stat dasar buruan, tanpa battle. Bentuknya skill check biasa: `1d20 +` stat efektif hero melawan DC = 10 + stat buruan *(awal)*. Rata-ratanya sama dengan kalau buruan ikut melempar dadu, tetapi peluangnya cukup ditulis sebagai satu angka, dan stat, DC, serta peluang itu terlihat sebelum kartu dipilih. Berhasil: hero mendapat bahan dan XP dari buruan itu. Gagal: buruan kabur dan kartunya habis tanpa hasil.
 
@@ -101,7 +104,7 @@ Wilayah untuk mencari bahan; monster sangat jarang.
 
 Stat dan nilai di tabel ini *(awal, usulan)*. Buruan yang berbeda menguji stat yang berbeda, jadi latar belakang ikut berguna (Pemburu menambah Kelincahan).
 
-Bobot dek *(awal, usulan)*, untuk 10 baris atau sekitar 30 kartu per run:
+Bobot dek *(awal, usulan)*, untuk 10 baris atau sekitar 30 kartu per run. Yang berlaku sekarang adalah tabel ini tanpa buruan (total bobot 80, bukan 100), jadi tiap kartu lain sedikit lebih sering dari perkiraan di kolom kanan: temuan langka sekitar 1,6 kartu per run, dan monster level 1 muncul di sekitar sepertiga run.
 
 | Kartu                            | Bobot          | Kira-kira                         |
 | -------------------------------- | -------------- | --------------------------------- |
@@ -132,6 +135,7 @@ Bobot dek *(awal, usulan)*, untuk 10 baris atau sekitar 30 kartu per run:
 
 | Kartu   | Efek saat dipilih                                                                          |
 | ------- | ------------------------------------------------------------------------------------------ |
+| Bahan   | Menambah bahan sejumlah nilainya ke bawaan hero, tanpa batas slot (#69).                   |
 | Monster | Membuka battle. Monster di kiri dan kanannya menyusul sebagai bala bantuan.                |
 | Potion  | Langsung memulihkan HP sebesar nilainya, tidak melebihi HP maksimum.                       |
 | Perisai | Menambah Perisai sebesar nilainya.                                                         |
@@ -147,7 +151,8 @@ Kartu monster tidak langsung selesai: memilihnya membuka pratinjau, lalu battle 
 - Isi dek ditentukan data wilayah: daftar kartu dan bobot kemunculannya.
 - Kesulitan naik seiring kedalaman: kartu yang berat baru masuk ke dek mulai baris tertentu, diatur per kartu di data wilayah. Dua baris pertama tidak memuat elite *(awal)*.
 - Tidak ada baris yang berisi tiga elite, dan tiap baris memuat paling banyak satu pedagang.
-- Kartu potion muncul minimal sekali tiap 4 baris *(awal)*.
+- Kartu potion muncul minimal sekali tiap 4 baris *(awal)*, di wilayah yang deknya memuat potion. Wilayah tanpa potion di deknya (Hutan Luar) tidak dipaksa memuatnya.
+- Kesulitan yang naik seiring kedalaman berlaku untuk wilayah bermonster. Di Hutan Luar, yang naik adalah kelangkaan bahan.
 
 ## Stat dan dadu
 
@@ -279,7 +284,7 @@ Monster biasa yang levelnya 3 atau lebih di bawah level hero *(awal)*, dan tidak
 
 - Run disimpan otomatis setelah tiap action, dan run baru langsung menggantikan save lama. Tombol Lanjutkan di layar judul memuat run tersimpan, atau kalau tidak ada, membuka desa dengan hero dari profil; menutup tab di tengah battle lalu membukanya melanjutkan di giliran yang sama (state RNG ikut tersimpan, jadi hasilnya persis sama dengan tanpa menutup).
 - Save adalah state run berbungkus nomor versi skema (`SAVE_VERSION`), ditulis lewat satu antarmuka `SaveStore` (browser memakai localStorage; Electron dan Android menyusul di M9). Bentuk state yang berubah menaikkan versi dan menambah satu fungsi migrasi. State run juga mencatat keadaan saat berangkat (hero dari profil, koin yang dibelanjakan, dan barang bawaan yang sudah terpakai), jadi hasil kalah tetap sama walau tab ditutup di tengah run.
-- **Profil** (hero yang dibawa terus, akhir cerita yang pernah dicapai, dan quest yang sudah selesai) disimpan terpisah dari save run, dengan nomor versi (`PROFILE_VERSION`) dan migrasinya sendiri. Profil ditulis saat hero baru dibuat dan saat run berakhir.
+- **Profil** (hero yang dibawa terus, akhir cerita yang pernah dicapai, quest yang sudah selesai, dan gudang) disimpan terpisah dari save run, dengan nomor versi (`PROFILE_VERSION`) dan migrasinya sendiri. Profil ditulis saat hero baru dibuat dan saat run berakhir.
 - Save atau profil yang rusak ditangani tanpa crash: pesan di layar judul, dan hanya yang benar-benar rusak yang dibuang. Yang berasal dari versi game lain atau tidak cocok dengan konten dibiarkan. Run yang berakhir menghapus save-nya.
 - **Antar-run.** Hero dibawa terus lewat profil (lihat Desa dan ekspedisi: Yang dibawa terus, Kalah). Wilayah tidak lagi dikunci akhir cerita; quest yang selesai, yang tersimpan di profil, tidak muncul lagi. Hero baru memulai semua quest dari awal. Unlock dan koleksi menyusul (#49).
 
@@ -340,9 +345,10 @@ Aturan dua pemain ditulis di sini saat #39 dikerjakan.
 | Tegar             | Status kebal Pingsan sesaat, supaya hero atau musuh tidak bisa dikunci terus.     |
 | Desa              | Markas di antara run: berpetualang, toko, dan pengrajin (toko dan pengrajin belum dibuka). |
 | Quest             | Cerita yang muncul dengan peluang di sebuah wilayah, boleh dilewati, dan tidak muncul lagi sesudah selesai. |
-| Gudang            | Tempat barang yang dibawa pulang; isinya aman walau hero kalah (rancangan).      |
+| Gudang            | Tempat di desa untuk bahan yang dibawa pulang; isinya aman walau hero kalah. Menyimpan barang menyusul (#75). |
 | Pengrajin         | Tempat di desa untuk membuat item dari bahan (rancangan).                         |
-| Bahan             | Barang dari wilayah (ranting, kayu, jamur, dan lainnya) untuk dibuat jadi item (rancangan). |
+| Bahan             | Barang dari wilayah (ranting, kayu, jamur, dan lainnya) untuk dibuat jadi item; dibawa tanpa batas slot dan masuk gudang saat pulang. |
+| Temuan langka     | Kartu papan Hutan Luar yang memberi satu item acak, boleh di atas level hero.    |
 | Buruan            | Hewan di papan yang memberi bahan: burung, ikan, rusa, babi hutan (rancangan).   |
 | Level wajar       | Rentang level sebuah wilayah; di atasnya XP dari wilayah itu berkurang (rancangan). |
 
@@ -365,3 +371,4 @@ Aturan dua pemain ditulis di sini saat #39 dikerjakan.
 - 1 Desember 2026: #67, hero dibawa terus. Level, XP, perk, poin perk yang belum dipilih, koin, dan barang disimpan di profil, terpisah dari save run, dan hanya ditulis saat hero baru dibuat atau run berakhir. Pulang membawa hero apa adanya; kalah mengembalikan hero ke keadaan saat berangkat, dengan barang bawaan yang terpakai dan koin yang dibelanjakan tetap hilang (salinan yang didapat di run itu dianggap terpakai lebih dulu). Barang yang dibawa pulang tetap pada hero; gudang menyusul (#69, #75). Kurva XP diperpanjang sampai level 16 (selisih ambang naik 5 tiap level sesudah level 10, *(awal)*), dibatasi jumlah perk supaya tiap naik level masih menawarkan 3 perk. Save run naik ke versi 3 (run versi 2 yang sedang berjalan berangkat dari bekal awal hero-nya); profil versi 1. Sampai desa ada (#68), "Main lagi" di layar hasil memberangkatkan lagi hero dari profil, dan Lanjutkan di layar judul juga berlaku untuk hero di profil.
 - 1 Desember 2026: #68, desa minimal. Hero baru langsung masuk desa, dan run yang berakhir kembali ke desa lewat layar hasil ("Ulangi seed ini" dihapus karena hero berikutnya sudah berbeda; seed tetap tampil dan `?seed=` tetap dipakai). Desa menampilkan hero dan tiga pilihan: Berpetualang membuka daftar wilayah yang ditandai bisa dipilih dari desa (`RegionDef.fromVillage`, dengan keterangan), sedangkan Toko dan Pengrajin terkunci. Wilayah yang dibuka akhir cerita tampil terkunci sampai akhir itu dicapai; run baru tidak lagi dimulai otomatis di wilayah terbuka yang paling akhir. Layar judul: Lanjutkan menuju run tersimpan atau desa; Hero baru meminta konfirmasi, dan hero lama baru diganti saat hero baru selesai dibuat, bersama run-nya yang belum selesai.
 - 1 Desember 2026: #78, quest. Ditetapkan pemilik proyek: quest tidak terikat wilayah, langkahnya berurutan, kartunya muncul dengan peluang dan boleh dilewati tanpa akibat apa pun, dan quest yang selesai tidak muncul lagi. Misi Nenek menjadi quest di Hutan Awal: kartu "Nenek di Tepi Jalan" muncul saat senja di sekitar 50% run *(awal)*; mengambilnya berarti menolong, dan run berakhir di Rumah Nenek, tempat satu-satunya cincin ditawarkan. Misi selesai saat Nenek sampai di rumahnya, apa pun pilihan soal cincin; menolak berarti cincin dan kemungkinan ceritanya hilang. Mimpi Besar menjadi quest pembuka di baris pertama (peluang 100%); tujuan jangka panjangnya (menjadi legenda lewat quest-quest penting) sengaja dipangkas dulu. "Cincin yang Terjaga" bukan cerita lagi: cincin hanya item yang bangun di level 5. Dicabut: beat prolog di Hutan Awal, pembuka Hutan Dalam yang memberi cincin, beat "Cincin yang Terjaga", penutup "Jalan Pulang", dan kunci wilayah lewat akhir cerita (`afterEnding`). Wilayah boleh tanpa kartu penutup. Save run naik ke versi 4 (catatan quest), profil ke versi 2 (quest yang selesai). Simulasi bot (500 run, hero baru): Hutan Awal 100% selamat, 1,2 battle per run, kartu Nenek muncul di 51% run dan bot sampai ke rumah Nenek di 40% run; Hutan Dalam 94% selamat (dari 95%), 6,5 battle per run (dari 6,1, karena run tidak lagi berhenti di "Cincin yang Terjaga"), dan 49% run mencapai level 5. `tests/tempo.test.ts` tetap lulus tanpa perubahan angka.
+- 1 Desember 2026: #69, Hutan Luar. Hutan Awal menjadi Hutan Luar (`hutan_luar`), wilayah untuk mencari bahan: tujuh bahan sebagai data baru (empat Biasa, tiga Langka *(awal, usulan)*), kartu bahan yang memberi satu bahan sejumlah tertentu, kartu Temuan Langka, dan dek dari tabel bobot GDD tanpa buruan (#71), dengan Tikus Hutan berbobot 1 dan bahan langka baru muncul di baris belakang. Babak Siang dan Senja tinggal suasana. Ditetapkan pemilik proyek, mengikuti usulan: aturan potion tiap 4 baris hanya berlaku untuk wilayah yang deknya memuat potion, karena dek Hutan Luar tanpa potion. Bahan dibawa hero selama run tanpa batas slot dan tampil di HUD; pulang memindahkannya ke gudang desa (dilihat lewat tombol Gudang), kalah membuangnya. Save run naik ke versi 5 (bahan hero; run di `hutan_awal` dipetakan ke `hutan_luar`), profil ke versi 3 (gudang). Simulasi bot (500 run, hero baru): Hutan Luar 100% selamat, 0 battle per run (bot selalu memilih bahan atau temuan di atas Tikus Hutan), 12,9 bahan per run, 2,4 item per run; kartu Nenek muncul di 51% run dan bot sampai ke rumah Nenek di 39% run (dari 40%). Hutan Dalam tidak berubah: 94% selamat, 6,5 battle per run. `tests/tempo.test.ts` menjaga Hutan Luar (battle di bawah 1 dan minimal 10 bahan per run) dan tetap menjaga misi Nenek.

@@ -3,12 +3,17 @@ import fontRegularUrl from '@fontsource/alegreya/files/alegreya-latin-400-normal
 import fontBoldUrl from '@fontsource/alegreya/files/alegreya-latin-700-normal.woff2?url';
 import type { Sound } from '@pixi/sound';
 import { Assets, type AssetsManifest, type Texture } from 'pixi.js';
-import { FONT_FAMILY } from './theme';
+import { FONT_FAMILY, MATERIAL_ICONS, OBJECT_ICON_DIR } from './theme';
 
 const publicUrl = (path: string) => `${import.meta.env.BASE_URL}${encodeURI(path)}`;
 /** Gambar dari paket UI "Cozy Free" (ZSSGameLab); lihat docs/lisensi-aset.md. */
 const cozy = (path: string) => publicUrl(`assets/ui/Cozy Free/png/${path}`);
 const cozyButton = (name: string) => cozy(`ui_components/buttons/cozy_button_${name}.png`);
+/** Ikon benda dari paket "Cozy World UI Premium Pack"; lihat docs/lisensi-aset.md. */
+const objectIcon = (file: string) => publicUrl(`${OBJECT_ICON_DIR}/${file}.png`);
+
+/** Alias tekstur ikon bahan `materialId` (#69). */
+export const materialIconAlias = (materialId: string) => `bahan/${materialId}`;
 
 /** Daftar semua aset, dikelompokkan per bundle. */
 const manifest: AssetsManifest = {
@@ -22,6 +27,10 @@ const manifest: AssetsManifest = {
         { alias: 'hero/petualang-pemula', src: publicUrl('assets/ui/petualang-pemula.png') },
         { alias: 'ikon/koin', src: publicUrl('assets/ui/coin.png') },
         { alias: 'ikon/herba', src: cozy('icons/cozy_icon_herb_bundle__97x107.png') },
+        ...Object.entries(MATERIAL_ICONS).map(([materialId, file]) => ({
+          alias: materialIconAlias(materialId),
+          src: objectIcon(file),
+        })),
         { alias: 'tombol/utama', src: cozyButton('primary_normal__353x76') },
         { alias: 'tombol/utama-sorot', src: cozyButton('primary_hover__353x76') },
         { alias: 'tombol/utama-tekan', src: cozyButton('primary_pressed__353x76') },

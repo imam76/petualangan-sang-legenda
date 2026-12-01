@@ -47,6 +47,24 @@ const finish = (
     draft.outcome = outcome;
   });
 
+describe('gudang (#69)', () => {
+  const withMaterials = (outcome: 'won' | 'lost') =>
+    finish(depart(newHeroProfile({}, content)), outcome, (draft) => {
+      draft.hero.materials = { kayu: 3, ranting: 1 };
+    });
+  const stored = { endings: [], quests: [], storage: { materials: { kayu: 2 } } };
+
+  test('pulang: bahan run masuk gudang, menumpuk dengan isinya; run berikutnya berangkat tanpa bahan', () => {
+    const profile = settleProfile(stored, withMaterials('won'));
+    expect(profile.storage.materials).toEqual({ kayu: 5, ranting: 1 });
+    expect(depart(profile.hero).hero.materials).toEqual({});
+  });
+
+  test('kalah: bahan run dibuang dan gudang tidak berubah', () => {
+    expect(settleProfile(stored, withMaterials('lost')).storage.materials).toEqual({ kayu: 2 });
+  });
+});
+
 describe('profil hero (#67)', () => {
   test('pulang: level, perk, koin, dan barang ikut ke run berikutnya, yang berangkat dengan HP penuh', () => {
     const home = finish(depart(newHeroProfile({}, content)), 'won', (draft) => {

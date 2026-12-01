@@ -59,10 +59,18 @@ describe('beban satu wilayah (#19)', () => {
   });
 });
 
-test('misi Nenek di hutan dekat desa: sepi, pendek, dan hampir pasti selamat', () => {
-  const nenek = summarize(play('hutan_awal', 100));
-  expect(nenek.winRate).toBeGreaterThanOrEqual(0.95);
-  expect(nenek.meanBattlesPerRun).toBeLessThanOrEqual(3);
+describe('Hutan Luar, hutan dekat desa (#69)', () => {
+  const luar = summarize(play('hutan_luar', 100));
+
+  test('tempat mencari bahan: battle rata-rata di bawah 1 per run, dan tiap run membawa bahan', () => {
+    expect(luar.meanBattlesPerRun).toBeLessThan(1);
+    expect(luar.meanMaterialsGained).toBeGreaterThanOrEqual(10);
+  });
+
+  test('misi Nenek di hutan dekat desa: sepi, pendek, dan hampir pasti selamat', () => {
+    expect(luar.winRate).toBeGreaterThanOrEqual(0.95);
+    expect(luar.meanBattlesPerRun).toBeLessThanOrEqual(3);
+  });
 });
 
 describe('progresi sepanjang wilayah (M3)', () => {

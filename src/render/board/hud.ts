@@ -2,12 +2,13 @@ import { Container, FillGradient, Graphics, Sprite, type Text } from 'pixi.js';
 import { actAt, type ContentIndex, type GameState, type RegionDef } from '../../core';
 import type { Animator } from '../animator';
 import { texture } from '../assets';
+import { destroyView } from '../destroy';
 import { DESIGN_HEIGHT } from '../layout';
 import { PortraitView } from '../portrait';
 import { CARD_COLORS, COLORS, REGION_EMBLEMS } from '../theme';
 import { BarView, createButton, createLabel } from '../ui';
 import { type FeedbackTone, xpProgress } from './describe';
-import { drawIcon } from './icons';
+import { drawIcon, materialIcon } from './icons';
 
 const LEFT = 150;
 const PANEL_WIDTH = 450;
@@ -17,6 +18,8 @@ const PORTRAIT = { x: LEFT + 92, y: 400, radius: 74 };
 const PROGRESS_BAR = { x: LEFT, y: 198, width: PANEL_WIDTH - 60, height: 28 };
 const HP_BAR = { x: STATS_X, y: 376, width: LEFT + PANEL_WIDTH - STATS_X, height: 30 };
 const XP_BAR = { x: LEFT, y: 574, width: PANEL_WIDTH - 30, height: 26 };
+/** Baris bahan yang dibawa (#69), di atas tombol tas: ikon dan jumlahnya per bahan. */
+const MATERIALS_ROW = { y: 846, cell: 64, icon: 40 };
 /** Lebar bayangan di belakang HUD; memudar ke kanan sampai hilang. */
 const SHADE_WIDTH = 800;
 
@@ -30,7 +33,7 @@ export type HudStat = 'hp' | 'shield' | 'coins';
 
 /**
  * Panel kiri: nama wilayah, babak dan kemajuan menuju kartu penutup, hero (nama,
- * level, HP, Perisai, koin, XP), catatan, tombol tas, dan seed.
+ * level, HP, Perisai, koin, XP), catatan, bahan yang dibawa, tombol tas, dan seed.
  */
 export class Hud {
   readonly view = new Container();
@@ -51,6 +54,9 @@ export class Hud {
   readonly #xpText: Text;
   readonly #xpBar = new BarView(XP_BAR.width, XP_BAR.height, COLORS.success);
   readonly #log: Text;
+  readonly #materials = new Container();
+  /** Isi baris bahan yang sedang tergambar, supaya baris hanya digambar ulang saat berubah. */
+  #materialsKey = '';
 
   constructor(
     content: ContentIndex,
@@ -142,6 +148,8 @@ export class Hud {
     );
     this.#log.anchor.set(0, 0);
     this.#log.position.set(LEFT, 630);
+    this.#materials.position.set(LEFT, MATERIALS_ROW.y);
+    this.#materials.label = 'hud-materials';
 
     this.#bagButton = createButton('Tas dan perlengkapan', handlers.onBag, {
       width: PANEL_WIDTH + 10,
@@ -177,6 +185,7 @@ export class Hud {
       this.#xpText,
       this.#xpBar.view,
       this.#log,
+      this.#materials,
       this.#bagButton,
       seedLabel,
     );
@@ -204,6 +213,27 @@ export class Hud {
     this.#shieldText.text = `Perisai ${shield}`;
     this.#coinsText.text = `Koin ${coins}`;
     this.#drawXp(xp, level);
+    this.#drawMaterials(state.hero.materials);
+  }
+
+  /** Bahan yang dibawa, urut seperti di data; bahan yang belum didapat tidak ditampilkan. */
+  #drawMaterials(carried: Readonly<Record<string, number>>): void {
+    const shown = this.#content.db.materials.flatMap((material) => {
+      const count = carried[material.id] ?? 0;
+      return count > 0 ? [{ id: material.id, count }] : [];
+    });
+    const key = JSON.stringify(shown);
+    if (key === this.#materialsKey) return;
+    this.#materialsKey = key;
+    for (const child of this.#materials.removeChildren()) destroyView(child);
+    shown.forEach(({ id, count }, index) => {
+      const x = index * MATERIALS_ROW.cell;
+      const icon = materialIcon(id, MATERIALS_ROW.icon);
+      icon.position.set(x + MATERIALS_ROW.icon / 2, 0);
+      const label = createLabel(String(count), { size: 28, bold: true, align: 'left' });
+      label.position.set(x + MATERIALS_ROW.icon + 2, 2);
+      this.#materials.addChild(icon, label);
+    });
   }
 
   /** Batang XP menuju level berikutnya; di level tertinggi batangnya penuh. */

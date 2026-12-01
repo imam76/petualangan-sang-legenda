@@ -90,14 +90,19 @@ export interface HeroState {
   readonly skills: readonly string[];
   /** Status yang menempel, urut dari yang pertama terpasang. */
   readonly statuses: readonly ActiveStatus[];
+  /**
+   * Bahan yang dikumpulkan di run ini: jumlah per id bahan, tanpa batas slot, hanya
+   * yang jumlahnya 1 atau lebih. Pulang memindahkannya ke gudang desa (`Profile.storage`).
+   */
+  readonly materials: Readonly<Record<string, number>>;
 }
 
 /**
  * Hero yang dibawa terus dari run ke run (profil): semua isi `HeroState` kecuali
  * yang hanya berarti selama run berjalan. Hero berangkat dengan HP penuh, Perisai 0,
- * tanpa status, di kolom tengah.
+ * tanpa status, di kolom tengah, dan tanpa bahan (bahan yang dibawa pulang masuk gudang).
  */
-export type ProfileHero = Omit<HeroState, 'hp' | 'shield' | 'column' | 'statuses'>;
+export type ProfileHero = Omit<HeroState, 'hp' | 'shield' | 'column' | 'statuses' | 'materials'>;
 
 /**
  * Catatan keberangkatan, untuk menghitung apa yang tersisa kalau hero kalah:

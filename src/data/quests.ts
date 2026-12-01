@@ -11,7 +11,7 @@ export const quests: readonly QuestDef[] = [
     // Pengantar cita-cita hero. Selesai begitu kartunya diambil.
     id: 'mimpi_besar',
     name: 'Mimpi Besar',
-    regionId: 'hutan_awal',
+    regionId: 'hutan_luar',
     startCardId: 'cerita_mimpi_besar',
     chance: 100,
     when: { toRow: 0 },
@@ -21,7 +21,7 @@ export const quests: readonly QuestDef[] = [
     // di rumah Nenek, tempat cincin ditawarkan. Dilewati: tidak ada cincin, run berjalan biasa.
     id: 'misi_nenek',
     name: 'Misi Nenek',
-    regionId: 'hutan_awal',
+    regionId: 'hutan_luar',
     startCardId: 'cerita_nenek_tersesat',
     chance: 50,
     when: { act: 'senja' },

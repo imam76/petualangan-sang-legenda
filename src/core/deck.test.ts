@@ -4,6 +4,7 @@ import { cloneAsDraft } from './draft';
 import { createRng } from './rng';
 import type { BoardRow } from './state';
 import { fixture } from './test-fixtures';
+import { makeContent } from './test-kit';
 
 function deckFor(regionId: string, seed: string): BoardRow[] {
   return generateRegionDeck(fixture.region(regionId), fixture, cloneAsDraft(createRng(seed)));
@@ -79,6 +80,16 @@ describe('generateRegionDeck (#9)', () => {
     expect(share('ramuan')).toBeCloseTo(2 / 13, 1);
     expect(share('perisai')).toBeCloseTo(2 / 13, 1);
     expect(counts.has('m_serigala')).toBe(false);
+  });
+
+  test('dek tanpa potion tidak dipaksa memuat potion (#69)', () => {
+    const content = makeContent({
+      regions: [{ id: 'ladang', name: 'Ladang', length: 8, deck: [{ cardId: 'kayu', weight: 1 }] }],
+    });
+    const region = content.region('ladang');
+    const rows = generateRegionDeck(region, content, cloneAsDraft(createRng('ladang')));
+    expect(rows.flat().every((cardId) => cardId === 'kayu')).toBe(true);
+    expect(findDeckViolations(rows, region, content)).toEqual([]);
   });
 
   test('potion tetap muncul tiap 4 baris walau bobotnya sangat kecil', () => {

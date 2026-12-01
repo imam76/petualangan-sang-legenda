@@ -54,6 +54,11 @@ export function createResultScene(context: SceneContext): Scene {
   const before = state.departure.hero;
   const after = heroAfterRun(state);
   const { gained, lost } = itemChanges(before, after);
+  // Bahan run ini: pulang memindahkannya ke gudang, kalah membuangnya.
+  const materials = session.content.db.materials
+    .filter((material) => (state.hero.materials[material.id] ?? 0) > 0)
+    .map((material) => `${material.name} ×${state.hero.materials[material.id]}`)
+    .join(', ');
   const summaryLines = [
     won
       ? `Dibawa pulang: level ${after.level}, ${after.perks.length} perk, ${after.coins} koin`
@@ -61,16 +66,22 @@ export function createResultScene(context: SceneContext): Scene {
     ...(won ? [] : [`${after.name} kembali ke level ${after.level} dengan ${after.coins} koin.`]),
     ...(gained.length > 0 ? [`Barang baru: ${itemList(gained, session.content)}`] : []),
     ...(lost.length > 0 ? [`Barang terpakai: ${itemList(lost, session.content)}`] : []),
+    ...(materials === ''
+      ? []
+      : [won ? `Bahan ke gudang: ${materials}` : `Bahan yang hilang: ${materials}`]),
     `Kartu diambil: ${state.stats.cardsTaken}  ·  Monster dikalahkan: ${state.stats.monstersDefeated}`,
   ];
-  const summary = summaryLines.map((line, index) => {
+  // Baris disusun menurut tingginya, karena daftar bahan yang panjang bisa terlipat.
+  let lineTop = 408;
+  const summary = summaryLines.map((line) => {
     const label = createLabel(line, { size: 44, wrapWidth: 1600 });
-    label.position.set(centerX, 430 + index * 66);
+    label.position.set(centerX, lineTop + label.height / 2);
+    lineTop += label.height + 14;
     return label;
   });
 
   const seed = createLabel(`Seed: ${state.seed}`, { size: 38, color: COLORS.textMuted });
-  seed.position.set(centerX, 790);
+  seed.position.set(centerX, Math.max(790, lineTop + 30));
 
   // Seed tetap tampil supaya run bisa dilaporkan; `?seed=` di alamat halaman dipakai run berikutnya.
   const home = createButton('Kembali ke desa', () => context.goTo('village'), { width: 520 });

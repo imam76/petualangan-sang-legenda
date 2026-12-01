@@ -39,6 +39,7 @@ export {
   type ItemKind,
   type ItemRarity,
   indexContent,
+  type MaterialDef,
   type MonsterDef,
   type MonsterTier,
   type PatternCondition,

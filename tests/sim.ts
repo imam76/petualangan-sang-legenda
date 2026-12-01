@@ -84,6 +84,9 @@ function scoreCard(state: GameState, content: ContentIndex, column: number): num
       return 3;
     case 'coin':
       return 2;
+    case 'material':
+      // Bahan langka lebih dicari daripada bahan biasa.
+      return content.material(card.materialId).rarity === 'common' ? 2 : 3;
     case 'merchant':
       // Pedagang hanya berguna kalau ada koin untuk dibelanjakan.
       return state.hero.coins >= 15 ? 4 : 1;
@@ -309,6 +312,8 @@ export interface RunReport {
   readonly itemsGained: number;
   readonly shopVisits: number;
   readonly coinsSpent: number;
+  /** Jumlah bahan yang dikumpulkan (#69). */
+  readonly materialsGained: number;
 }
 
 /** Mainkan satu run sampai selesai dan catat tiap battle. */
@@ -326,6 +331,7 @@ export function playRun(
   let itemsGained = 0;
   let shopVisits = 0;
   let coinsSpent = 0;
+  let materialsGained = 0;
   let current: {
     tier: BattleReport['tier'];
     enemies: number;
@@ -346,6 +352,7 @@ export function playRun(
       if (event.type === 'itemGained') itemsGained += 1;
       if (event.type === 'shopOpened') shopVisits += 1;
       if (event.type === 'coinsSpent') coinsSpent += event.amount;
+      if (event.type === 'materialGained') materialsGained += event.amount;
       if (event.type === 'battleStarted') {
         const main = content.monster(event.enemies[0]?.monsterId ?? '');
         current = {
@@ -408,6 +415,7 @@ export function playRun(
     itemsGained,
     shopVisits,
     coinsSpent,
+    materialsGained,
   };
 }
 
@@ -432,6 +440,7 @@ export interface Summary {
   readonly meanItemsGained: number;
   readonly meanShopVisits: number;
   readonly meanCoinsSpent: number;
+  readonly meanMaterialsGained: number;
 }
 
 const mean = (values: readonly number[]) =>
@@ -484,5 +493,6 @@ export function summarize(reports: readonly RunReport[]): Summary {
     meanItemsGained: mean(reports.map((report) => report.itemsGained)),
     meanShopVisits: mean(reports.map((report) => report.shopVisits)),
     meanCoinsSpent: mean(reports.map((report) => report.coinsSpent)),
+    meanMaterialsGained: mean(reports.map((report) => report.materialsGained)),
   };
 }

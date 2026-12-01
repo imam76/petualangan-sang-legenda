@@ -91,6 +91,7 @@ describe('state awal', () => {
       consumables: [],
       skills: [],
       statuses: [],
+      materials: {},
     });
     expect(state.shop).toBeNull();
     expect(state.perkOffer).toBeNull();
@@ -274,6 +275,16 @@ describe('kartu dasar (#8)', () => {
     expect(next.hero.coins).toBe(11);
     expect(events[1]).toEqual({ type: 'coinsGained', amount: 4, coins: 11 });
     expect(next.stats).toEqual({ cardsTaken: 1, monstersDefeated: 0 });
+  });
+
+  test('bahan (#69): menambah bahan sejumlah kartunya, menumpuk tanpa batas slot', () => {
+    const state = stateWith({
+      frontRow: ['kayu', 'kayu', 'koin'],
+      hero: { materials: { kayu: 2 } },
+    });
+    const { state: next, events } = mustApply(state, pick(0));
+    expect(next.hero.materials).toEqual({ kayu: 5 });
+    expect(events[1]).toEqual({ type: 'materialGained', materialId: 'kayu', amount: 3, total: 5 });
   });
 });
 

@@ -9,6 +9,7 @@ import {
 import { placeStoryRow } from './beats';
 import {
   addCoins,
+  addMaterial,
   gainShield,
   grantItem,
   HERO_REF,
@@ -389,6 +390,9 @@ function resolveCard(
       return [];
     case 'coin':
       addCoins(state, card.coins, events);
+      return [];
+    case 'material':
+      addMaterial(state, card.materialId, card.amount, events);
       return [];
     case 'treasure': {
       const itemId = card.loot[nextInt(state.rng, 0, card.loot.length - 1)];

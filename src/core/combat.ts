@@ -301,6 +301,18 @@ export function addCoins(state: MutableState, amount: number, events: GameEvent[
   events.push({ type: 'coinsGained', amount, coins: state.hero.coins });
 }
 
+/** Tambah bahan yang dibawa hero di run ini. */
+export function addMaterial(
+  state: MutableState,
+  materialId: string,
+  amount: number,
+  events: GameEvent[],
+): void {
+  const total = (state.hero.materials[materialId] ?? 0) + amount;
+  state.hero.materials[materialId] = total;
+  events.push({ type: 'materialGained', materialId, amount, total });
+}
+
 /**
  * Kurangi koin hero. Pemanggil sudah memastikan koinnya cukup. Koin yang
  * dibelanjakan dicatat, karena kalah tidak mengembalikannya.
