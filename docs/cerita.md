@@ -34,6 +34,8 @@ Kode baru hanya perlu kalau cerita butuh **kemampuan baru**, misalnya fungsi nas
 
 Prolog dimainkan dalam beberapa run, di dua wilayah. Level selalu kembali ke 1 tiap run; yang terbawa antar-run hanya kemajuan cerita, yaitu akhir cerita yang pernah dicapai (`afterEnding` di `regions.ts`). Run baru dimulai di wilayah terbuka yang paling akhir.
 
+> Catatan 1 Desember 2026: rancangan desa di `gdd.md` (bagian Desa dan ekspedisi) akan mengubah ini. Level dibawa terus, Hutan Awal menjadi Hutan Luar, dan run dimulai dari desa. Prolog belum disesuaikan; tempatnya di alur desa masih belum diputuskan.
+
 **Run 1, misi Nenek: Hutan Awal** (10 baris, dua babak). Hutan dekat desa: sepi, kebanyakan koin, ramuan, dan peti, sesekali tikus. Tujuannya mengantar Nenek, bukan naik level.
 
 | Tahap | Di papan | Naskah |
