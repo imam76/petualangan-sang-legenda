@@ -301,9 +301,14 @@ export function addCoins(state: MutableState, amount: number, events: GameEvent[
   events.push({ type: 'coinsGained', amount, coins: state.hero.coins });
 }
 
-/** Kurangi koin hero. Pemanggil sudah memastikan koinnya cukup. */
+/**
+ * Kurangi koin hero. Pemanggil sudah memastikan koinnya cukup. Koin yang
+ * dibelanjakan dicatat, karena kalah tidak mengembalikannya.
+ */
 export function spendCoins(state: MutableState, amount: number, events: GameEvent[]): void {
-  state.hero.coins = Math.max(0, state.hero.coins - amount);
+  const spent = Math.min(state.hero.coins, amount);
+  state.departure.coinsSpent += spent;
+  state.hero.coins -= spent;
   events.push({ type: 'coinsSpent', amount, coins: state.hero.coins });
 }
 

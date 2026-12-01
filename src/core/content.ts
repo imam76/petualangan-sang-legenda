@@ -360,18 +360,42 @@ export interface RegionDef extends DefBase {
   readonly deck: readonly DeckEntry[];
   /**
    * Kartu penutup wilayah, sendirian di kolom tengah baris terakhir: kartu
-   * monster ber-tier `boss`, atau kartu event (cerita penutup).
+   * monster ber-tier `boss`, atau kartu event (cerita penutup). Tanpa ini,
+   * wilayah selesai begitu baris terakhirnya dilewati.
    */
-  readonly finalCardId: string;
+  readonly finalCardId?: string;
   /** Babak wilayah, urut menurut `fromRow`; yang pertama harus mulai di baris 0. */
   readonly acts?: readonly ActDef[];
   /** Alur cerita wilayah ini. */
   readonly beats?: readonly BeatDef[];
-  /**
-   * Akhir cerita yang membuka wilayah ini. Tanpa ini, wilayahnya selalu terbuka.
-   * Run baru dimulai di wilayah terbuka yang paling akhir (`startingRegion`).
-   */
-  readonly afterEnding?: string;
+  /** Wilayah ini bisa dipilih dari desa sebagai tujuan berangkat. */
+  readonly fromVillage?: boolean;
+  /** Keterangan singkat untuk pemain saat memilih wilayah. */
+  readonly description?: string;
+}
+
+/**
+ * Quest: cerita yang menumpang di sebuah wilayah sampai selesai (#78). Tiap run,
+ * kartu pembukanya masuk ke dek dengan peluang `chance`, paling banyak sekali,
+ * di baris yang diizinkan `when`, dan pemain boleh mengambil atau melewatinya.
+ * Melewatinya tidak memicu apa pun. Mengambilnya memulai quest; kartu penutup
+ * (kalau ada) lalu menunggu di akhir wilayah, dan quest selesai saat kartu itu
+ * diambil (tanpa penutup: saat kartu pembuka diambil). Quest yang selesai, yang
+ * tercatat di profil saat hero pulang, tidak muncul lagi.
+ */
+export interface QuestDef extends DefBase {
+  /** Wilayah tempat quest ini muncul. */
+  readonly regionId: string;
+  /** Kartu pembuka. */
+  readonly startCardId: string;
+  /** Peluang kartu pembuka masuk ke dek sebuah run, dalam persen. */
+  readonly chance: number;
+  /** Baris tempat kartu pembuka boleh muncul (`fromRow`, `toRow`, `act`), dan syarat hero saat berangkat. */
+  readonly when?: Condition;
+  /** Kartu penutup: sendirian di kolom tengah, sesudah baris terakhir wilayah. */
+  readonly closingCardId?: string;
+  /** Quest yang harus selesai lebih dulu, supaya quest berurutan. */
+  readonly after?: string;
 }
 
 /** Akhir cerita yang bisa dicapai lewat naskah (`tamat(id)`), ditampilkan di layar hasil. */
@@ -418,6 +442,7 @@ export interface ContentDb {
   readonly shop: ShopDef;
   readonly stories: readonly StoryDef[];
   readonly endings: readonly EndingDef[];
+  readonly quests: readonly QuestDef[];
 }
 
 /** Batas wajar tiap angka (keduanya termasuk). Tujuannya menangkap salah ketik, bukan membatasi desain. */
@@ -461,6 +486,7 @@ export const CONTENT_LIMITS = {
   shopHealAmount: [1, 99],
   shopPrice: [0, 999],
   shopDiscountPercent: [0, 100],
+  questChance: [1, 100],
 } as const satisfies Record<string, readonly [number, number]>;
 
 export interface ContentIssue {
@@ -541,6 +567,7 @@ export function validateContent(content: ContentDb): ContentIssue[] {
   checkBase('portraitParts', content.portraitParts);
   checkBase('stories', content.stories);
   checkBase('endings', content.endings);
+  checkBase('quests', content.quests);
 
   const statusIds = new Set(content.statuses.map((status) => status.id));
   const itemIds = new Set(content.items.map((item) => item.id));
@@ -1397,16 +1424,6 @@ export function validateContent(content: ContentDb): ContentIssue[] {
     const where = at('regions', index, region);
     checkRange(where, 'length', region.length, CONTENT_LIMITS.regionLength);
     const lastRow = Math.max(0, region.length - 1);
-    if (region.afterEnding !== undefined) {
-      if (index === 0) {
-        issues.push({ where, message: 'wilayah pertama harus selalu terbuka (tanpa afterEnding)' });
-      } else if (!endingIds.has(region.afterEnding)) {
-        issues.push({
-          where,
-          message: `afterEnding merujuk akhir cerita yang tidak ada: ${JSON.stringify(region.afterEnding)}`,
-        });
-      }
-    }
 
     // Babak
     const actIds = new Set<string>();
@@ -1497,13 +1514,14 @@ export function validateContent(content: ContentDb): ContentIssue[] {
       }
     }
 
-    const finalCard = cardsById.get(region.finalCardId);
-    if (!finalCard) {
+    const finalCard =
+      region.finalCardId === undefined ? undefined : cardsById.get(region.finalCardId);
+    if (region.finalCardId !== undefined && !finalCard) {
       issues.push({
         where,
         message: `finalCardId merujuk kartu yang tidak ada: ${JSON.stringify(region.finalCardId)}`,
       });
-    } else if (finalCard.kind === 'monster') {
+    } else if (finalCard?.kind === 'monster') {
       const boss = monstersById.get(finalCard.monsterId);
       if (boss && boss.tier !== 'boss') {
         issues.push({
@@ -1511,7 +1529,7 @@ export function validateContent(content: ContentDb): ContentIssue[] {
           message: `finalCardId harus merujuk monster ber-tier boss, tetapi ${JSON.stringify(boss.id)} ber-tier ${boss.tier}`,
         });
       }
-    } else if (finalCard.kind !== 'event') {
+    } else if (finalCard !== undefined && finalCard.kind !== 'event') {
       issues.push({
         where,
         message: `finalCardId harus kartu monster boss atau kartu event, tetapi ${JSON.stringify(finalCard.id)} berjenis ${finalCard.kind}`,
@@ -1543,6 +1561,63 @@ export function validateContent(content: ContentDb): ContentIssue[] {
         }
       }
     });
+  });
+
+  // Quest
+  const regionsById = new Map(content.regions.map((region) => [region.id, region]));
+  const questIds = new Set(content.quests.map((quest) => quest.id));
+  // Kartu yang bisa muncul lewat wilayah sendiri. Kartu quest tidak boleh ada di sana,
+  // supaya ceritanya (dan hadiahnya) hanya bisa didapat lewat quest itu.
+  const regionCardIds = new Set(
+    content.regions.flatMap((region) => [
+      ...region.deck.map((entry) => entry.cardId),
+      ...(region.beats ?? []).map((beat) => beat.cardId),
+      ...(region.finalCardId === undefined ? [] : [region.finalCardId]),
+    ]),
+  );
+  content.quests.forEach((quest, index) => {
+    const where = at('quests', index, quest);
+    const region = regionsById.get(quest.regionId);
+    if (!region) {
+      issues.push({
+        where,
+        message: `regionId merujuk wilayah yang tidak ada: ${JSON.stringify(quest.regionId)}`,
+      });
+    }
+    checkRange(where, 'chance', quest.chance, CONTENT_LIMITS.questChance);
+    for (const [field, cardId] of [
+      ['startCardId', quest.startCardId],
+      ['closingCardId', quest.closingCardId],
+    ] as const) {
+      if (cardId === undefined) continue;
+      const card = cardsById.get(cardId);
+      if (!card) {
+        issues.push({
+          where,
+          message: `${field} merujuk kartu yang tidak ada: ${JSON.stringify(cardId)}`,
+        });
+      } else if (tierOf(card) === 'boss') {
+        issues.push({ where, message: `${field} tidak boleh kartu boss` });
+      }
+      if (regionCardIds.has(cardId)) {
+        issues.push({
+          where,
+          message: `${field} ${JSON.stringify(cardId)} juga muncul lewat wilayah (dek, beat, atau penutup); kartu quest hanya boleh muncul lewat quest-nya`,
+        });
+      }
+    }
+    if (quest.after !== undefined && (quest.after === quest.id || !questIds.has(quest.after))) {
+      issues.push({
+        where,
+        message: `after merujuk quest yang tidak ada: ${JSON.stringify(quest.after)}`,
+      });
+    }
+    if (quest.when !== undefined) {
+      const acts = new Set((region?.acts ?? []).map((act) => act.id));
+      for (const flag of checkCondition(where, 'when', quest.when, acts)) {
+        flagReads.push({ where, flag });
+      }
+    }
   });
 
   // Flag yang dibaca tetapi tidak pernah dipasang naskah mana pun hampir pasti salah ketik.

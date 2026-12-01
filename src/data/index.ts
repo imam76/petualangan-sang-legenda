@@ -7,6 +7,7 @@ import { items } from './items';
 import { monsters } from './monsters';
 import { perks } from './perks';
 import { progression, shop } from './progression';
+import { quests } from './quests';
 import { regions } from './regions';
 import { skills } from './skills';
 import { statuses } from './statuses';
@@ -28,6 +29,7 @@ export const contentDb: ContentDb = {
   shop,
   stories,
   endings,
+  quests,
 };
 
 export { heroStart };

@@ -47,7 +47,7 @@ describe('beban satu wilayah (#19)', () => {
 
   test('Hutan Dalam ramah tetapi targetnya nyata: hampir semua run selamat, dan level 5 tidak selalu tercapai', () => {
     expect(summary.winRate).toBeGreaterThanOrEqual(0.85);
-    // Target dari cerita: mencapai level 5 sebelum hutan habis, supaya cincin terjaga.
+    // Level 5 membangunkan cincin Nenek (item, bukan cerita): bisa dicapai, tetapi tidak di tiap run.
     const reached = reports.filter((report) => report.finalLevel >= 5).length / reports.length;
     expect(reached).toBeGreaterThanOrEqual(0.4);
     expect(reached).toBeLessThanOrEqual(0.85);

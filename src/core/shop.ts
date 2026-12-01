@@ -4,7 +4,7 @@ import type { ContentIndex } from './content';
 import { cloneAsDraft } from './draft';
 import { advanceBoard } from './flow';
 import { type HeroGear, heroStat } from './hero';
-import { cursedCarried, hasRoomFor, removeCarried } from './inventory';
+import { consumeCarried, cursedCarried, hasRoomFor } from './inventory';
 import { createRng } from './rng';
 import { RARITY_WEIGHTS } from './rules';
 import { sampleWeighted } from './sampling';
@@ -174,7 +174,7 @@ export function performShopAction(
     }
     case 'buyUncurse': {
       spendCoins(state, uncursePrice(state, content), events);
-      removeCarried(hero, action.itemId);
+      consumeCarried(state, action.itemId);
       events.push({ type: 'itemRemoved', itemId: action.itemId, reason: 'uncursed' });
       return;
     }

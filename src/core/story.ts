@@ -25,7 +25,7 @@ import type { ContentIndex } from './content';
 import type { HeroStatName } from './effects';
 import { advanceBoard, endRun } from './flow';
 import { heroStat } from './hero';
-import { locateItem, removeCarried } from './inventory';
+import { consumeCarried, locateItem } from './inventory';
 import { nextInt } from './rng';
 import { BOARD_COLUMNS, MAX_ENEMIES, SKILL_CHECK_DC } from './rules';
 import type { EventChoice, EventLine, GameState, PendingEnemy } from './state';
@@ -393,7 +393,7 @@ function createHost(state: MutableState, content: ContentIndex, events: GameEven
           return null;
         case 'ambil_item': {
           const itemId = content.item(text(name, first, 'id item')).id;
-          if (!removeCarried(hero, itemId)) return false;
+          if (!consumeCarried(state, itemId)) return false;
           events.push({ type: 'itemRemoved', itemId, reason: 'story' });
           return true;
         }

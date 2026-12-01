@@ -34,7 +34,7 @@ export const endings: readonly EndingDef[] = [
     id: 'cincin_ditolak',
     name: 'Cincin Masih di Jari Nenek',
     description:
-      'Kamu mengantar Nenek pulang, tetapi tidak membawa cincinnya. Hutan Dalam baru terbuka setelah cincin itu kamu terima; antar Nenek sekali lagi.',
+      'Kamu mengantar Nenek sampai rumah dan menolak cincinnya dengan halus. Cincin itu tetap di jari Nenek.',
   },
   {
     id: 'cincin_terjaga',

@@ -1,10 +1,11 @@
 INCLUDE kosakata.ink
 # judul: Rumah Nenek
 
-// Tahap 4, penutup run misi Nenek. Kalimat Nenek tentang cincin dipertahankan apa adanya:
-// pemain mendapat benda sederhana, bukan artefak dewa. Cincin memakan slot jimat: kalau
-// slot penuh, pemain membuang satu jimat lewat Tas, atau menolak. Menolak berarti Hutan
-// Dalam belum terbuka, dan run berikutnya mengantar Nenek lagi.
+// Penutup quest misi Nenek: Nenek sampai di rumahnya, jadi misinya selesai apa pun
+// pilihanmu soal cincin. Kalimat Nenek tentang cincin dipertahankan apa adanya: pemain
+// mendapat benda sederhana, bukan artefak dewa. Cincin memakan slot jimat: kalau slot
+// penuh, pemain membuang satu jimat lewat Tas, atau menolak. Menolak berarti cincin dan
+// kemungkinan ceritanya hilang; Nenek tidak menawarkannya lagi.
 // Pilihan tunggal dipakai sebagai jeda halaman, supaya satu layar tidak lebih dari sekitar 60 kata.
 
 Lampu-lampu desa terlihat di antara pepohonan. Nenek berhenti di depan rumah kecil berpagar miring, dekat sumur.
@@ -33,7 +34,7 @@ Cincin Nenek memakan satu slot jimat, dan baru bangun saat kamu mencapai level 5
     ~ tamat("cincin_nenek")
 + [Tolak dengan halus]
     Kamu menggeleng pelan. Nenek tidak memaksa; ia memasang cincin itu kembali di jarinya.
-    "Nenek simpan dulu. Kalau kamu berubah pikiran, antar Nenek lagi lain kali." # pembicara: Nenek
+    "Ya sudah, Nenek simpan saja. Cincin tua memang lebih betah di jari yang tua." # pembicara: Nenek
     ~ tamat("cincin_ditolak")
 -
 -> END

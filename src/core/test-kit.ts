@@ -39,6 +39,7 @@ export interface DbExtras {
   readonly shop?: ContentDb['shop'];
   readonly stories?: ContentDb['stories'];
   readonly endings?: ContentDb['endings'];
+  readonly quests?: ContentDb['quests'];
   /** Wilayah tambahan, misalnya yang punya babak atau alur cerita. */
   readonly regions?: ContentDb['regions'];
   /** Penjalan naskah; test cerita memakai `fakeRunner` dari `story-kit.ts`. */
@@ -71,6 +72,7 @@ export function makeContent(extras: DbExtras = {}): ContentIndex {
     shop: extras.shop ?? fixtureDb.shop,
     stories: [...fixtureDb.stories, ...(extras.stories ?? [])],
     endings: [...fixtureDb.endings, ...(extras.endings ?? [])],
+    quests: [...fixtureDb.quests, ...(extras.quests ?? [])],
     regions: [...fixtureDb.regions, ...(extras.regions ?? [])],
   };
   return indexContent(db, extras.storyRunner ?? null);

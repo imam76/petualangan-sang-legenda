@@ -18,6 +18,7 @@ import type { Effect } from './effects';
 import { advanceBoard, endRun } from './flow';
 import { heroSkills } from './hero';
 import { chooseIntent, freeSlot } from './intent';
+import { consumeCarried } from './inventory';
 import {
   DEFEND_BASE_SHIELD,
   HERO_ACTIONS_PER_TURN,
@@ -584,7 +585,7 @@ export function performBattleAction(
     }
     case 'useItem': {
       battle.actionsLeft -= 1;
-      state.hero.consumables.splice(state.hero.consumables.indexOf(action.itemId), 1);
+      consumeCarried(state, action.itemId);
       events.push({ type: 'itemUsed', itemId: action.itemId });
       const produced = runEffects(
         state,

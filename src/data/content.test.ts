@@ -2,13 +2,32 @@ import { describe, expect, test } from 'bun:test';
 import { formatContentIssues, indexContent, validateContent } from '../core/content';
 import { findDeckViolations, generateRegionDeck } from '../core/deck';
 import { cloneAsDraft } from '../core/draft';
+import { newHeroProfile } from '../core/profile';
+import { villageRegions } from '../core/region';
 import { createRng } from '../core/rng';
-import { contentDb } from './index';
+import { parseProfile, serializeProfile } from '../core/save';
+import { contentDb, heroStart } from './index';
 
 test('konten game di src/data sah', () => {
   const issues = validateContent(contentDb);
   // Pesan kegagalan langsung menunjuk entri yang bermasalah.
   expect(formatContentIssues(issues)).toBe('');
+});
+
+test('cincin Nenek hanya dari misi Nenek: profil lama yang sudah membawanya tidak ditawari cincin kedua', () => {
+  const content = indexContent(contentDb);
+  const hero = { ...newHeroProfile(heroStart, content), items: ['cincin_nenek'] };
+  const envelope = JSON.parse(serializeProfile({ hero, endings: [], quests: [] }));
+  envelope.version = 1;
+  delete envelope.profile.quests;
+  const result = parseProfile(JSON.stringify(envelope), content);
+  expect(result.ok && result.profile.quests).toEqual(['mimpi_besar', 'misi_nenek']);
+});
+
+test('desa punya tujuan: minimal satu wilayah bisa dipilih, dan tiap pilihan punya keterangan', () => {
+  const choices = villageRegions(contentDb.regions);
+  expect(choices.length).toBeGreaterThan(0);
+  for (const region of choices) expect(region.description).toBeTruthy();
 });
 
 describe('dek tiap wilayah', () => {

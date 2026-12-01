@@ -63,7 +63,7 @@ export interface HeroState {
   /** Poin yang menyerap damage sebelum HP. */
   readonly shield: number;
   readonly coins: number;
-  /** Total pengalaman run ini. Level mengikuti `ProgressionDef.xpToLevel`. */
+  /** Total pengalaman hero, dibawa terus dari run ke run. Level mengikuti `ProgressionDef.xpToLevel`. */
   readonly xp: number;
   /** Mulai dari 1. */
   readonly level: number;
@@ -90,6 +90,30 @@ export interface HeroState {
   readonly skills: readonly string[];
   /** Status yang menempel, urut dari yang pertama terpasang. */
   readonly statuses: readonly ActiveStatus[];
+}
+
+/**
+ * Hero yang dibawa terus dari run ke run (profil): semua isi `HeroState` kecuali
+ * yang hanya berarti selama run berjalan. Hero berangkat dengan HP penuh, Perisai 0,
+ * tanpa status, di kolom tengah.
+ */
+export type ProfileHero = Omit<HeroState, 'hp' | 'shield' | 'column' | 'statuses'>;
+
+/**
+ * Catatan keberangkatan, untuk menghitung apa yang tersisa kalau hero kalah:
+ * hero seperti saat berangkat, koin yang dibelanjakan, dan barang bawaan yang
+ * sudah terpakai.
+ */
+export interface DepartureState {
+  readonly hero: ProfileHero;
+  /** Koin yang dibelanjakan selama run (toko, cerita). Kalah tidak mengembalikannya. */
+  readonly coinsSpent: number;
+  /**
+   * Jumlah barang bawaan dari desa yang sudah terpakai, per id item: dipakai,
+   * dibuang, diambil cerita, atau lenyap karena kutukannya dihapus. Barang yang
+   * didapat di run ini dianggap terpakai lebih dulu.
+   */
+  readonly used: Readonly<Record<string, number>>;
 }
 
 /**
@@ -218,6 +242,9 @@ export interface EventState {
   readonly finale: string | null;
 }
 
+/** Kemajuan sebuah quest di run ini: kartu pembukanya sudah diambil, atau quest sudah selesai. */
+export type QuestProgress = 'started' | 'done';
+
 /** Catatan untuk ringkasan di layar hasil. */
 export interface RunStats {
   readonly cardsTaken: number;
@@ -241,6 +268,8 @@ export interface GameState {
   /** Jumlah baris yang sudah dilewati di wilayah ini. */
   readonly depth: number;
   readonly hero: HeroState;
+  /** Keadaan saat berangkat; menentukan profil kalau hero kalah (`heroAfterRun` di `profile.ts`). */
+  readonly departure: DepartureState;
   readonly board: BoardState;
   /** Terisi selama `phase` adalah `battle`, dan hanya saat itu. */
   readonly battle: BattleState | null;
@@ -253,6 +282,8 @@ export interface GameState {
    * bernilai 0. Dibaca event berikutnya, dek wilayah, pedagang, dan boss (#30).
    */
   readonly flags: Readonly<Record<string, number>>;
+  /** Quest yang dimulai atau selesai di run ini, menurut id quest. Quest yang kartunya dilewati tidak tercatat. */
+  readonly quests: Readonly<Record<string, QuestProgress>>;
   /** Id beat cerita wilayah ini yang sudah ditaruh di papan; tiap beat hanya muncul sekali. */
   readonly beats: readonly string[];
   /** Akhir cerita yang dicapai (`EndingDef.id`), atau `null` kalau run belum berakhir atau berakhir tanpa akhir khusus. */

@@ -12,6 +12,21 @@ export type CardLook =
   | 'treasure'
   | 'event';
 
+/**
+ * Kemajuan XP menuju level berikutnya: teks untuk pemain dan isian batang (0 sampai 1).
+ * Di ujung kurva level batangnya penuh.
+ */
+export function xpProgress(
+  xp: number,
+  level: number,
+  xpToLevel: readonly number[],
+): { readonly text: string; readonly fraction: number } {
+  const next = xpToLevel[level - 1];
+  if (next === undefined) return { text: `XP ${xp} (level tertinggi)`, fraction: 1 };
+  const previous = level >= 2 ? (xpToLevel[level - 2] ?? 0) : 0;
+  return { text: `XP ${xp} / ${next}`, fraction: (xp - previous) / (next - previous) };
+}
+
 export interface CardText {
   readonly look: CardLook;
   /** Tulisan jenis di bagian atas kartu. */

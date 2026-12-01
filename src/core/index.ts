@@ -46,6 +46,7 @@ export {
   type PerkDef,
   type PortraitPartDef,
   type ProgressionDef,
+  type QuestDef,
   type RegionDef,
   type ShopDef,
   type SkillDef,
@@ -87,15 +88,7 @@ export {
   type Trigger,
   type TriggerType,
 } from './effects';
-export {
-  applyAction,
-  checkAction,
-  cleanHeroName,
-  createGame,
-  type GameConfig,
-  type HeroStart,
-  legalActions,
-} from './engine';
+export { applyAction, checkAction, createGame, type GameConfig, legalActions } from './engine';
 export {
   activeItemIds,
   equippedIds,
@@ -109,7 +102,17 @@ export {
 export { intentDamage } from './intent';
 export { cursedCarried, hasRoomFor, type ItemPlace, locateItem } from './inventory';
 export { eligiblePerks } from './perks';
-export { actAt, entryAvailableAt, startingRegion } from './region';
+export {
+  cleanHeroName,
+  type HeroStart,
+  heroAfterRun,
+  itemChanges,
+  newHeroProfile,
+  type Profile,
+  settleProfile,
+} from './profile';
+export { questsFor } from './quest';
+export { actAt, entryAvailableAt, villageRegions } from './region';
 export { createRng, nextInt, nextUint32, type RngState } from './rng';
 export {
   BAG_LIMIT,
@@ -135,6 +138,7 @@ export {
   PORTRAIT_LAYERS,
   POTION_WINDOW,
   type PortraitLayer,
+  PROFILE_VERSION,
   RARITY_WEIGHTS,
   REINFORCEMENT_ROUND,
   RELIC_LIMIT,
@@ -145,16 +149,21 @@ export {
 } from './rules';
 export {
   AutoSaver,
+  findProfileProblem,
   findStateProblem,
   type LoadFailure,
   type LoadResult,
   MemorySaveStore,
   migrateSave,
+  PROFILE_MIGRATIONS,
+  type ProfileLoadResult,
+  parseProfile,
   parseSave,
   SAVE_MIGRATIONS,
   type SaveMigration,
   type SaveProblem,
   type SaveStore,
+  serializeProfile,
   serializeSave,
 } from './save';
 export { GameSession, type SessionListener } from './session';
@@ -165,6 +174,7 @@ export type {
   BoardRow,
   BoardState,
   CombatantRef,
+  DepartureState,
   EnemyState,
   Equipment,
   EventChoice,
@@ -177,6 +187,8 @@ export type {
   Intent,
   PendingEnemy,
   Portrait,
+  ProfileHero,
+  QuestProgress,
   RunOutcome,
   RunStats,
   ShopState,

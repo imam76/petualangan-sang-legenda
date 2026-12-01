@@ -6,7 +6,7 @@ import { DESIGN_HEIGHT } from '../layout';
 import { PortraitView } from '../portrait';
 import { CARD_COLORS, COLORS, REGION_EMBLEMS } from '../theme';
 import { BarView, createButton, createLabel } from '../ui';
-import type { FeedbackTone } from './describe';
+import { type FeedbackTone, xpProgress } from './describe';
 import { drawIcon } from './icons';
 
 const LEFT = 150;
@@ -60,7 +60,8 @@ export class Hud {
   ) {
     this.#content = content;
     this.#region = regionDef;
-    this.#endsWithBoss = content.card(regionDef.finalCardId).kind === 'monster';
+    this.#endsWithBoss =
+      regionDef.finalCardId !== undefined && content.card(regionDef.finalCardId).kind === 'monster';
 
     // Bayangan gelap yang memudar ke kanan, bukan kotak, supaya gambar latar tetap menyatu
     // sementara tulisan tetap terbaca di atas bagian latar yang terang.
@@ -94,11 +95,12 @@ export class Hud {
 
     const { x: px, y: py, width: pw, height: ph } = PROGRESS_BAR;
     this.#progressBar.view.position.set(px, py);
-    // Tanda kartu penutup di ujung batang kemajuan: boss, atau cerita penutup.
+    // Tanda kartu penutup di ujung batang kemajuan: boss, atau cerita penutup. Wilayah tanpa penutup tanpa tanda.
     const finalLook = this.#endsWithBoss ? 'boss' : 'event';
     const bossMark = drawIcon(finalLook, CARD_COLORS[finalLook].icon, COLORS.letterbox);
     bossMark.scale.set(0.34);
     bossMark.position.set(px + pw + 34, py + ph / 2 - 2);
+    bossMark.visible = regionDef.finalCardId !== undefined;
 
     const star = new Graphics()
       .poly([0, -13, 4, -4, 13, 0, 4, 4, 0, 13, -4, 4, -13, 0, -4, -4])
@@ -206,16 +208,9 @@ export class Hud {
 
   /** Batang XP menuju level berikutnya; di level tertinggi batangnya penuh. */
   #drawXp(xp: number, level: number): void {
-    const { xpToLevel } = this.#content.db.progression;
-    const next = xpToLevel[level - 1];
-    const previous = level >= 2 ? (xpToLevel[level - 2] ?? 0) : 0;
-    if (next === undefined) {
-      this.#xpText.text = `XP ${xp} (level tertinggi)`;
-      this.#xpBar.set(1);
-    } else {
-      this.#xpText.text = `XP ${xp} / ${next}`;
-      this.#xpBar.set((xp - previous) / (next - previous));
-    }
+    const progress = xpProgress(xp, level, this.#content.db.progression.xpToLevel);
+    this.#xpText.text = progress.text;
+    this.#xpBar.set(progress.fraction);
   }
 
   setLog(text: string, tone: FeedbackTone): void {

@@ -12,7 +12,6 @@ import {
   type StatusDef,
   validateContent,
 } from './content';
-import { startingRegion } from './region';
 import { fixturePortraitParts, fixtureProgression, fixtureShop } from './test-fixtures';
 
 /** Monster paling sederhana yang sah; test menimpa bagian yang diuji. */
@@ -36,6 +35,7 @@ const baseline = {
   shop: fixtureShop,
   stories: [],
   endings: [],
+  quests: [],
 } satisfies Partial<ContentDb>;
 
 /** Skill yang sah untuk `target`-nya: efeknya menyasar yang cocok. */
@@ -244,29 +244,37 @@ describe('validateContent', () => {
     expectIssue(weakBoss, HUTAN, '"tikus" ber-tier normal');
   });
 
-  test('wilayah yang dibuka akhir cerita: run baru dimulai di wilayah terbuka yang paling akhir', () => {
+  test('quest: rujukannya diperiksa, dan kartunya hanya boleh muncul lewat quest itu', () => {
     const base = validContent();
     const [hutan] = base.regions;
     if (!hutan) throw new Error('fixture tanpa wilayah');
-    const gua = { ...hutan, id: 'gua', afterEnding: 'pulang' };
-    const content: ContentDb = {
-      ...base,
-      regions: [hutan, gua],
-      endings: [{ id: 'pulang', name: 'Pulang', description: 'Sampai di rumah.' }],
+    const cards: ContentDb['cards'] = [
+      ...base.cards,
+      { id: 'q_mulai', name: 'Mulai', kind: 'coin', coins: 1 },
+      { id: 'q_tutup', name: 'Tutup', kind: 'coin', coins: 1 },
+    ];
+    const quest = {
+      id: 'misi',
+      name: 'Misi',
+      regionId: 'hutan',
+      startCardId: 'q_mulai',
+      closingCardId: 'q_tutup',
+      chance: 50,
     };
-    expect(validateContent(content)).toEqual([]);
-    expect(startingRegion(content.regions, new Set()).id).toBe('hutan');
-    expect(startingRegion(content.regions, new Set(['pulang'])).id).toBe('gua');
+    expect(validateContent({ ...base, cards, quests: [quest] })).toEqual([]);
 
     const issues = validateContent({
-      ...content,
-      regions: [
-        { ...hutan, afterEnding: 'pulang' },
-        { ...gua, afterEnding: 'tak_ada' },
-      ],
+      ...base,
+      cards,
+      // Kartu penutup yang juga ada di dek bisa didapat tanpa menjalankan quest-nya.
+      regions: [{ ...hutan, deck: [...hutan.deck, { cardId: 'q_tutup', weight: 1 }] }],
+      quests: [{ ...quest, regionId: 'tak_ada', chance: 0, after: 'hantu' }],
     });
-    expectIssue(issues, HUTAN, 'wilayah pertama harus selalu terbuka');
-    expectIssue(issues, 'regions[1] (id "gua")', 'akhir cerita yang tidak ada: "tak_ada"');
+    const where = 'quests[0] (id "misi")';
+    expectIssue(issues, where, 'wilayah yang tidak ada: "tak_ada"');
+    expectIssue(issues, where, 'chance harus bilangan bulat 1 sampai 100');
+    expectIssue(issues, where, 'after merujuk quest yang tidak ada: "hantu"');
+    expectIssue(issues, where, '"q_tutup" juga muncul lewat wilayah');
   });
 
   test('angka di luar batas dilaporkan beserta batas dan nilainya', () => {

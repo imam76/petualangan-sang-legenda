@@ -15,7 +15,7 @@ import {
   healCombatant,
   type MutableState,
 } from './combat';
-import { type CardDef, type ContentIndex, slotOf } from './content';
+import type { CardDef, ContentIndex } from './content';
 import { generateRegionDeck } from './deck';
 import { cloneAsDraft } from './draft';
 import { runTriggers } from './effect-runner';
@@ -29,21 +29,12 @@ import {
   performInventoryAction,
 } from './inventory';
 import { checkChoosePerk, performChoosePerk, settlePerkOffer } from './perks';
+import { type HeroStart, heroFromProfile, newHeroProfile } from './profile';
+import { noteQuestCard, placeQuestCards } from './quest';
 import { createRng, nextInt } from './rng';
-import {
-  BOARD_COLUMNS,
-  CENTER_COLUMN,
-  DEFAULT_HERO_NAME,
-  EQUIP_SLOTS,
-  HERO_BASE_MAX_HP,
-  HERO_BASE_STATS,
-  HERO_NAME_MAX_LENGTH,
-  INVENTORY_LIMIT,
-  PORTRAIT_LAYERS,
-  VISIBLE_ROWS,
-} from './rules';
+import { BOARD_COLUMNS, EQUIP_SLOTS, VISIBLE_ROWS } from './rules';
 import { checkShopAction, isShopAction, openShop, performShopAction } from './shop';
-import type { Equipment, GameState, HeroStats, Portrait } from './state';
+import type { GameState, ProfileHero } from './state';
 import {
   checkEventAction,
   isEventAction,
@@ -51,30 +42,6 @@ import {
   performEventAction,
   resumeEventAfterBattle,
 } from './story';
-
-/**
- * Bekal awal hero. Tanpa `classId`, hero memakai stat dasar dan tangan kosong;
- * dengan kelas, bekalnya berasal dari kelas lalu latar belakang. Isian yang
- * ditulis di sini selalu menang atas kelas, jadi test bisa menimpa seperlunya.
- */
-export interface HeroStart {
-  /** Nama hero; kosong atau tidak ditulis berarti `DEFAULT_HERO_NAME`. */
-  readonly name?: string;
-  readonly classId?: string;
-  /** Bonus stat latar belakang ditambahkan ke stat awal. */
-  readonly backgroundId?: string;
-  /** Pilihan tiap lapis portrait; semua lapis harus ada. */
-  readonly portrait?: Portrait;
-  /** Stat yang berbeda dari kelas (atau dari `HERO_BASE_STATS` kalau tanpa kelas). */
-  readonly stats?: Partial<HeroStats>;
-  readonly maxHp?: number;
-  /** Item habis pakai di inventory, paling banyak `INVENTORY_LIMIT`. */
-  readonly consumables?: readonly string[];
-  /** Skill dasar yang dikuasai. */
-  readonly skills?: readonly string[];
-  /** Equipment awal per slot. */
-  readonly equipment?: { readonly [K in keyof Equipment]?: string };
-}
 
 export interface GameConfig {
   /**
@@ -84,27 +51,12 @@ export interface GameConfig {
   readonly seed: string;
   /** Wilayah yang dimainkan. */
   readonly regionId: string;
-  /** Bekal awal hero; tanpa ini hero membawa stat dasar dan tangan kosong. */
+  /** Hero dari profil, untuk run berikutnya. Menang atas `hero`. */
+  readonly profile?: ProfileHero;
+  /** Bekal hero baru (level 1); dipakai kalau tidak ada `profile`. Tanpa keduanya, hero membawa stat dasar dan tangan kosong. */
   readonly hero?: HeroStart;
-}
-
-/** Nama yang sah: dirapikan spasinya, dibatasi panjangnya, dan tidak pernah kosong. */
-export function cleanHeroName(name: string | undefined): string {
-  const cleaned = (name ?? '').replace(/\s+/g, ' ').trim().slice(0, HERO_NAME_MAX_LENGTH).trim();
-  return cleaned === '' ? DEFAULT_HERO_NAME : cleaned;
-}
-
-function buildPortrait(portrait: Portrait | undefined, content: ContentIndex): Portrait | null {
-  if (!portrait) return null;
-  const result = {} as { -readonly [K in keyof Portrait]: string };
-  for (const layer of PORTRAIT_LAYERS) {
-    const partId = portrait[layer];
-    if (typeof partId !== 'string' || content.portraitPart(partId).layer !== layer) {
-      throw new Error(`Portrait: pilihan lapis "${layer}" tidak sah (${String(partId)})`);
-    }
-    result[layer] = partId;
-  }
-  return result;
+  /** Quest yang sudah selesai (dari profil); quest itu tidak muncul lagi. */
+  readonly questsDone?: readonly string[];
 }
 
 /**
@@ -114,53 +66,11 @@ function buildPortrait(portrait: Portrait | undefined, content: ContentIndex): P
 export function createGame(config: GameConfig, content: ContentIndex): GameState {
   const region = content.region(config.regionId);
   const rng = cloneAsDraft(createRng(config.seed));
+  const departing = config.profile ?? newHeroProfile(config.hero ?? {}, content);
+  const hero = heroFromProfile(departing);
   const deck = generateRegionDeck(region, content, rng);
+  placeQuestCards(deck, region, content, rng, hero, config.questsDone ?? []);
   const rows = deck.splice(0, VISIBLE_ROWS);
-
-  const start = config.hero ?? {};
-  const cls = start.classId === undefined ? null : content.class(start.classId);
-  const background =
-    start.backgroundId === undefined ? null : content.background(start.backgroundId);
-
-  const consumables = [...(start.consumables ?? cls?.consumables ?? [])];
-  if (consumables.length > INVENTORY_LIMIT) {
-    throw new Error(
-      `Hero tidak boleh membawa lebih dari ${INVENTORY_LIMIT} item habis pakai, tetapi bekalnya ${consumables.length}`,
-    );
-  }
-  for (const itemId of consumables) {
-    if (content.item(itemId).kind !== 'consumable') {
-      throw new Error(`Bekal awal "${itemId}" bukan item habis pakai`);
-    }
-  }
-  const skills = [...(start.skills ?? cls?.skills ?? [])];
-  for (const skillId of skills) content.skill(skillId);
-
-  const equipment: { -readonly [K in keyof Equipment]: string | null } = {
-    weapon: null,
-    armor: null,
-    accessory: null,
-  };
-  const wanted = { ...cls?.equipment, ...start.equipment };
-  for (const slot of EQUIP_SLOTS) {
-    const itemId = wanted[slot];
-    if (itemId === undefined) continue;
-    if (slotOf(content.item(itemId).kind) !== slot) {
-      throw new Error(`Equipment awal "${itemId}" bukan item ${slot}`);
-    }
-    equipment[slot] = itemId;
-  }
-
-  // Stat awal: dasar (atau kelas), ditimpa bekal, lalu bonus latar belakang.
-  const stats: { -readonly [K in keyof HeroStats]: number } = {
-    ...(cls ? { strength: 0, agility: 0, wit: 0, charisma: 0, ...cls.stats } : HERO_BASE_STATS),
-    ...start.stats,
-  };
-  for (const [stat, bonus] of Object.entries(background?.bonuses ?? {})) {
-    const key = stat as keyof HeroStats;
-    stats[key] = Math.max(0, stats[key] + bonus);
-  }
-  const maxHp = start.maxHp ?? cls?.maxHp ?? HERO_BASE_MAX_HP;
 
   const state: MutableState = {
     seed: config.seed,
@@ -169,33 +79,14 @@ export function createGame(config: GameConfig, content: ContentIndex): GameState
     outcome: null,
     regionId: region.id,
     depth: 0,
-    hero: {
-      name: cleanHeroName(start.name),
-      classId: cls?.id ?? null,
-      backgroundId: background?.id ?? null,
-      portrait: buildPortrait(start.portrait, content),
-      hp: maxHp,
-      maxHp,
-      shield: 0,
-      coins: 0,
-      xp: 0,
-      level: 1,
-      perkPoints: 0,
-      perks: [],
-      column: CENTER_COLUMN,
-      stats,
-      items: [],
-      equipment,
-      bag: [],
-      consumables,
-      skills,
-      statuses: [],
-    },
+    hero,
+    departure: { hero: cloneAsDraft(departing), coinsSpent: 0, used: {} },
     board: { rows, deck, storyRow: null },
     battle: null,
     shop: null,
     event: null,
     flags: {},
+    quests: {},
     beats: [],
     ending: null,
     perkOffer: null,
@@ -203,6 +94,8 @@ export function createGame(config: GameConfig, content: ContentIndex): GameState
   };
   // Alur cerita: cerita pembuka (kalau ada) langsung menjadi baris terdepan.
   placeStoryRow(state, content, []);
+  // Poin perk yang belum dipilih di run sebelumnya langsung ditawarkan.
+  settlePerkOffer(state, content, []);
   return state;
 }
 
@@ -443,6 +336,7 @@ function pickCard(
 
   events.push({ type: 'cardPicked', column, cardId });
   state.stats.cardsTaken += 1;
+  noteQuestCard(state, content, cardId);
 
   // Kartunya selesai lebih dulu; aturan item dan status baru menyala sesudahnya.
   const occurrences = resolveCard(state, card, content, events);

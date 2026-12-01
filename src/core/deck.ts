@@ -31,7 +31,7 @@ function pickWeighted(entries: readonly DeckEntry[], rng: Draft<RngState>): Deck
 
 /**
  * Susun seluruh dek satu wilayah: `region.length` baris biasa, lalu baris penutup
- * (boss atau cerita penutup). Hasilnya ditentukan sepenuhnya oleh data wilayah dan
+ * (boss atau cerita penutup) kalau wilayahnya punya. Hasilnya ditentukan sepenuhnya oleh data wilayah dan
  * state RNG. Kartu cerita dari alur wilayah (`RegionDef.beats`) tidak disusun di
  * sini; mereka ditaruh saat papan berjalan (`beats.ts`), karena bergantung pada
  * keadaan run.
@@ -100,9 +100,11 @@ export function generateRegionDeck(
     rows.push(row);
   }
 
-  const finalRow: (string | null)[] = new Array(BOARD_COLUMNS).fill(null);
-  finalRow[CENTER_COLUMN] = region.finalCardId;
-  rows.push(finalRow);
+  if (region.finalCardId !== undefined) {
+    const finalRow: (string | null)[] = new Array(BOARD_COLUMNS).fill(null);
+    finalRow[CENTER_COLUMN] = region.finalCardId;
+    rows.push(finalRow);
+  }
   return rows;
 }
 
@@ -118,10 +120,9 @@ export function findDeckViolations(
 ): string[] {
   const violations: string[] = [];
 
-  if (rows.length !== region.length + 1) {
-    violations.push(
-      `jumlah baris ${rows.length}, seharusnya ${region.length + 1} (termasuk penutup)`,
-    );
+  const expectedRows = region.length + (region.finalCardId === undefined ? 0 : 1);
+  if (rows.length !== expectedRows) {
+    violations.push(`jumlah baris ${rows.length}, seharusnya ${expectedRows} (termasuk penutup)`);
     return violations;
   }
 
@@ -173,10 +174,12 @@ export function findDeckViolations(
     }
   }
 
-  const expectedFinalRow = new Array<string | null>(BOARD_COLUMNS).fill(null);
-  expectedFinalRow[CENTER_COLUMN] = region.finalCardId;
-  if (JSON.stringify(finalRow) !== JSON.stringify(expectedFinalRow)) {
-    violations.push(`baris penutup: seharusnya hanya ${region.finalCardId} di kolom tengah`);
+  if (region.finalCardId !== undefined) {
+    const expectedFinalRow = new Array<string | null>(BOARD_COLUMNS).fill(null);
+    expectedFinalRow[CENTER_COLUMN] = region.finalCardId;
+    if (JSON.stringify(finalRow) !== JSON.stringify(expectedFinalRow)) {
+      violations.push(`baris penutup: seharusnya hanya ${region.finalCardId} di kolom tengah`);
+    }
   }
 
   return violations;

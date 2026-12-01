@@ -37,12 +37,14 @@ describe('perk (#20)', () => {
 });
 
 describe('kurva level (#20)', () => {
-  test('ambang XP naik tegas, dan level tertinggi 10', () => {
+  test('ambang XP naik tegas, dan jarak antar-level tidak pernah menyempit', () => {
+    // Level maksimum sengaja belum ditetapkan (#67): yang dijaga bentuk kurvanya, bukan panjangnya.
     const { xpToLevel } = progression;
     for (let i = 1; i < xpToLevel.length; i++) {
-      expect(xpToLevel[i] as number).toBeGreaterThan(xpToLevel[i - 1] as number);
+      const gap = (xpToLevel[i] as number) - (xpToLevel[i - 1] as number);
+      const previousGap = (xpToLevel[i - 1] as number) - (xpToLevel[i - 2] ?? 0);
+      expect(gap).toBeGreaterThanOrEqual(previousGap);
     }
-    expect(xpToLevel.length + 1).toBe(10);
   });
 
   test('monster punya level yang naik bersama tingkatnya', () => {

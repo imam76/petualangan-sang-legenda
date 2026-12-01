@@ -1,8 +1,9 @@
 import { isFlagName } from './condition';
 import type { ContentIndex } from './content';
-import { EQUIP_SLOTS, PORTRAIT_LAYERS, SAVE_VERSION } from './rules';
+import { newHeroProfile, type Profile } from './profile';
+import { EQUIP_SLOTS, PORTRAIT_LAYERS, PROFILE_VERSION, SAVE_VERSION } from './rules';
 import type { GameSession } from './session';
-import type { GameState } from './state';
+import type { GameState, Portrait } from './state';
 
 /**
  * Simpan dan lanjutkan run (#26). `GameState` sudah berupa data polos aman JSON,
@@ -41,17 +42,25 @@ export class MemorySaveStore implements SaveStore {
   }
 }
 
-/** Ubah state versi `from` menjadi state versi `from + 1`. */
+/**
+ * Ubah isi versi `from` menjadi isi versi `from + 1`. Konten ikut diberikan untuk
+ * migrasi yang perlu membaca data game (misalnya bekal kelas).
+ */
 export interface SaveMigration {
   readonly from: number;
-  readonly migrate: (state: unknown) => unknown;
+  readonly migrate: (state: unknown, content: ContentIndex) => unknown;
 }
 
 /**
- * Migrasi yang dikenal, urut menurut versi.
+ * Migrasi save run yang dikenal, urut menurut versi.
  * - 1 ke 2: cerita masuk (M4). State mendapat event, flag, beat, akhir cerita,
  *   baris cerita di papan, dan asal battle. Run lama tidak punya cerita yang
  *   sedang berjalan, jadi semuanya diisi kosong.
+ * - 2 ke 3: hero dibawa terus (#67). State mendapat catatan keberangkatan. Run lama
+ *   dimulai dari hero baru, jadi keberangkatannya adalah bekal kelas hero itu: kalau
+ *   kalah, hero kembali ke bekal kelasnya, seperti aturan lama run itu.
+ * - 3 ke 4: quest (#78). State mendapat catatan quest, kosong untuk run lama. Kartu
+ *   penutup quest yang sudah ada di papan run lama tetap menyelesaikan quest-nya.
  */
 export const SAVE_MIGRATIONS: readonly SaveMigration[] = [
   {
@@ -63,6 +72,58 @@ export const SAVE_MIGRATIONS: readonly SaveMigration[] = [
       return { ...state, board, battle, event: null, flags: {}, beats: [], ending: null };
     },
   },
+  {
+    from: 2,
+    migrate: (state, content) => {
+      if (!isRecord(state) || !isRecord(state.hero)) return state;
+      const { name, classId, backgroundId, portrait } = state.hero;
+      try {
+        const hero = newHeroProfile(
+          {
+            name: typeof name === 'string' ? name : undefined,
+            classId: typeof classId === 'string' ? classId : undefined,
+            backgroundId: typeof backgroundId === 'string' ? backgroundId : undefined,
+            // Bentuknya diperiksa `newHeroProfile`; portrait yang tidak sah membuat migrasi berhenti di sini.
+            portrait: isRecord(portrait) ? (portrait as unknown as Portrait) : undefined,
+          },
+          content,
+        );
+        return { ...state, departure: { hero, coinsSpent: 0, used: {} } };
+      } catch {
+        // Kelas atau portrait yang tidak dikenal lagi: biarkan, pemeriksaan isi yang melaporkannya.
+        return state;
+      }
+    },
+  },
+  {
+    from: 3,
+    migrate: (state) => (isRecord(state) ? { ...state, quests: {} } : state),
+  },
+];
+
+/**
+ * Migrasi profil yang dikenal, urut menurut versi.
+ * - 1 ke 2: quest (#78). Profil mendapat daftar quest yang selesai. Profil versi 1
+ *   berasal dari prolog lama, saat cincin Nenek hanya didapat di akhir misi Nenek:
+ *   hero yang membawanya sudah menjalani misi itu dan pembukanya, jadi keduanya
+ *   dicatat selesai supaya Nenek tidak menawarkan cincin kedua. Hero lain mulai
+ *   dari daftar kosong. (Satu-satunya tempat core menyebut id konten; hanya untuk
+ *   profil lama ini.)
+ */
+export const PROFILE_MIGRATIONS: readonly SaveMigration[] = [
+  {
+    from: 1,
+    migrate: (profile) => {
+      if (!isRecord(profile)) return profile;
+      const hero = isRecord(profile.hero) ? profile.hero : {};
+      const equipment = isRecord(hero.equipment) ? Object.values(hero.equipment) : [];
+      const carried = [hero.items, hero.bag, hero.consumables, equipment].flatMap((list) =>
+        Array.isArray(list) ? list : [],
+      );
+      const quests = carried.includes('cincin_nenek') ? ['mimpi_besar', 'misi_nenek'] : [];
+      return { ...profile, quests };
+    },
+  },
 ];
 
 /** Penanda supaya file lain di folder penyimpanan tidak salah dibaca sebagai save game ini. */
@@ -70,6 +131,18 @@ const SAVE_MARKER = 'petualangan-sang-legenda';
 
 export function serializeSave(state: GameState): string {
   return JSON.stringify({ game: SAVE_MARKER, version: SAVE_VERSION, state });
+}
+
+/** Penanda jenis pada bungkus profil, supaya profil dan save run tidak tertukar. */
+const PROFILE_KIND = 'profile';
+
+export function serializeProfile(profile: Profile): string {
+  return JSON.stringify({
+    game: SAVE_MARKER,
+    kind: PROFILE_KIND,
+    version: PROFILE_VERSION,
+    profile,
+  });
 }
 
 export type SaveProblem =
@@ -94,6 +167,10 @@ export type LoadResult =
   | { readonly ok: true; readonly state: GameState; readonly migratedFrom: number | null }
   | LoadFailure;
 
+export type ProfileLoadResult =
+  | { readonly ok: true; readonly profile: Profile; readonly migratedFrom: number | null }
+  | LoadFailure;
+
 const fail = (problem: SaveProblem, message: string): LoadFailure => ({
   ok: false,
   problem,
@@ -107,16 +184,18 @@ const fail = (problem: SaveProblem, message: string): LoadFailure => ({
 export function migrateSave(
   version: number,
   state: unknown,
+  content: ContentIndex,
   migrations: readonly SaveMigration[] = SAVE_MIGRATIONS,
   target: number = SAVE_VERSION,
+  noun = 'Save',
 ): { readonly ok: true; readonly state: unknown } | LoadFailure {
   if (!Number.isInteger(version) || version < 1) {
-    return fail('corrupt', `Nomor versi save tidak sah: ${String(version)}.`);
+    return fail('corrupt', `Nomor versi ${noun.toLowerCase()} tidak sah: ${String(version)}.`);
   }
   if (version > target) {
     return fail(
       'too_new',
-      `Save ini dibuat versi game yang lebih baru (skema ${version}, game ini memahami sampai ${target}).`,
+      `${noun} ini dibuat versi game yang lebih baru (skema ${version}, game ini memahami sampai ${target}).`,
     );
   }
   let current = state;
@@ -125,42 +204,93 @@ export function migrateSave(
     if (!migration) {
       return fail('no_migration', `Tidak ada migrasi dari skema ${at} ke ${at + 1}.`);
     }
-    current = migration.migrate(current);
+    current = migration.migrate(current, content);
   }
   return { ok: true, state: current };
 }
 
-/** Baca save dari teks. Tidak pernah melempar error. */
+/**
+ * Buka bungkus berversi (save run atau profil): urai JSON, periksa penanda,
+ * migrasikan, lalu periksa isinya dengan `check`. Tidak pernah melempar error.
+ */
+function readVersioned(
+  raw: string | null,
+  content: ContentIndex,
+  options: {
+    readonly noun: string;
+    readonly field: 'state' | 'profile';
+    readonly kind?: string;
+    readonly migrations: readonly SaveMigration[];
+    readonly target: number;
+    readonly check: (value: unknown, content: ContentIndex) => string | null;
+  },
+):
+  | { readonly ok: true; readonly value: unknown; readonly migratedFrom: number | null }
+  | LoadFailure {
+  const { noun, field, kind, migrations, target, check } = options;
+  if (raw === null || raw === '') return fail('empty', `Belum ada ${noun.toLowerCase()}.`);
+  let envelope: unknown;
+  try {
+    envelope = JSON.parse(raw);
+  } catch {
+    return fail('corrupt', `${noun} bukan JSON yang sah.`);
+  }
+  if (
+    !isRecord(envelope) ||
+    envelope.game !== SAVE_MARKER ||
+    envelope.kind !== kind ||
+    !(field in envelope)
+  ) {
+    return fail('corrupt', `Berkas ini bukan ${noun.toLowerCase()} Petualangan Sang Legenda.`);
+  }
+  const version = envelope.version as number;
+  const migrated = migrateSave(version, envelope[field], content, migrations, target, noun);
+  if (!migrated.ok) return migrated;
+
+  try {
+    const problem = check(migrated.state, content);
+    if (problem) return fail('invalid', `${noun} tidak bisa dipakai: ${problem}`);
+  } catch (error) {
+    return fail('invalid', `${noun} tidak bisa diperiksa: ${String(error)}`);
+  }
+  return { ok: true, value: migrated.state, migratedFrom: version === target ? null : version };
+}
+
+/** Baca save run dari teks. Tidak pernah melempar error. */
 export function parseSave(
   raw: string | null,
   content: ContentIndex,
   migrations: readonly SaveMigration[] = SAVE_MIGRATIONS,
   target: number = SAVE_VERSION,
 ): LoadResult {
-  if (raw === null || raw === '') return fail('empty', 'Belum ada save.');
-  let envelope: unknown;
-  try {
-    envelope = JSON.parse(raw);
-  } catch {
-    return fail('corrupt', 'Save bukan JSON yang sah.');
-  }
-  if (!isRecord(envelope) || envelope.game !== SAVE_MARKER || !('state' in envelope)) {
-    return fail('corrupt', 'Berkas ini bukan save Petualangan Sang Legenda.');
-  }
-  const migrated = migrateSave(envelope.version as number, envelope.state, migrations, target);
-  if (!migrated.ok) return migrated;
+  const result = readVersioned(raw, content, {
+    noun: 'Save',
+    field: 'state',
+    migrations,
+    target,
+    check: findStateProblem,
+  });
+  if (!result.ok) return result;
+  return { ok: true, state: result.value as GameState, migratedFrom: result.migratedFrom };
+}
 
-  try {
-    const problem = findStateProblem(migrated.state, content);
-    if (problem) return fail('invalid', `Save tidak bisa dipakai: ${problem}`);
-  } catch (error) {
-    return fail('invalid', `Save tidak bisa diperiksa: ${String(error)}`);
-  }
-  return {
-    ok: true,
-    state: migrated.state as GameState,
-    migratedFrom: envelope.version === target ? null : (envelope.version as number),
-  };
+/** Baca profil dari teks. Tidak pernah melempar error. */
+export function parseProfile(
+  raw: string | null,
+  content: ContentIndex,
+  migrations: readonly SaveMigration[] = PROFILE_MIGRATIONS,
+  target: number = PROFILE_VERSION,
+): ProfileLoadResult {
+  const result = readVersioned(raw, content, {
+    noun: 'Profil',
+    field: 'profile',
+    kind: PROFILE_KIND,
+    migrations,
+    target,
+    check: findProfileProblem,
+  });
+  if (!result.ok) return result;
+  return { ok: true, profile: result.value as Profile, migratedFrom: result.migratedFrom };
 }
 
 // Pemeriksaan isi
@@ -189,7 +319,6 @@ export function findStateProblem(value: unknown, content: ContentIndex): string 
   const cards = ids(db.cards);
   const monsters = ids(db.monsters);
   const items = ids(db.items);
-  const skills = ids(db.skills);
   const statuses = ids(db.statuses);
   const perks = ids(db.perks);
 
@@ -235,67 +364,45 @@ export function findStateProblem(value: unknown, content: ContentIndex): string 
     }
   }
   if (!isStringList(value.beats)) return 'daftar beat cerita tidak ada';
+  const quests = value.quests;
+  if (
+    !isRecord(quests) ||
+    !Object.entries(quests).every(
+      ([id, progress]) =>
+        db.quests.some((quest) => quest.id === id) &&
+        (progress === 'started' || progress === 'done'),
+    )
+  ) {
+    return 'catatan quest tidak sah';
+  }
   if (value.ending !== null && !db.endings.some((ending) => ending.id === value.ending)) {
     return `akhir cerita tidak ada di konten: ${String(value.ending)}`;
   }
 
   // Hero
-  const hero = value.hero;
-  if (!isRecord(hero)) return 'hero tidak ada';
-  if (typeof hero.name !== 'string') return 'nama hero bukan teks';
-  for (const key of ['hp', 'maxHp', 'shield', 'coins', 'xp', 'perkPoints', 'column']) {
+  const heroProblem = findProfileHeroProblem(value.hero, content, 'hero');
+  if (heroProblem) return heroProblem;
+  const hero = value.hero as Record<string, unknown>;
+  for (const key of ['hp', 'shield', 'column']) {
     if (!isInt(hero[key])) return `hero.${key} bukan bilangan bulat`;
   }
-  if (!isInt(hero.level, 1)) return 'hero.level bukan bilangan bulat';
-  if ((hero.maxHp as number) < 1 || (hero.hp as number) > (hero.maxHp as number)) {
-    return 'HP hero di luar batas';
-  }
-  if (hero.classId !== null && !db.classes.some((def) => def.id === hero.classId)) {
-    return `kelas tidak ada di konten: ${String(hero.classId)}`;
-  }
-  if (hero.backgroundId !== null && !db.backgrounds.some((def) => def.id === hero.backgroundId)) {
-    return `latar belakang tidak ada di konten: ${String(hero.backgroundId)}`;
-  }
-  const portrait = hero.portrait;
-  if (portrait !== null) {
-    if (!isRecord(portrait)) return 'portrait tidak sah';
-    for (const layer of PORTRAIT_LAYERS) {
-      const part = db.portraitParts.find((def) => def.id === portrait[layer]);
-      if (!part || part.layer !== layer) return `portrait lapis ${layer} tidak sah`;
-    }
-  }
-  const stats = hero.stats;
-  if (
-    !isRecord(stats) ||
-    !['strength', 'agility', 'wit', 'charisma'].every((key) => isInt(stats[key]))
-  ) {
-    return 'stat hero tidak lengkap';
-  }
-  const checkIds = (field: string, list: unknown, known: Set<string>) => {
-    if (!isStringList(list)) return `hero.${field} bukan daftar id`;
-    const missing = list.find((id) => !known.has(id));
-    return missing === undefined ? null : `hero.${field} memuat id yang tidak ada: ${missing}`;
-  };
-  for (const [field, known] of [
-    ['items', items],
-    ['bag', items],
-    ['consumables', items],
-    ['skills', skills],
-    ['perks', perks],
-  ] as const) {
-    const problem = checkIds(field, hero[field], known);
-    if (problem) return problem;
-  }
-  const equipment = hero.equipment;
-  if (!isRecord(equipment)) return 'equipment hero tidak ada';
-  for (const slot of EQUIP_SLOTS) {
-    const id = equipment[slot];
-    if (id !== null && (typeof id !== 'string' || !items.has(id))) {
-      return `equipment.${slot} tidak ada di konten: ${String(id)}`;
-    }
-  }
+  if ((hero.hp as number) > (hero.maxHp as number)) return 'HP hero di luar batas';
   const heroStatusProblem = checkStatuses(hero.statuses, statuses);
   if (heroStatusProblem) return `hero: ${heroStatusProblem}`;
+
+  // Keberangkatan
+  const departure = value.departure;
+  if (!isRecord(departure)) return 'catatan keberangkatan tidak ada';
+  const departureProblem = findProfileHeroProblem(departure.hero, content, 'hero saat berangkat');
+  if (departureProblem) return departureProblem;
+  if (!isInt(departure.coinsSpent)) return 'koin yang dibelanjakan bukan bilangan bulat';
+  const used = departure.used;
+  if (
+    !isRecord(used) ||
+    !Object.entries(used).every(([itemId, count]) => items.has(itemId) && isInt(count, 1))
+  ) {
+    return 'catatan barang bawaan yang terpakai tidak sah';
+  }
 
   // Keterkaitan fase dan isi
   const phase = value.phase;
@@ -394,8 +501,9 @@ export function findStateProblem(value: unknown, content: ContentIndex): string 
   }
 
   if (value.perkOffer !== null) {
-    const problem = checkIds('perkOffer', value.perkOffer, perks);
-    if (problem) return problem.replace('hero.', '');
+    if (!isStringList(value.perkOffer)) return 'perkOffer bukan daftar id';
+    const missing = value.perkOffer.find((id) => !perks.has(id));
+    if (missing !== undefined) return `perkOffer memuat id yang tidak ada: ${missing}`;
   }
   if (
     !isRecord(value.stats) ||
@@ -405,6 +513,87 @@ export function findStateProblem(value: unknown, content: ContentIndex): string 
     return 'ringkasan run tidak lengkap';
   }
   return null;
+}
+
+/**
+ * Periksa hero yang dibawa terus (`ProfileHero`): dipakai untuk hero di profil,
+ * hero saat berangkat, dan bagian yang sama dari hero di state run. `where`
+ * menyebut hero yang mana di pesan masalahnya.
+ */
+function findProfileHeroProblem(
+  hero: unknown,
+  content: ContentIndex,
+  where: string,
+): string | null {
+  const db = content.db;
+  if (!isRecord(hero)) return `${where} tidak ada`;
+  if (typeof hero.name !== 'string') return `nama ${where} bukan teks`;
+  for (const key of ['maxHp', 'coins', 'xp', 'perkPoints']) {
+    if (!isInt(hero[key])) return `${where}.${key} bukan bilangan bulat`;
+  }
+  if (!isInt(hero.level, 1)) return `${where}.level bukan bilangan bulat`;
+  if ((hero.maxHp as number) < 1) return `HP maksimum ${where} di luar batas`;
+  if (hero.classId !== null && !db.classes.some((def) => def.id === hero.classId)) {
+    return `kelas tidak ada di konten: ${String(hero.classId)}`;
+  }
+  if (hero.backgroundId !== null && !db.backgrounds.some((def) => def.id === hero.backgroundId)) {
+    return `latar belakang tidak ada di konten: ${String(hero.backgroundId)}`;
+  }
+  const portrait = hero.portrait;
+  if (portrait !== null) {
+    if (!isRecord(portrait)) return 'portrait tidak sah';
+    for (const layer of PORTRAIT_LAYERS) {
+      const part = db.portraitParts.find((def) => def.id === portrait[layer]);
+      if (!part || part.layer !== layer) return `portrait lapis ${layer} tidak sah`;
+    }
+  }
+  const stats = hero.stats;
+  if (
+    !isRecord(stats) ||
+    !['strength', 'agility', 'wit', 'charisma'].every((key) => isInt(stats[key]))
+  ) {
+    return `stat ${where} tidak lengkap`;
+  }
+  const ids = (list: readonly { readonly id: string }[]) => new Set(list.map((def) => def.id));
+  const items = ids(db.items);
+  for (const [field, known] of [
+    ['items', items],
+    ['bag', items],
+    ['consumables', items],
+    ['skills', ids(db.skills)],
+    ['perks', ids(db.perks)],
+  ] as const) {
+    const list = hero[field];
+    if (!isStringList(list)) return `${where}.${field} bukan daftar id`;
+    const missing = list.find((id) => !known.has(id));
+    if (missing !== undefined) return `${where}.${field} memuat id yang tidak ada: ${missing}`;
+  }
+  const equipment = hero.equipment;
+  if (!isRecord(equipment)) return `equipment ${where} tidak ada`;
+  for (const slot of EQUIP_SLOTS) {
+    const id = equipment[slot];
+    if (id !== null && (typeof id !== 'string' || !items.has(id))) {
+      return `equipment.${slot} tidak ada di konten: ${String(id)}`;
+    }
+  }
+  return null;
+}
+
+/** Periksa bentuk dan rujukan sebuah profil yang dibaca dari penyimpanan. `null` kalau sah. */
+export function findProfileProblem(value: unknown, content: ContentIndex): string | null {
+  if (!isRecord(value)) return 'profil bukan objek';
+  const heroProblem = findProfileHeroProblem(value.hero, content, 'hero');
+  if (heroProblem) return heroProblem;
+  if (!isStringList(value.endings)) return 'daftar akhir cerita tidak ada';
+  if (!isStringList(value.quests)) return 'daftar quest yang selesai tidak ada';
+  const unknownQuest = value.quests.find(
+    (id) => !content.db.quests.some((quest) => quest.id === id),
+  );
+  if (unknownQuest !== undefined) return `quest tidak ada di konten: ${unknownQuest}`;
+  const unknownEnding = value.endings.find(
+    (id) => !content.db.endings.some((ending) => ending.id === id),
+  );
+  return unknownEnding === undefined ? null : `akhir cerita tidak ada di konten: ${unknownEnding}`;
 }
 
 function checkStatuses(value: unknown, known: Set<string>): string | null {

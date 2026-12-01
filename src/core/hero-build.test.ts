@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import type { ClassDef } from './content';
-import { applyAction, cleanHeroName, createGame } from './engine';
+import { applyAction, createGame } from './engine';
 import { type Action, legalActions } from './index';
+import { cleanHeroName } from './profile';
 import { HERO_NAME_MAX_LENGTH } from './rules';
 import type { GameState, Portrait } from './state';
 import { makeContent, mon, mustApply } from './test-kit';

@@ -1,6 +1,6 @@
 # Petualangan Sang Legenda: daftar issue
 
-Rencana kerja dari setup sampai rilis 1.0: 66 issue dalam 10 milestone, diurutkan sesuai urutan pengerjaan yang disarankan.
+Rencana kerja dari setup sampai rilis 1.0: 78 issue dalam 11 milestone, diurutkan sesuai urutan pengerjaan yang disarankan.
 
 Konsep singkat: card dungeon crawler 2D. Pemain memilih kartu di papan untuk maju, monster memicu battle turn-based pendek (aksi + dadu), kartu event membawa cerita bercabang, dan seluruh run bisa dimainkan co-op online berdua. Stack: Bun, Vite, TypeScript, PixiJS; rilis ke web, desktop (Electron), dan Android (Capacitor).
 
@@ -65,6 +65,23 @@ Kartu event bercabang dengan skill check dan konsekuensi.
 - [x] [#28 Integrasi Ink untuk kartu event](028-integrasi-ink-untuk-kartu-event.md) `cerita` `core`
 - [ ] [#29 UI kartu event: pilihan dan skill check dadu](029-ui-kartu-event-pilihan-dan-skill-check-dadu.md) `cerita` `ui`
 - [ ] [#30 Flag cerita dan konsekuensi](030-flag-cerita-dan-konsekuensi.md) `cerita` `core`
+
+## M4.5: Desa dan Ekspedisi
+
+Desa menjadi markas di antara run; hero tumbuh dari run ke run, mencari bahan di Hutan Luar, dan memilih lanjut atau pulang (`docs/gdd.md`, Desa dan ekspedisi). #76 dan #77 menunggu keputusan desain.
+
+- [x] [#67 Profil hero yang dibawa terus, dan kalah membuang hasil run](067-profil-hero-yang-dibawa-terus.md) `progresi` `core` `infra`
+- [x] [#68 Desa minimal: berangkat dari desa dan pulang ke desa](068-desa-minimal.md) `ui` `progresi`
+- [x] [#78 Quest sebagai data: berurutan, muncul dengan peluang, selesai sekali](078-quest-tidak-terikat-wilayah.md) `cerita` `core` `papan`
+- [ ] [#69 Hutan Luar: kartu bahan, dek, dan ikon](069-hutan-luar-kartu-bahan.md) `konten` `papan` `art`
+- [ ] [#70 Akhir wilayah: lanjut ke Hutan Dalam atau pulang](070-akhir-wilayah-lanjut-atau-pulang.md) `papan` `core` `ui`
+- [ ] [#71 Buruan: skill check melawan stat buruan](071-buruan-skill-check.md) `papan` `core` `konten`
+- [ ] [#72 Kelangkaan empat tingkat](072-kelangkaan-empat-tingkat.md) `progresi` `konten` `ui`
+- [ ] [#73 Level wajar per wilayah dan batas XP](073-level-wajar-dan-batas-xp.md) `progresi` `core`
+- [ ] [#74 Syarat level untuk equipment dan jimat](074-syarat-level-equipment-dan-jimat.md) `progresi` `core` `ui`
+- [ ] [#75 Gudang: simpan dan ambil barang](075-gudang-simpan-dan-ambil-barang.md) `progresi` `ui`
+- [ ] [#76 Toko desa (menunggu keputusan)](076-toko-desa.md) `desain` `progresi`
+- [ ] [#77 Pengrajin (menunggu keputusan)](077-pengrajin.md) `desain` `progresi`
 
 ## M5: Vertical Slice (Wilayah 1)
 

@@ -1,20 +1,22 @@
 import type { RegionDef } from '../core/content';
 
 /**
- * Prolog dimainkan dalam dua wilayah (docs/cerita.md). Run pertama adalah misi
- * Nenek di hutan dekat desa: sepi, pendek, dan ditutup di rumah Nenek. Sesudah
- * itu tiap run baru masuk ke Hutan Dalam, mulai lagi dari level 1 dengan cincin
- * Nenek di tangan, dan targetnya level 5. Wilayah mana yang dimainkan ditentukan
- * oleh `afterEnding`: akhir cerita yang pernah dicapai membuka wilayah berikutnya.
+ * Wilayah prolog (docs/cerita.md), keduanya dipilih dari desa (`fromVillage`).
+ * Hutan Awal adalah hutan dekat desa: sepi dan pendek. Hutan Dalam jauh dari
+ * desa, tempat hero naik level; sementara ia bisa dipilih dari desa sampai #70
+ * membuatnya dicapai lewat "lanjut". Keduanya tanpa kartu penutup: wilayah
+ * selesai begitu baris terakhirnya dilewati.
  *
- * Alur cerita ada di `beats`: kartu cerita muncul begitu syaratnya terpenuhi.
- * Untuk menambah cabang, tulis naskahnya, beri kartu, lalu tambah satu beat di
- * sini; tidak ada kode yang berubah.
+ * Cerita yang menumpang di wilayah (misi Nenek, Mimpi Besar) ditulis sebagai
+ * quest di `quests.ts`, bukan di sini. Cerita yang wajib dan tidak boleh
+ * terlewat bisa ditulis sebagai `beats`.
  */
 export const regions: readonly RegionDef[] = [
   {
     id: 'hutan_awal',
     name: 'Hutan Awal',
+    description: 'Hutan dekat desa. Kebanyakan jalan tenang, sesekali tikus.',
+    fromVillage: true,
     length: 10,
     acts: [
       { id: 'siang', name: 'Siang', fromRow: 0, mood: 'siang' },
@@ -24,7 +26,7 @@ export const regions: readonly RegionDef[] = [
       // Hutan dekat desa: kebanyakan jalan tenang, sesekali tikus.
       { cardId: 'monster_tikus_gua', weight: 3 },
       { cardId: 'monster_serigala_hutan', weight: 1, act: 'siang', fromRow: 3 },
-      // Senja: jalan pulang bersama Nenek sedikit lebih berbahaya.
+      // Senja: hutan sedikit lebih berbahaya.
       { cardId: 'monster_serigala_hutan', weight: 3, act: 'senja' },
       { cardId: 'potion_kecil', weight: 3 },
       { cardId: 'perisai_kayu', weight: 1 },
@@ -32,19 +34,12 @@ export const regions: readonly RegionDef[] = [
       { cardId: 'pedagang_keliling', weight: 1, fromRow: 3 },
       { cardId: 'peti_kayu', weight: 2 },
     ],
-    beats: [
-      // Tahap 1: cerita pembuka, langsung di awal run.
-      { id: 'mimpi_besar', cardId: 'cerita_mimpi_besar' },
-      // Tahap 3: senja tiba, dan hero menemukan Nenek.
-      { id: 'nenek_tersesat', cardId: 'cerita_nenek_tersesat', when: { act: 'senja' } },
-    ],
-    // Tahap 4: tiba di rumah Nenek, menerima cincin. Run ditutup di sini.
-    finalCardId: 'cerita_rumah_nenek',
   },
   {
     id: 'hutan_dalam',
     name: 'Hutan Dalam',
-    afterEnding: 'cincin_nenek',
+    description: 'Jauh dari desa. Monster rapat; tempat hero naik level.',
+    fromVillage: true,
     length: 15,
     deck: [
       // Jauh dari desa, monster memang rapat. Kesulitan naik seiring kedalaman.
@@ -59,17 +54,5 @@ export const regions: readonly RegionDef[] = [
       { cardId: 'peti_besi', weight: 1, fromRow: 8 },
       { cardId: 'peti_gelap', weight: 1, fromRow: 8 },
     ],
-    beats: [
-      // Pembuka: cincin Nenek ikut dibawa.
-      { id: 'hutan_dalam', cardId: 'cerita_hutan_dalam' },
-      // Tahap 5: begitu level 5 tercapai dengan cincin di tangan, prolog ditutup.
-      {
-        id: 'cincin_terjaga',
-        cardId: 'cerita_cincin_terjaga',
-        when: { minLevel: 5, items: ['cincin_nenek'] },
-      },
-    ],
-    // Sampai di sini tanpa mencapai level 5: prolog tetap selesai, dengan akhir yang berbeda.
-    finalCardId: 'cerita_pulang',
   },
 ];

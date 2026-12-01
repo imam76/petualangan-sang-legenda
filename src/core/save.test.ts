@@ -1,15 +1,18 @@
 import { describe, expect, test } from 'bun:test';
 import { applyAction } from './engine';
-import { SAVE_VERSION } from './rules';
+import { newHeroProfile } from './profile';
+import { PROFILE_VERSION, SAVE_VERSION } from './rules';
 import {
   AutoSaver,
   findStateProblem,
   MemorySaveStore,
   migrateSave,
+  parseProfile,
   parseSave,
   SAVE_MIGRATIONS,
   type SaveMigration,
   type SaveStore,
+  serializeProfile,
   serializeSave,
 } from './save';
 import { GameSession } from './session';
@@ -189,7 +192,7 @@ describe('versi skema dan migrasi', () => {
   });
 
   test('migrasi berantai dijalankan berurutan sampai versi tujuan', () => {
-    const migrated = migrateSave(1, { hero: { gold: 5 } }, [renameGold, addThird], 3);
+    const migrated = migrateSave(1, { hero: { gold: 5 } }, content, [renameGold, addThird], 3);
     expect(migrated).toEqual({
       ok: true,
       state: { hero: { coins: 5 }, migratedTwice: true },
@@ -230,12 +233,65 @@ describe('versi skema dan migrasi', () => {
     }
   });
 
-  test('versi terkini adalah 2, dan tiap versi lama punya migrasi ke versi berikutnya', () => {
+  test('save versi 2 (sebelum hero dibawa terus) dimuat dengan keberangkatan dari bekal awal hero', () => {
+    // Run lama selalu dimulai dari hero baru, jadi kalah di run itu kembali ke bekal awalnya.
+    const state = enter(content, ['koin', 'koin', 'koin'], { level: 3, coins: 40 }).state;
+    const raw = JSON.parse(serializeSave(state));
+    raw.version = 2;
+    delete raw.state.departure;
+    const result = parseSave(JSON.stringify(raw), content);
+    if (!result.ok) throw new Error(result.message);
+    expect(result.migratedFrom).toBe(2);
+    expect(result.state.hero).toEqual(state.hero);
+    expect(result.state.departure).toEqual({
+      hero: newHeroProfile({ name: state.hero.name }, content),
+      coinsSpent: 0,
+      used: {},
+    });
+  });
+
+  test('versi terkini adalah 4, dan tiap versi lama punya migrasi ke versi berikutnya', () => {
     // Saat skema berubah, naikkan SAVE_VERSION dan tambahkan migrasinya; test ini menunjuk kewajiban itu.
-    expect(SAVE_VERSION).toBe(2);
+    expect(SAVE_VERSION).toBe(4);
     for (let version = 1; version < SAVE_VERSION; version++) {
       expect(SAVE_MIGRATIONS.some((migration) => migration.from === version)).toBe(true);
     }
+  });
+});
+
+describe('profil hero (#67)', () => {
+  test('profil disimpan lalu dibaca sama persis; yang rusak, terlalu baru, atau tidak cocok dilaporkan tanpa crash', () => {
+    const profile = { hero: newHeroProfile({ name: 'Ayu' }, content), endings: [], quests: [] };
+    const raw = serializeProfile(profile);
+    expect(parseProfile(raw, content)).toEqual({ ok: true, profile, migratedFrom: null });
+
+    const problem = (text: string | null) => {
+      const result = parseProfile(text, content);
+      return result.ok ? 'ok' : result.problem;
+    };
+    const edited = (change: (envelope: { version: number; profile: { hero: object } }) => void) => {
+      const envelope = JSON.parse(raw);
+      change(envelope);
+      return JSON.stringify(envelope);
+    };
+    expect(problem(null)).toBe('empty');
+    expect(problem('{rusak')).toBe('corrupt');
+    // Save run dan profil tidak bisa tertukar.
+    expect(problem(serializeSave(enter(content, ['koin', 'koin', 'koin']).state))).toBe('corrupt');
+    expect(parseSave(raw, content)).toMatchObject({ ok: false, problem: 'corrupt' });
+    expect(problem(edited((envelope) => (envelope.version = PROFILE_VERSION + 1)))).toBe('too_new');
+    // Profil versi 1 (sebelum quest) dimuat dengan daftar quest yang selesai masih kosong.
+    const oldProfile = parseProfile(
+      edited((envelope) => {
+        envelope.version = 1;
+        delete (envelope.profile as { quests?: unknown }).quests;
+      }),
+      content,
+    );
+    expect(oldProfile).toMatchObject({ ok: true, profile: { quests: [] }, migratedFrom: 1 });
+    expect(
+      problem(edited((envelope) => Object.assign(envelope.profile.hero, { perks: ['hantu'] }))),
+    ).toBe('invalid');
   });
 });
 

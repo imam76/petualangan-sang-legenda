@@ -173,6 +173,7 @@ export const fixtureDb: ContentDb = {
   shop: fixtureShop,
   stories: [],
   endings: [],
+  quests: [],
   regions: [
     {
       // Wilayah biasa: campuran semua jenis kartu.

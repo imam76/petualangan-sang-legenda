@@ -260,9 +260,8 @@ export function createCreateScene(context: SceneContext): Scene {
     'Mulai petualangan',
     () => {
       const hero = toHero({ ...draft, name: nameField.value });
-      context.rememberHero(hero);
-      context.startNewRun(undefined, hero);
-      context.goTo('run');
+      context.startNewHero(hero);
+      context.goTo('village');
     },
     { width: 560, height: 90, size: 42 },
   );

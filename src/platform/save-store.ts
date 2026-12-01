@@ -51,23 +51,18 @@ export function storeHeroDraft(hero: HeroStart): void {
   }
 }
 
-const ENDINGS_KEY = 'petualangan-sang-legenda:akhir';
+const LEGACY_ENDINGS_KEY = 'petualangan-sang-legenda:akhir';
 
-/** Akhir cerita yang pernah dicapai, lintas run. Menentukan wilayah tempat run baru dimulai. */
-export function loadReachedEndings(): Set<string> {
+/**
+ * Akhir cerita yang pernah dicapai, dari sebelum ada profil (#67). Sekarang akhir
+ * cerita disimpan di profil; ini hanya dibaca selama profil belum ada.
+ */
+export function loadLegacyEndings(): string[] {
   try {
-    const raw = window.localStorage.getItem(ENDINGS_KEY);
+    const raw = window.localStorage.getItem(LEGACY_ENDINGS_KEY);
     const parsed: unknown = raw ? JSON.parse(raw) : [];
-    return new Set(Array.isArray(parsed) ? parsed.filter((id) => typeof id === 'string') : []);
+    return Array.isArray(parsed) ? parsed.filter((id) => typeof id === 'string') : [];
   } catch {
-    return new Set();
-  }
-}
-
-export function storeReachedEndings(endings: ReadonlySet<string>): void {
-  try {
-    window.localStorage.setItem(ENDINGS_KEY, JSON.stringify([...endings]));
-  } catch {
-    // Tidak tersimpan; run berikutnya dimulai lagi dari wilayah yang sudah terbuka sebelumnya.
+    return [];
   }
 }

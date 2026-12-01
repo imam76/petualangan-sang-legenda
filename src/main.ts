@@ -4,16 +4,20 @@ import {
   GameSession,
   type GameState,
   type HeroStart,
+  newHeroProfile,
+  type Profile,
+  type ProfileHero,
+  parseProfile,
   parseSave,
-  startingRegion,
+  serializeProfile,
+  settleProfile,
 } from './core';
 import { heroStart } from './data';
 import {
   LocalStorageSaveStore,
   loadHeroDraft,
-  loadReachedEndings,
+  loadLegacyEndings,
   storeHeroDraft,
-  storeReachedEndings,
 } from './platform/save-store';
 import { createGameApp } from './render/app';
 import { initAssets, loadAudio, loadBundle } from './render/assets';
@@ -26,6 +30,7 @@ import { createPlaceholderScene } from './render/scenes/placeholder';
 import { createResultScene } from './render/scenes/result';
 import { createRunScene } from './render/scenes/run';
 import { createTitleScene } from './render/scenes/title';
+import { createVillageScene } from './render/scenes/village';
 import { loadGameContent } from './story';
 
 const SEED_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -78,8 +83,31 @@ async function start(): Promise<void> {
   const saver = new AutoSaver(store, (error) => console.warn('Save gagal ditulis:', error));
   let hasSave = (await store.read()) !== null;
   let heroDraft: HeroStart | null = loadHeroDraft();
-  // Akhir cerita yang pernah dicapai membuka wilayah berikutnya (misi Nenek membuka Hutan Dalam).
-  const reachedEndings = loadReachedEndings();
+
+  // Profil: hero yang dibawa terus dari run ke run. Hanya ditulis saat hero baru dibuat
+  // dan saat run berakhir; selama run berjalan ia tetap keadaan saat berangkat.
+  const profileStore = new LocalStorageSaveStore('petualangan-sang-legenda:profil');
+  let profile: Profile | null = null;
+  let profileProblem: string | null = null;
+  const loaded = parseProfile(await profileStore.read(), content);
+  if (loaded.ok) profile = loaded.profile;
+  else if (loaded.problem === 'corrupt') {
+    // Sama seperti save run: hanya profil yang benar-benar rusak yang dibuang.
+    await profileStore.clear();
+    profileProblem = `Profil hero rusak dan dibuang: ${loaded.message}`;
+  } else if (loaded.problem !== 'empty') {
+    profileProblem = `Profil hero tidak bisa dipakai: ${loaded.message}`;
+  }
+  // Akhir cerita yang dicapai sebelum ada profil; dipakai sampai profil pertama tertulis.
+  const legacyEndings = loadLegacyEndings();
+  const reachedEndings = () => new Set(profile?.endings ?? legacyEndings);
+
+  const storeProfile = (next: Profile) => {
+    profile = next;
+    profileStore
+      .write(serializeProfile(next))
+      .catch((error: unknown) => console.warn('Profil gagal ditulis:', error));
+  };
   let detachSaver: (() => void) | null = null;
 
   /** Jadikan `next` run yang berjalan: simpan statusnya, dan simpan tiap langkah berikutnya. */
@@ -89,10 +117,9 @@ async function start(): Promise<void> {
     detachSaver = saver.attach(next);
     next.subscribe((state) => {
       hasSave = state.phase !== 'ended';
-      if (state.ending !== null && !reachedEndings.has(state.ending)) {
-        reachedEndings.add(state.ending);
-        storeReachedEndings(reachedEndings);
-      }
+      // Run berakhir: hasilnya masuk profil (pulang membawa semuanya, kalah kembali ke keberangkatan).
+      if (state.phase === 'ended')
+        storeProfile(settleProfile(profile ?? { endings: legacyEndings, quests: [] }, state));
     });
   };
 
@@ -105,19 +132,17 @@ async function start(): Promise<void> {
       return session;
     },
     pinnedSeed,
-    startNewRun(seed, hero, regionId) {
-      const seedToUse = seed ?? pinnedSeed ?? randomSeed();
-      const regionToUse = regionId ?? startingRegion(content.db.regions, reachedEndings).id;
-      const build = (start: HeroStart) =>
-        createGame({ seed: seedToUse, regionId: regionToUse, hero: start }, content);
-      let state: GameState;
-      try {
-        state = build(hero ?? heroDraft ?? heroStart);
-      } catch (error) {
-        // Hero tersimpan yang tidak cocok lagi dengan konten (misalnya sesudah pembaruan): pakai bawaan.
-        console.warn('Hero tersimpan tidak bisa dipakai, memakai hero bawaan:', error);
-        state = build(heroStart);
-      }
+    startNewRun(regionId, seed) {
+      if (!profile) throw new Error('Belum ada hero; buat hero dulu di layar buat hero.');
+      const state = createGame(
+        {
+          seed: seed ?? pinnedSeed ?? randomSeed(),
+          regionId,
+          profile: profile.hero,
+          questsDone: profile.quests,
+        },
+        content,
+      );
       const next = new GameSession(content, state);
       adopt(next);
       // Run baru langsung menggantikan save lama, jadi "Lanjutkan" selalu menuju run terbaru.
@@ -125,10 +150,38 @@ async function start(): Promise<void> {
       hasSave = true;
       return next;
     },
+    startNewHero(hero) {
+      heroDraft = hero;
+      storeHeroDraft(hero);
+      let fresh: ProfileHero;
+      try {
+        fresh = newHeroProfile(hero, content);
+      } catch (error) {
+        // Pilihan tersimpan yang tidak cocok lagi dengan konten (misalnya sesudah pembaruan): pakai bawaan.
+        console.warn('Hero tidak bisa dibuat dari pilihan ini, memakai hero bawaan:', error);
+        fresh = newHeroProfile(heroStart, content);
+      }
+      // Run hero lama yang belum selesai ikut dibuang; kalau tidak, hasilnya akan menimpa hero baru.
+      detachSaver?.();
+      detachSaver = null;
+      session = null;
+      saver.clear();
+      hasSave = false;
+      // Quest milik hero; hero baru mengalaminya lagi dari awal.
+      storeProfile({ hero: fresh, endings: [...reachedEndings()], quests: [] });
+    },
     get hasSave() {
       return hasSave;
     },
+    get profile() {
+      return profile;
+    },
     async continueRun() {
+      if (!hasSave) {
+        return profile
+          ? { ok: true, scene: 'village' }
+          : { ok: false, message: 'Belum ada hero; buat hero dulu.' };
+      }
       const result = parseSave(await store.read(), content);
       if (!result.ok) {
         // Hanya save yang benar-benar rusak yang dibuang. Save dari versi game lain dibiarkan,
@@ -140,14 +193,13 @@ async function start(): Promise<void> {
         return { ok: false, message: result.message };
       }
       adopt(new GameSession(content, result.state));
-      return { ok: true };
+      return { ok: true, scene: 'run' };
+    },
+    get profileProblem() {
+      return profileProblem;
     },
     get heroDraft() {
       return heroDraft;
-    },
-    rememberHero(hero) {
-      heroDraft = hero;
-      storeHeroDraft(hero);
     },
     setNote(next) {
       note = next;
@@ -174,6 +226,7 @@ async function start(): Promise<void> {
     loading: () => createLoadingScene(() => loadProgress),
     title: () => createTitleScene(context),
     create: () => createCreateScene(context),
+    village: () => createVillageScene(context),
     run: () => createRunScene(context),
     battle: () => createBattleScene(context),
     event: () => createPlaceholderScene(context, 'Event', 0x1d1a2e),

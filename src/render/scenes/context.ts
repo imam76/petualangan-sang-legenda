@@ -1,4 +1,4 @@
-import type { ContentIndex, GameSession, HeroStart } from '../../core';
+import type { ContentIndex, GameSession, HeroStart, Profile } from '../../core';
 import type { FeedbackTone } from '../board/describe';
 
 /** Pesan singkat dari satu scene untuk scene berikutnya, misalnya hasil battle untuk catatan di papan. */
@@ -7,11 +7,19 @@ export interface SceneNote {
   readonly tone: FeedbackTone;
 }
 
-export type SceneId = 'loading' | 'title' | 'create' | 'run' | 'battle' | 'event' | 'result';
+export type SceneId =
+  | 'loading'
+  | 'title'
+  | 'create'
+  | 'village'
+  | 'run'
+  | 'battle'
+  | 'event'
+  | 'result';
 
-/** Hasil mencoba melanjutkan run dari save. */
+/** Hasil Lanjutkan: scene yang dituju (run tersimpan, atau desa), atau alasan gagal. */
 export type ContinueResult =
-  | { readonly ok: true }
+  | { readonly ok: true; readonly scene: 'run' | 'village' }
   | { readonly ok: false; readonly message: string };
 
 /** Yang boleh dilakukan scene terhadap aplikasi. */
@@ -24,20 +32,29 @@ export interface SceneContext {
   /** Seed dari alamat halaman (`?seed=...`), kalau ada. Run baru memakainya sebagai ganti seed acak. */
   readonly pinnedSeed: string | null;
   /**
-   * Mulai run baru dan menjadikannya `session`. Tanpa `seed`, dipakai seed
-   * dari alamat halaman kalau ada, atau seed acak. Tanpa `hero`, dipakai hero
-   * terakhir yang dibuat pemain, atau hero bawaan. Tanpa `regionId`, dipakai
-   * wilayah terbuka yang paling akhir menurut akhir cerita yang pernah dicapai.
+   * Berangkat ke wilayah `regionId` dengan hero dari profil, dan jadikan run itu
+   * `session`. Tanpa `seed`, dipakai seed dari alamat halaman kalau ada, atau
+   * seed acak. Melempar error kalau belum ada profil.
    */
-  startNewRun(seed?: string, hero?: HeroStart, regionId?: string): GameSession;
-  /** Ada save yang bisa dilanjutkan. */
+  startNewRun(regionId: string, seed?: string): GameSession;
+  /**
+   * Buat hero baru dan jadikan profil, menggantikan hero lama beserta run-nya
+   * yang belum selesai. Pilihan di layar buat hero diingat untuk lain kali.
+   */
+  startNewHero(hero: HeroStart): void;
+  /** Ada run tersimpan yang belum selesai. */
   readonly hasSave: boolean;
-  /** Muat save dan jadikan `session`. Save yang rusak dibuang dan dilaporkan, tanpa crash. */
+  /** Hero yang dibawa terus, atau `null` kalau belum pernah dibuat. */
+  readonly profile: Profile | null;
+  /**
+   * Lanjutkan run tersimpan, atau kalau tidak ada, kembali ke desa dengan hero
+   * dari profil. Save yang rusak dibuang dan dilaporkan, tanpa crash.
+   */
   continueRun(): Promise<ContinueResult>;
+  /** Masalah saat membaca profil di awal permainan, untuk ditampilkan di layar judul. */
+  readonly profileProblem: string | null;
   /** Hero terakhir yang dibuat pemain, atau `null` kalau belum pernah. */
   readonly heroDraft: HeroStart | null;
-  /** Ingat hero ini untuk run berikutnya. */
-  rememberHero(hero: HeroStart): void;
   /** Titipkan pesan untuk scene berikutnya. */
   setNote(note: SceneNote | null): void;
   /** Ambil pesan titipan (sekali pakai). */

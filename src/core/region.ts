@@ -30,18 +30,7 @@ export function entryAvailableAt(
   return true;
 }
 
-/**
- * Wilayah tempat run baru dimulai: wilayah terbuka yang paling akhir, menurut
- * akhir cerita yang pernah dicapai pemain di run-run sebelumnya.
- */
-export function startingRegion(
-  regions: readonly RegionDef[],
-  reachedEndings: ReadonlySet<string>,
-): RegionDef {
-  const open = regions.filter(
-    (region) => region.afterEnding === undefined || reachedEndings.has(region.afterEnding),
-  );
-  const region = open.at(-1);
-  if (!region) throw new Error('Konten tidak punya wilayah yang terbuka');
-  return region;
+/** Wilayah yang bisa dipilih dari desa (`RegionDef.fromVillage`), urut seperti di data. */
+export function villageRegions(regions: readonly RegionDef[]): RegionDef[] {
+  return regions.filter((region) => region.fromVillage === true);
 }

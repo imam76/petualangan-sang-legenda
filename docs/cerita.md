@@ -20,9 +20,9 @@ Yang sudah berupa data sekarang:
 | Hal | Di mana | Kode yang berubah saat ditambah |
 | --- | --- | --- |
 | Teks, pilihan, cabang, akibat | naskah `.ink` di `src/data/story/` | tidak ada |
-| Kapan sebuah cerita muncul (level, flag, babak, item) | `beats` di `src/data/regions.ts` | tidak ada |
+| Quest: wilayah, peluang muncul, baris, kartu pembuka dan penutup, urutan antar-quest | `src/data/quests.ts` | tidak ada |
+| Cerita wajib yang tidak boleh terlewat (level, flag, babak, item) | `beats` di `src/data/regions.ts` | tidak ada |
 | Suasana dan isi dek per babak (siang, senja) | `acts` dan `deck` di `regions.ts` | tidak ada |
-| Wilayah yang terbuka sesudah akhir cerita tertentu | `afterEnding` di `regions.ts` | tidak ada |
 | Benda cerita dan kapan kemampuannya terbangun | `keepsake` dan `activeWhen` di `src/data/items.ts` | tidak ada |
 | Akhir cerita | `endings` di `src/data/stories.ts`, dipanggil naskah lewat `tamat(id)` | tidak ada |
 
@@ -32,48 +32,37 @@ Kode baru hanya perlu kalau cerita butuh **kemampuan baru**, misalnya fungsi nas
 
 ## Prolog
 
-Prolog dimainkan dalam beberapa run, di dua wilayah. Level selalu kembali ke 1 tiap run; yang terbawa antar-run hanya kemajuan cerita, yaitu akhir cerita yang pernah dicapai (`afterEnding` di `regions.ts`). Run baru dimulai di wilayah terbuka yang paling akhir.
+Prolog terjadi di dua wilayah yang dipilih dari desa. Hero dibawa terus dari run ke run (level, perk, barang, koin; #67), dan desa terbuka sejak awal (#68). Ceritanya menumpang di wilayah sebagai **quest** (#78): kartunya muncul dengan peluang, boleh dilewati tanpa akibat apa pun, dan quest yang selesai tidak muncul lagi. Wilayahnya sendiri tetap hutan biasa.
 
-> Catatan 1 Desember 2026: rancangan desa di `gdd.md` (bagian Desa dan ekspedisi) akan mengubah ini. Level dibawa terus, Hutan Awal menjadi Hutan Luar, dan run dimulai dari desa. Prolog belum disesuaikan; tempatnya di alur desa masih belum diputuskan.
+**Hutan Awal** (10 baris, babak Siang dan Senja). Hutan dekat desa: sepi, kebanyakan koin, ramuan, dan peti, sesekali tikus; saat senja serigala lebih sering. Tanpa kartu penutup.
 
-**Run 1, misi Nenek: Hutan Awal** (10 baris, dua babak). Hutan dekat desa: sepi, kebanyakan koin, ramuan, dan peti, sesekali tikus. Tujuannya mengantar Nenek, bukan naik level.
-
-| Tahap | Di papan | Naskah |
+| Quest | Di papan | Naskah |
 | --- | --- | --- |
-| 1. Mimpi besar | Kartu cerita pembuka. Uang saku cukup untuk satu bekal: ramuan, perisai, atau disimpan. | `mimpi_besar` |
-| 2. Belajar dari hal kecil | Babak **Siang** (baris 1 sampai 7): jalan tenang, sesekali tikus, serigala jarang. | (kartu biasa) |
-| 3. Pertemuan di senja | Babak **Senja** mulai di baris 8. Hero menemukan Nenek yang tersesat; tidak ada yang memberi quest. Jalan pulang (baris 8 sampai 10) sedikit lebih berbahaya: serigala lebih sering. | `nenek_tersesat` |
-| 4. Kebaikan kecil | Kartu penutup: rumah Nenek, ternyata di desa yang sama. Sup, nasihat, dan tawaran cincin. | `rumah_nenek` |
+| Mimpi Besar | Kartu cerita di baris pertama (peluang 100%). Cita-cita hero, dan uang saku untuk satu bekal: ramuan, perisai, atau disimpan. Selesai begitu diambil. | `mimpi_besar` |
+| Misi Nenek | Kartu "Nenek di Tepi Jalan" muncul saat senja di sekitar separuh run *(awal)*. Mengambilnya berarti menolong: Nenek ikut pulang, dan "Rumah Nenek" menunggu di akhir hutan. Melewatinya tidak memicu apa pun; tidak ada cincin, dan run berjalan biasa. | `nenek_tersesat`, `rumah_nenek` |
 
-Cincin memakan satu slot jimat. Kalau slot jimat penuh, pilihan "Terima" terkunci; pemain membuang satu jimat lewat Tas (tas boleh dibuka selama kartu cerita terbuka), atau menolak. Dua penutup:
+Misi Nenek selesai begitu Nenek sampai di rumahnya, ternyata di desa yang sama: sup, nasihat, dan tawaran cincin. Run berakhir di sana, jadi hero yang menolong Nenek pulang dari Hutan Awal. Cincin hanya bisa didapat di sini. Ia memakan satu slot jimat; kalau slot penuh, pilihan "Terima" terkunci, dan pemain membuang satu jimat lewat Tas (tas boleh dibuka selama kartu cerita terbuka), atau menolak. Dua penutup:
 
-- **Cincin dari Nenek**: cincin diterima. Hutan Dalam terbuka.
-- **Cincin Masih di Jari Nenek**: cincin ditolak. Hutan Dalam belum terbuka; run berikutnya mengantar Nenek lagi.
+- **Cincin dari Nenek**: cincin diterima.
+- **Cincin Masih di Jari Nenek**: cincin ditolak. Cincin dan kemungkinan ceritanya hilang; Nenek tidak menawarkannya lagi.
 
-**Run berikutnya: Hutan Dalam** (15 baris). Jauh dari desa, jadi monster memang rapat; di sinilah hero naik level. Run dimulai dari level 1 lagi.
+**Hutan Dalam** (15 baris). Jauh dari desa, jadi monster memang rapat: tikus dan serigala, Beruang Buas mulai baris 8, peti besi dan peti gelap mulai baris 9. Di sinilah hero naik level. Tanpa quest dan tanpa kartu penutup. Cincin Nenek, kalau dibawa, bangun di level 5 seperti item biasa (`activeWhen`); bangunnya bukan cerita dan tidak menutup run.
 
-| Tahap | Di papan | Naskah |
-| --- | --- | --- |
-| 5. Membawa hadiah | Kartu cerita pembuka: cincin Nenek dibawa (satu slot jimat terpakai) atau ditinggal di rumah. | `hutan_dalam` |
-| 6. Misteri level 5 | Tikus dan serigala, Beruang Buas mulai baris 8, peti besi dan peti gelap mulai baris 9. Target: level 5 dengan cincin di tangan. | `cincin_terjaga`, `pulang` |
+Ceritanya lurus. Pilihan dialog hanya mengubah cara (dan untung-rugi kecil); yang mengubah arah hanya menolong Nenek atau tidak, dan menerima cincinnya atau tidak.
 
-Cincin juga boleh dibuang di tengah jalan untuk memberi tempat jimat lain; harganya, cincin tidak bisa terjaga di run itu. Dua penutup:
+**Mimpi Besar** adalah tujuan jangka panjang game: hero ingin menjadi legenda, dan tujuan itu tercapai lewat grinding dan quest-quest penting. Konsep lengkapnya sengaja dipangkas dulu untuk menekan biaya awal; yang ada sekarang hanya kartu pembukanya.
 
-- **Cincin yang Terjaga**: hero mencapai level 5 dengan cincin di tangan. Cincin "membuka mata"; apa isinya adalah cerita berikutnya.
-- **Jalan Masih Panjang**: hutan habis sebelum level 5, atau cincin tidak dibawa. Hero tetap pulang selamat.
-
-Ceritanya lurus. Pilihan dialog hanya mengubah cara (dan untung-rugi kecil); yang mengubah arah hanya menerima atau menolak cincin, dan membawanya atau tidak.
-
-Aset yang dibutuhkan: 1 latar desa, 2 latar hutan (dekat desa dan Hutan Dalam), 1 variasi pencahayaan senja, hero, Nenek, dan 3 monster (Tikus Hutan, Serigala Hutan, Beruang Buas sebagai elite). Boss Penjaga Gerbang tidak dipakai prolog; datanya disimpan untuk bab berikutnya.
+Aset yang dibutuhkan: 1 latar desa, 2 latar hutan (dekat desa dan Hutan Dalam), 1 variasi pencahayaan senja, hero, Nenek, dan 3 monster (Tikus Hutan, Serigala Hutan, Beruang Buas sebagai elite). Boss Penjaga Gerbang tidak dipakai prolog; datanya disimpan untuk bab berikutnya. Naskah `hutan_dalam`, `cincin_terjaga`, dan `pulang` beserta kartu dan akhir ceritanya tidak dipakai lagi; menunggu keputusan pemilik proyek sebelum dihapus.
 
 ## Cara menambah cabang cerita
 
 1. Tulis naskah baru di `src/data/story/nama_cerita.ink`. Baris pertama `INCLUDE kosakata.ink`, lalu `# judul: Judul Cerita`. Nama berkas menjadi id cerita.
 2. Daftarkan di `src/data/stories.ts` (satu baris impor, satu entri).
 3. Beri kartunya di `src/data/cards.ts`: `{ id, name, kind: 'event', storyId }`.
-4. Tentukan kapan ia muncul di `src/data/regions.ts`:
-   - cerita utama yang tidak boleh terlewat: tambah satu `beat` dengan syaratnya, misalnya `when: { flags: { nenek_diberi_minum: true }, minLevel: 3 }`;
-   - cerita sampingan yang boleh dilewati: taruh kartunya di `deck` seperti kartu lain.
+4. Tentukan kapan ia muncul:
+   - quest (boleh dilewati, selesai sekali, berurutan): tambah entri di `src/data/quests.ts` dengan wilayah, kartu pembuka, peluang, baris (`when`), dan kalau perlu kartu penutup serta quest sebelumnya (`after`). Kartu quest tidak boleh ikut di dek wilayah; validasi konten menolaknya;
+   - cerita utama yang tidak boleh terlewat: tambah satu `beat` di `src/data/regions.ts` dengan syaratnya, misalnya `when: { flags: { nenek_diberi_minum: true }, minLevel: 3 }`;
+   - cerita sampingan yang boleh muncul berulang: taruh kartunya di `deck` wilayah seperti kartu lain.
 
 Di dalam naskah:
 
@@ -90,7 +79,7 @@ Pedoman menulis: orang kedua ("kamu"), kalimat pendek, satu layar sekitar 60 kat
 ## Belum diputuskan
 
 - **Kemampuan cincin.** Sengaja belum ditentukan. Calon: deteksi, penyimpanan, penghangat, penarik, identifikasi, efisiensi. Begitu diputuskan, cukup tulis `rules`, `bonuses`, atau `grantsSkills` di item `cincin_nenek`; ia otomatis baru berlaku di level 5.
-- **Angka prolog** (panjang wilayah, bobot dek). Simulasi bot: misi Nenek hampir selalu selamat dengan sekitar 1 battle per run; di Hutan Dalam sekitar 95% selamat dan hampir separuh run mencapai level 5 dengan cincin. Perlu diuji pemain sungguhan.
+- **Angka prolog** (panjang wilayah, bobot dek, peluang misi Nenek). Simulasi bot (500 run, hero baru): di Hutan Awal 100% selamat dengan sekitar 1 battle per run, kartu Nenek muncul di 51% run dan bot sampai ke rumah Nenek di 40% run; di Hutan Dalam 94% selamat dengan 6,5 battle per run, dan 49% run mencapai level 5. Perlu diuji pemain sungguhan.
 - **Sesudah prolog.** Belum ada; engine-nya siap, ceritanya menunggu loop level 1 sampai 5 terasa hidup.
 
-Bagian yang berupa terjemahan konsep ke game kartu (bukan dari konsep aslinya) dan boleh diubah lewat data: pilihan bekal di cerita pembuka, pembagian tiga babak dan nomor barisnya, pembagian prolog menjadi run misi Nenek dan run Hutan Dalam, serta cincin sebagai jimat yang memakan slot dan boleh dibuang.
+Bagian yang berupa terjemahan konsep ke game kartu (bukan dari konsep aslinya) dan boleh diubah lewat data: pilihan bekal di cerita pembuka, pembagian babak dan nomor barisnya, misi Nenek sebagai quest berpeluang di Hutan Awal, serta cincin sebagai jimat yang memakan slot dan boleh dibuang.

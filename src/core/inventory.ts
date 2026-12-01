@@ -154,16 +154,51 @@ export function performInventoryAction(
       return;
     }
     case 'discard': {
-      removeCarried(hero, action.itemId);
+      consumeCarried(state, action.itemId);
       events.push({ type: 'itemRemoved', itemId: action.itemId, reason: 'discard' });
       return;
     }
   }
 }
 
+/** Semua id item yang dibawa hero, satu entri per salinan: tas, jimat, habis pakai, lalu yang terpasang. */
+export function carriedIds(hero: Carried): string[] {
+  return [
+    ...hero.bag,
+    ...hero.items,
+    ...hero.consumables,
+    ...EQUIP_SLOTS.flatMap((slot) => {
+      const id = hero.equipment[slot];
+      return id === null ? [] : [id];
+    }),
+  ];
+}
+
+const countOf = (hero: Carried, itemId: string) =>
+  carriedIds(hero).filter((id) => id === itemId).length;
+
+/**
+ * Keluarkan satu `itemId` karena terpakai: dipakai, dibuang, diambil cerita, atau
+ * lenyap karena kutukannya dihapus. Kalau hero masih membawa salinan yang didapat
+ * di run ini, salinan itulah yang dianggap terpakai. Kalau tidak, satu barang
+ * bawaan dari desa dicatat terpakai (`DepartureState.used`), dan barang itu tidak
+ * kembali walau hero kalah. Mengembalikan `false` kalau hero tidak membawanya.
+ */
+export function consumeCarried(state: MutableState, itemId: string): boolean {
+  const { hero, departure } = state;
+  const fromVillage = countOf(departure.hero, itemId) - (departure.used[itemId] ?? 0);
+  const gainedHere = countOf(hero, itemId) - fromVillage;
+  if (!removeCarried(hero, itemId)) return false;
+  if (gainedHere <= 0 && fromVillage > 0) {
+    departure.used[itemId] = (departure.used[itemId] ?? 0) + 1;
+  }
+  return true;
+}
+
 /**
  * Keluarkan satu `itemId` dari tempatnya: tas, jimat, atau inventory dulu,
  * baru slot equipment. Mengembalikan `false` kalau hero tidak membawanya.
+ * Tidak mencatat apa pun; barang yang terpakai di run memakai `consumeCarried`.
  */
 export function removeCarried(hero: Draft<Carried>, itemId: string): boolean {
   for (const list of [hero.bag, hero.items, hero.consumables]) {
