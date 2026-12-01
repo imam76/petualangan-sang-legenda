@@ -16,15 +16,17 @@ import {
   healCombatant,
   type MutableState,
 } from './combat';
-import type { CardDef, ContentIndex } from './content';
+import { type CardDef, type ContentIndex, slotsOf } from './content';
 import { generateRegionDeck } from './deck';
 import { cloneAsDraft } from './draft';
-import { runTriggers } from './effect-runner';
+import { runEffects, runTriggers } from './effect-runner';
 import type { Occurrence } from './effects';
 import { advanceBoard, endRun } from './flow';
 import { heroSkills } from './hero';
 import {
   checkInventoryAction,
+  checkUseOutsideBattle,
+  consumeCarried,
   cursedCarried,
   isInventoryAction,
   performInventoryAction,
@@ -203,6 +205,8 @@ export function checkAction(
     return checkBattleAction(state, action, content);
   }
 
+  // Item habis pakai juga boleh dipakai dari tas di luar battle, di mana pun tas bisa dibuka.
+  if (action.type === 'useItem') return checkUseOutsideBattle(state, action.itemId, content);
   if (BATTLE_ACTIONS.includes(action.type)) {
     return {
       code: 'not_in_battle',
@@ -249,11 +253,15 @@ export function legalActions(state: GameState, content: ContentIndex): Action[] 
   const bagCandidates = (): Action[] => {
     const { hero } = state;
     return [
-      ...[...new Set(hero.bag)].map((itemId): Action => ({ type: 'equip', itemId })),
+      // Satu kandidat per slot tujuan, supaya aksesori bisa dipasang di slot mana pun.
+      ...[...new Set(hero.bag)].flatMap((itemId) =>
+        slotsOf(content.item(itemId).kind).map((slot): Action => ({ type: 'equip', itemId, slot })),
+      ),
       ...EQUIP_SLOTS.map((slot): Action => ({ type: 'unequip', slot })),
       ...[...new Set([...hero.bag, ...hero.items, ...hero.consumables])].map(
         (itemId): Action => ({ type: 'discard', itemId }),
       ),
+      ...[...new Set(hero.consumables)].map((itemId): Action => ({ type: 'useItem', itemId })),
     ];
   };
 
@@ -314,7 +322,9 @@ export function applyAction(state: GameState, action: Action, content: ContentIn
   else if (isInventoryAction(action)) performInventoryAction(draft, content, action, events);
   else if (isShopAction(action)) performShopAction(draft, content, action, events);
   else if (isEventAction(action)) performEventAction(draft, content, action, events);
-  else {
+  else if (action.type === 'useItem' && draft.phase !== 'battle') {
+    useOutsideBattle(draft, content, action.itemId, events);
+  } else {
     performBattleAction(draft, content, action, events);
     // Battle yang dimulai sebuah pilihan event baru saja dimenangkan: naskahnya berlanjut.
     if (draft.phase === 'event') resumeEventAfterBattle(draft, content, events);
@@ -323,6 +333,25 @@ export function applyAction(state: GameState, action: Action, content: ContentIn
   // Naik level menyisakan poin perk; tawarannya muncul begitu hero kembali ke papan.
   settlePerkOffer(draft, content, events);
   return { ok: true, state: draft, events };
+}
+
+/** Memakai item habis pakai dari tas di luar battle: efeknya saja, tanpa jatah aksi. */
+function useOutsideBattle(
+  state: MutableState,
+  content: ContentIndex,
+  itemId: string,
+  events: GameEvent[],
+): void {
+  consumeCarried(state, itemId);
+  events.push({ type: 'itemUsed', itemId });
+  const produced = runEffects(
+    state,
+    content,
+    content.item(itemId).use ?? [],
+    { owner: HERO_REF, potency: 1, foe: null, purpose: 'effect' },
+    events,
+  );
+  runTriggers(state, produced, content, events);
 }
 
 function pickCard(

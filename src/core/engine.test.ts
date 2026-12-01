@@ -3,6 +3,7 @@ import type { Action, ActionErrorCode, GameEvent } from './actions';
 import { applyAction, createGame, legalActions } from './engine';
 import type { GameState } from './state';
 import { fixture, stateWith } from './test-fixtures';
+import { NO_GEAR } from './test-kit';
 
 const pick = (column: number): Action => ({ type: 'pickCard', column });
 
@@ -86,7 +87,7 @@ describe('state awal', () => {
       column: 1,
       stats: { strength: 2, agility: 1, wit: 1, charisma: 1 },
       items: [],
-      equipment: { weapon: null, armor: null, accessory: null },
+      equipment: NO_GEAR,
       bag: [],
       consumables: [],
       skills: [],

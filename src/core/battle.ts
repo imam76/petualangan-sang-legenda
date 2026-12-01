@@ -579,7 +579,8 @@ export function performBattleAction(
         { owner: HERO_REF, potency: 1, foe: null, purpose: 'effect' },
         events,
       );
-      runTriggers(state, produced, content, events);
+      // Aturan "saat Bertahan" (misalnya tameng) menyala sesudah Perisai dasar Bertahan.
+      runTriggers(state, [...produced, { type: 'defend' }], content, events);
       afterHeroAction(state, content, events);
       return;
     }

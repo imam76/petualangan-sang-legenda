@@ -120,6 +120,7 @@ export const TRIGGER_TYPES = [
   'regionEntered',
   'battleStart',
   'battleEnd',
+  'defend',
 ] as const;
 export type TriggerType = (typeof TRIGGER_TYPES)[number];
 

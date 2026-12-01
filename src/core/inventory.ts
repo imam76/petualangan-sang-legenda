@@ -1,14 +1,15 @@
 import type { Action, ActionError, GameEvent } from './actions';
 import type { MutableState } from './combat';
-import { type ContentIndex, slotOf } from './content';
+import { type ContentIndex, slotsOf } from './content';
 import type { Draft } from './draft';
-import { BAG_LIMIT, EQUIP_SLOTS, INVENTORY_LIMIT, RELIC_LIMIT } from './rules';
+import type { Effect } from './effects';
+import { BAG_LIMIT, EQUIP_SLOTS, type EquipSlot, INVENTORY_LIMIT, RELIC_LIMIT } from './rules';
 import type { GameState, HeroState } from './state';
 
 /**
- * Mengatur tas hero di luar battle: memasang, melepas, dan membuang item.
- * Tempat item ada tiga: tas (equipment cadangan), daftar jimat, dan inventory
- * item habis pakai. Equipment yang terpasang ada di `hero.equipment`.
+ * Mengatur tas hero di luar battle: memasang, melepas, membuang, dan memakai item.
+ * Tempat item ada tiga: tas (perlengkapan yang tidak dipakai), daftar jimat, dan
+ * inventory item habis pakai. Perlengkapan yang terpasang ada di `hero.equipment`.
  */
 
 type Carried = Pick<HeroState, 'items' | 'bag' | 'consumables' | 'equipment'>;
@@ -38,12 +39,53 @@ export function cursedCarried(hero: Carried, content: ContentIndex): string[] {
   return [...new Set(ids)].filter((id) => content.item(id).cursed === true);
 }
 
+/**
+ * Slot terpasang yang harus turun ke tas kalau `itemId` dipasang: tameng di tangan
+ * kiri untuk senjata dua tangan, atau senjata dua tangan untuk tameng. `null` kalau tidak ada.
+ */
+export function displacedBy(
+  hero: Carried,
+  content: ContentIndex,
+  itemId: string,
+): EquipSlot | null {
+  const item = content.item(itemId);
+  if (item.twoHanded === true && hero.equipment.offhand !== null) return 'offhand';
+  const weapon = hero.equipment.weapon;
+  if (item.kind === 'shield' && weapon !== null && content.item(weapon).twoHanded === true) {
+    return 'weapon';
+  }
+  return null;
+}
+
+/** Slot yang bisa langsung diisi `itemId` tanpa menggeser barang lain, atau `null`. */
+export function freeSlotFor(
+  hero: Carried,
+  content: ContentIndex,
+  itemId: string,
+): EquipSlot | null {
+  if (displacedBy(hero, content, itemId) !== null) return null;
+  return slotsOf(content.item(itemId).kind).find((slot) => hero.equipment[slot] === null) ?? null;
+}
+
+/** Slot tujuan action `equip`: yang diminta, atau slot kosong pertama, atau slot pertama. */
+function equipTarget(
+  hero: Carried,
+  content: ContentIndex,
+  action: Extract<Action, { type: 'equip' }>,
+): EquipSlot {
+  const slots = slotsOf(content.item(action.itemId).kind);
+  const target = action.slot ?? slots.find((slot) => hero.equipment[slot] === null) ?? slots[0];
+  if (target === undefined) throw new Error(`equip: ${action.itemId} bukan perlengkapan`);
+  return target;
+}
+
 /** Apakah `itemId` muat kalau didapat sekarang (kalau tidak, item itu terbuang). */
 export function hasRoomFor(hero: Carried, content: ContentIndex, itemId: string): boolean {
   const item = content.item(itemId);
-  const slot = slotOf(item.kind);
   if (item.kind === 'consumable') return hero.consumables.length < INVENTORY_LIMIT;
-  if (slot !== null) return hero.equipment[slot] === null || hero.bag.length < BAG_LIMIT;
+  if (slotsOf(item.kind).length > 0) {
+    return freeSlotFor(hero, content, itemId) !== null || hero.bag.length < BAG_LIMIT;
+  }
   return hero.items.length < RELIC_LIMIT;
 }
 
@@ -73,13 +115,31 @@ export function checkInventoryAction(
           message: `${JSON.stringify(action.itemId)} tidak ada di tas.`,
         };
       }
-      const slot = slotOf(content.item(action.itemId).kind);
-      if (slot === null) {
-        return { code: 'invalid_slot', message: `${action.itemId} bukan equipment.` };
+      const item = content.item(action.itemId);
+      const slots = slotsOf(item.kind);
+      if (slots.length === 0) {
+        return { code: 'invalid_slot', message: `${item.name} bukan perlengkapan.` };
       }
-      const current = hero.equipment[slot];
-      if (current !== null && content.item(current).cursed === true) {
-        return cursedError(content.item(current).name);
+      if (action.slot !== undefined && !slots.includes(action.slot)) {
+        return {
+          code: 'invalid_slot',
+          message: `${item.name} tidak bisa dipasang di slot ${String(action.slot)} (yang sah: ${slots.join(', ')}).`,
+        };
+      }
+      const current = hero.equipment[equipTarget(hero, content, action)];
+      const displaced = displacedBy(hero, content, action.itemId);
+      const leaving = [current, displaced === null ? null : hero.equipment[displaced]];
+      for (const id of leaving) {
+        if (id !== null && content.item(id).cursed === true)
+          return cursedError(content.item(id).name);
+      }
+      // Barang yang dipasang keluar dari tas; yang dilepas karenanya masuk.
+      const after = hero.bag.length - 1 + leaving.filter((id) => id !== null).length;
+      if (after > BAG_LIMIT) {
+        return {
+          code: 'bag_full',
+          message: `Tas penuh (${BAG_LIMIT} barang); buang sesuatu dulu.`,
+        };
       }
       return null;
     }
@@ -99,7 +159,7 @@ export function checkInventoryAction(
       if (hero.bag.length >= BAG_LIMIT) {
         return {
           code: 'bag_full',
-          message: `Tas penuh (${BAG_LIMIT} equipment); buang sesuatu dulu.`,
+          message: `Tas penuh (${BAG_LIMIT} barang); buang sesuatu dulu.`,
         };
       }
       return null;
@@ -121,6 +181,51 @@ export function checkInventoryAction(
   }
 }
 
+/**
+ * Efek yang hanya berarti di dalam battle: efek ke musuh, dan Perisai sementara
+ * (di luar battle ia menjadi Perisai tetap, jadi lebih kuat daripada di battle).
+ */
+const battleOnly = (effect: Effect) =>
+  effect.type === 'gainTempShield' || ('target' in effect && (effect.target ?? 'self') !== 'self');
+
+/**
+ * Alasan item habis pakai tidak bisa dipakai dari tas di luar battle, atau `null`.
+ * Item yang efeknya hanya berarti di battle ditolak, begitu juga item yang tidak
+ * akan mengubah apa pun (misalnya ramuan saat HP penuh).
+ */
+export function checkUseOutsideBattle(
+  state: GameState,
+  itemId: unknown,
+  content: ContentIndex,
+): ActionError | null {
+  const { hero } = state;
+  if (typeof itemId !== 'string' || !hero.consumables.includes(itemId)) {
+    return {
+      code: 'item_not_owned',
+      message: `Hero tidak membawa item habis pakai ${JSON.stringify(itemId)}.`,
+    };
+  }
+  const item = content.item(itemId);
+  const effects = item.use ?? [];
+  if (effects.some(battleOnly)) {
+    return { code: 'not_in_battle', message: `${item.name} hanya bisa dipakai saat battle.` };
+  }
+  const full = hero.hp >= hero.maxHp;
+  const idle = (effect: Effect) =>
+    (effect.type === 'heal' && full) ||
+    (effect.type === 'removeStatus' &&
+      !hero.statuses.some((status) => status.id === effect.status));
+  if (effects.every(idle)) {
+    return {
+      code: 'hp_full',
+      message: full
+        ? `HP sudah penuh; ${item.name} belum diperlukan.`
+        : `${item.name} belum diperlukan sekarang.`,
+    };
+  }
+  return null;
+}
+
 /** Jalankan action tas yang sudah lolos `checkInventoryAction`. */
 export function performInventoryAction(
   state: MutableState,
@@ -131,15 +236,21 @@ export function performInventoryAction(
   const { hero } = state;
   switch (action.type) {
     case 'equip': {
-      const slot = slotOf(content.item(action.itemId).kind);
-      if (slot === null) throw new Error(`equip: ${action.itemId} bukan equipment`);
+      const slot = equipTarget(hero, content, action);
+      const displaced = displacedBy(hero, content, action.itemId);
       const index = hero.bag.indexOf(action.itemId);
       hero.bag.splice(index, 1);
       const current = hero.equipment[slot];
       if (current !== null) {
-        // Yang lama menempati bekas tempat yang baru, jadi tas tidak pernah melebihi batas.
+        // Yang lama menempati bekas tempat yang baru.
         hero.bag.splice(index, 0, current);
         events.push({ type: 'itemUnequipped', itemId: current, slot });
+      }
+      const other = displaced === null ? null : hero.equipment[displaced];
+      if (displaced !== null && other !== null) {
+        hero.equipment[displaced] = null;
+        hero.bag.push(other);
+        events.push({ type: 'itemUnequipped', itemId: other, slot: displaced });
       }
       hero.equipment[slot] = action.itemId;
       events.push({ type: 'itemEquipped', itemId: action.itemId, slot });

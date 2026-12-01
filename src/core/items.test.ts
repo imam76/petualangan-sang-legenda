@@ -3,7 +3,7 @@ import type { ItemDef } from './content';
 import { checkAction, legalActions } from './engine';
 import { activeItemIds, heroSkills, heroStat, weaponDiceOf } from './hero';
 import { BAG_LIMIT, INVENTORY_LIMIT, RELIC_LIMIT } from './rules';
-import { enter, makeContent, mon, mustApply, only, tweak } from './test-kit';
+import { enter, makeContent, mon, mustApply, NO_GEAR, only, tweak } from './test-kit';
 
 /**
  * Item pasif dan equipment (#22): slot terbatas, senjata menentukan dadu
@@ -37,13 +37,26 @@ const ITEMS: ItemDef[] = [
   item('jimat_e', 'relic', { bonuses: { wit: 1 } }),
   item('gulungan', 'relic', { grantsSkills: ['bakar'] }),
   item('ramuan_a', 'consumable', { use: [{ type: 'heal', amount: 3 }] }),
+  item('gulungan_perisai', 'consumable', { use: [{ type: 'gainTempShield', amount: 6 }] }),
   item('pemilik_koin', 'accessory', { rules: [coinBonus] }),
   item('belenggu', 'accessory', { cursed: true, bonuses: { strength: 1 } }),
+  item('kapak', 'weapon', { weaponDice: '2d4', twoHanded: true }),
+  item('tameng', 'shield', {
+    rules: [{ on: 'defend', effects: [{ type: 'gainTempShield', amount: 2 }] }],
+  }),
+  item('topi', 'helmet', { immuneTo: ['lemah'] }),
   item('rantai', 'relic', { cursed: true, bonuses: { agility: 1 } }),
 ];
 
 const content = makeContent({
-  monsters: [mon('kecil', { maxHp: 1, xp: 0, coins: 0 }), mon('alot', { maxHp: 200, attack: 1 })],
+  monsters: [
+    mon('kecil', { maxHp: 1, xp: 0, coins: 0 }),
+    mon('alot', { maxHp: 200, attack: 1 }),
+    mon('pelemah', {
+      maxHp: 200,
+      patterns: [{ sequence: [{ kind: 'applyStatus', status: 'lemah', duration: 2 }] }],
+    }),
+  ],
   // Satu peti harta untuk tiap item, supaya test bisa memberi item lewat aturan game.
   cards: ITEMS.map((def) => ({
     id: `peti_${def.id}`,
@@ -77,7 +90,7 @@ describe('dadu serang mengikuti senjata (#22)', () => {
     const state = enter(content, ['koin', 'm_alot', 'koin'], hero, 1, 'senjata').state;
     return only(mustApply(state, { type: 'attack', target: 1 }, content).events, 'diceRolled')[0];
   };
-  const empty = { weapon: null, armor: null, accessory: null };
+  const empty = NO_GEAR;
 
   test('tanpa senjata, hero memukul dengan dadu dasar 1d6', () => {
     expect(dice({ equipment: empty })).toMatchObject({ dice: '1d6', modifier: 2 });
@@ -121,7 +134,7 @@ describe('bonus stat dan skill dari item (#22)', () => {
 
   test('bonus negatif boleh, tetapi stat efektif tidak turun di bawah 0', () => {
     const state = tweak(start(), (draft) => {
-      draft.hero.equipment.accessory = 'cincin';
+      draft.hero.equipment.accessory1 = 'cincin';
     });
     expect(heroStat(state.hero, content, 'strength')).toBe(3);
     // Akal dasar 1, bonus -3: hasilnya 0, bukan -2.
@@ -156,16 +169,16 @@ describe('bonus stat dan skill dari item (#22)', () => {
       enter(content, ['koin', 'koin', 'koin'], hero).state.hero.coins;
     const base = coinsAfterPick({});
     expect(coinsAfterPick({ items: ['jimat_a'] })).toBe(base + 5);
-    expect(
-      coinsAfterPick({ equipment: { weapon: null, armor: null, accessory: 'pemilik_koin' } }),
-    ).toBe(base + 5);
+    expect(coinsAfterPick({ equipment: { ...NO_GEAR, accessory1: 'pemilik_koin' } })).toBe(
+      base + 5,
+    );
     expect(coinsAfterPick({ bag: ['pemilik_koin'] })).toBe(base);
   });
 
   test('jimat menyala lebih dulu daripada equipment', () => {
     const state = tweak(start(), (draft) => {
       draft.hero.items = ['jimat_a'];
-      draft.hero.equipment.accessory = 'pemilik_koin';
+      draft.hero.equipment.accessory1 = 'pemilik_koin';
     });
     expect(activeItemIds(state.hero)).toEqual(['jimat_a', 'pemilik_koin']);
   });
@@ -188,11 +201,22 @@ describe('mendapat item: slot terbatas (#22)', () => {
     ]);
   });
 
+  test('aksesori mengisi dua slot; berikutnya masuk tas dan bisa menggantikan slot pilihan', () => {
+    const second = grant({ equipment: { ...NO_GEAR, accessory1: 'cincin' } }, 'pemilik_koin').state;
+    expect(second.hero.equipment.accessory2).toBe('pemilik_koin');
+    const third = grant({ equipment: second.hero.equipment }, 'cincin').state;
+    expect(third.hero.bag).toEqual(['cincin']);
+    const swapped = mustApply(
+      third,
+      { type: 'equip', itemId: 'cincin', slot: 'accessory2' },
+      content,
+    ).state;
+    expect(swapped.hero.equipment.accessory2).toBe('cincin');
+    expect(swapped.hero.bag).toEqual(['pemilik_koin']);
+  });
+
   test('senjata kedua masuk tas, tidak menggantikan yang terpasang', () => {
-    const { state } = grant(
-      { equipment: { weapon: 'pentungan', armor: null, accessory: null } },
-      'tombak',
-    );
+    const { state } = grant({ equipment: { ...NO_GEAR, weapon: 'pentungan' } }, 'tombak');
     expect(state.hero.equipment.weapon).toBe('pentungan');
     expect(state.hero.bag).toEqual(['tombak']);
   });
@@ -200,7 +224,7 @@ describe('mendapat item: slot terbatas (#22)', () => {
   test('tas penuh: equipment baru terbuang', () => {
     const bag = Array.from({ length: BAG_LIMIT }, () => 'baju');
     const { state, events } = grant(
-      { bag, equipment: { weapon: 'pentungan', armor: null, accessory: null } },
+      { bag, equipment: { ...NO_GEAR, weapon: 'pentungan' } },
       'tombak',
     );
     expect(state.hero.bag).toEqual(bag);
@@ -285,6 +309,29 @@ describe('mengatur tas: pasang, lepas, buang (#22)', () => {
     expect(code(state, { type: 'discard', itemId: 'tidak_ada' })).toBe('item_not_carried');
   });
 
+  test('item habis pakai bisa dipakai dari tas di luar battle, tanpa menggeser papan', () => {
+    const state = tweak(start(), (draft) => {
+      draft.hero.hp = 10;
+      draft.hero.consumables = ['ramuan_a', 'ramuan_a'];
+    });
+    expect(legalActions(state, content)).toContainEqual({ type: 'useItem', itemId: 'ramuan_a' });
+    const result = mustApply(state, { type: 'useItem', itemId: 'ramuan_a' }, content);
+    expect(result.state.hero.hp).toBe(13);
+    expect(result.state.hero.consumables).toEqual(['ramuan_a']);
+    expect(result.state.depth).toBe(state.depth);
+    expect(types(result.events)).toEqual(['itemUsed', 'heroHealed']);
+  });
+
+  test('di luar battle, item yang tidak berguna atau hanya untuk battle ditolak', () => {
+    const state = tweak(start(), (draft) => {
+      draft.hero.consumables = ['ramuan_a', 'gulungan_perisai'];
+    });
+    expect(state.hero.hp).toBe(state.hero.maxHp);
+    expect(code(state, { type: 'useItem', itemId: 'ramuan_a' })).toBe('hp_full');
+    // Perisai sementara di luar battle akan menjadi Perisai tetap.
+    expect(code(state, { type: 'useItem', itemId: 'gulungan_perisai' })).toBe('not_in_battle');
+  });
+
   test('tas tidak bisa diatur saat battle', () => {
     const state = tweak(enter(content, ['koin', 'm_alot', 'koin'], {}, 1).state, (draft) => {
       draft.hero.bag = ['tombak'];
@@ -301,36 +348,74 @@ describe('mengatur tas: pasang, lepas, buang (#22)', () => {
     });
     const legal = legalActions(state, content);
     expect(legal[0]?.type).toBe('pickCard');
-    expect(legal).toContainEqual({ type: 'equip', itemId: 'tombak' });
+    expect(legal).toContainEqual({ type: 'equip', itemId: 'tombak', slot: 'weapon' });
     expect(legal).toContainEqual({ type: 'discard', itemId: 'tombak' });
     expect(legal.every((action) => checkAction(state, action, content) === null)).toBe(true);
+  });
+});
+
+describe('tujuh slot perlengkapan', () => {
+  test('senjata dua tangan dan tameng saling menurunkan yang lain ke tas', () => {
+    const state = tweak(start(), (draft) => {
+      draft.hero.equipment.weapon = 'tombak';
+      draft.hero.equipment.offhand = 'tameng';
+      draft.hero.bag = ['kapak'];
+    });
+    const twoHands = mustApply(state, { type: 'equip', itemId: 'kapak' }, content);
+    expect(twoHands.state.hero.equipment).toMatchObject({ weapon: 'kapak', offhand: null });
+    expect(twoHands.state.hero.bag).toEqual(['tombak', 'tameng']);
+    const shield = mustApply(twoHands.state, { type: 'equip', itemId: 'tameng' }, content).state;
+    expect(shield.hero.equipment).toMatchObject({ weapon: null, offhand: 'tameng' });
+    expect(shield.hero.bag).toEqual(['tombak', 'kapak']);
+    // Tas yang tidak muat untuk barang yang turun menolak pemasangan.
+    const full = tweak(state, (draft) => {
+      draft.hero.bag = ['kapak', ...Array.from({ length: BAG_LIMIT - 1 }, () => 'baju')];
+    });
+    expect(code(full, { type: 'equip', itemId: 'kapak' })).toBe('bag_full');
+  });
+
+  test('tameng menyala saat Bertahan, dan helm membuat hero kebal Lemah', () => {
+    const fight = (equipment: Partial<typeof NO_GEAR>) =>
+      enter(content, ['koin', 'm_pelemah', 'koin'], { equipment: { ...NO_GEAR, ...equipment } })
+        .state;
+    const bare = mustApply(fight({}), { type: 'defend' }, content).state;
+    const shielded = mustApply(fight({ offhand: 'tameng' }), { type: 'defend' }, content).state;
+    expect((shielded.battle?.tempShield ?? 0) - (bare.battle?.tempShield ?? 0)).toBe(2);
+
+    const weakened = mustApply(fight({}), { type: 'endTurn' }, content).state;
+    expect(weakened.hero.statuses.map((status) => status.id)).toContain('lemah');
+    const helmed = mustApply(fight({ head: 'topi' }), { type: 'endTurn' }, content);
+    expect(helmed.state.hero.statuses.map((status) => status.id)).not.toContain('lemah');
+    expect(types(helmed.events)).toContain('statusResisted');
   });
 });
 
 describe('item terkutuk (#22)', () => {
   test('tidak bisa dilepas atau dibuang, dan menahan penggantian slotnya', () => {
     const state = tweak(start(), (draft) => {
-      draft.hero.equipment.accessory = 'belenggu';
+      draft.hero.equipment.accessory1 = 'belenggu';
       draft.hero.items = ['rantai'];
       draft.hero.bag = ['pemilik_koin'];
     });
-    expect(code(state, { type: 'unequip', slot: 'accessory' })).toBe('cursed');
+    expect(code(state, { type: 'unequip', slot: 'accessory1' })).toBe('cursed');
     expect(code(state, { type: 'discard', itemId: 'rantai' })).toBe('cursed');
-    expect(code(state, { type: 'equip', itemId: 'pemilik_koin' })).toBe('cursed');
-    const message = checkAction(state, { type: 'unequip', slot: 'accessory' }, content)?.message;
+    expect(code(state, { type: 'equip', itemId: 'pemilik_koin', slot: 'accessory1' })).toBe(
+      'cursed',
+    );
+    const message = checkAction(state, { type: 'unequip', slot: 'accessory1' }, content)?.message;
     expect(message).toContain('pedagang');
   });
 
   test('untungnya tetap berlaku selama terkutuk', () => {
     const state = tweak(start(), (draft) => {
-      draft.hero.equipment.accessory = 'belenggu';
+      draft.hero.equipment.accessory1 = 'belenggu';
     });
     expect(heroStat(state.hero, content, 'strength')).toBe(3);
   });
 
   test('tidak ada action yang membuka kunci kutukan di luar toko', () => {
     const state = tweak(start(), (draft) => {
-      draft.hero.equipment.accessory = 'belenggu';
+      draft.hero.equipment.accessory1 = 'belenggu';
     });
     const legal = legalActions(state, content).map((action) => action.type);
     expect(legal).not.toContain('unequip');

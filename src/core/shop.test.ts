@@ -6,7 +6,7 @@ import { createRng } from './rng';
 import { INVENTORY_LIMIT } from './rules';
 import { discountedPrice, healPrice, stockPrice, uncursePrice } from './shop';
 import { stateWith } from './test-fixtures';
-import { enter, makeContent, mon, mustApply, only, tweak } from './test-kit';
+import { enter, makeContent, mon, mustApply, NO_GEAR, only, tweak } from './test-kit';
 
 /** Kartu pedagang (#23): toko dengan stok dari seed, harga berpotongan Karisma, dan pemulihan. */
 
@@ -273,12 +273,12 @@ describe('pemulihan HP dan penghapus kutukan', () => {
     const state = inShop({
       coins: 100,
       items: ['kutukan'],
-      equipment: { weapon: null, armor: null, accessory: 'belenggu' },
+      equipment: { ...NO_GEAR, accessory1: 'belenggu' },
     });
     expect(legalActions(state, content)).toContainEqual({ type: 'buyUncurse', itemId: 'belenggu' });
     const price = uncursePrice(state, content);
     const result = mustApply(state, { type: 'buyUncurse', itemId: 'belenggu' }, content);
-    expect(result.state.hero.equipment.accessory).toBeNull();
+    expect(result.state.hero.equipment.accessory1).toBeNull();
     expect(result.state.hero.items).toEqual(['kutukan']);
     expect(result.state.hero.coins).toBe(100 - price);
     expect(only(result.events, 'itemRemoved')).toEqual([

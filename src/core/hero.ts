@@ -35,7 +35,7 @@ export function passiveAwake(
   return true;
 }
 
-/** Id equipment yang sedang terpasang, urut: senjata, zirah, aksesori. */
+/** Id perlengkapan yang sedang terpasang, urut menurut `EQUIP_SLOTS`. */
 export function equippedIds(hero: Pick<HeroState, 'equipment'>): string[] {
   return EQUIP_SLOTS.flatMap((slot) => {
     const id = hero.equipment[slot];
@@ -44,8 +44,8 @@ export function equippedIds(hero: Pick<HeroState, 'equipment'>): string[] {
 }
 
 /**
- * Item yang aturannya sedang berlaku: jimat dulu (urut didapat), lalu equipment
- * terpasang (senjata, zirah, aksesori). Urutan ini menentukan siapa menyala
+ * Item yang aturannya sedang berlaku: jimat dulu (urut didapat), lalu perlengkapan
+ * terpasang (urut menurut `EQUIP_SLOTS`). Urutan ini menentukan siapa menyala
  * lebih dulu di mesin efek.
  */
 export function activeItemIds(hero: Pick<HeroState, 'items' | 'equipment'>): string[] {

@@ -3,7 +3,7 @@ import { type ContentDb, type ContentIndex, indexContent, type MonsterDef } from
 import { cloneAsDraft, type Draft } from './draft';
 import { applyAction } from './engine';
 import { createRng } from './rng';
-import type { BoardRow, GameState, HeroState } from './state';
+import type { BoardRow, Equipment, GameState, HeroState } from './state';
 import type { StoryRunner } from './story';
 import { fixtureDb, stateWith } from './test-fixtures';
 
@@ -11,6 +11,17 @@ import { fixtureDb, stateWith } from './test-fixtures';
  * Perangkat bantu untuk test battle: konten tambahan, memulai battle di titik
  * tertentu, dan menjalankan action berturut-turut. Tidak dipakai game.
  */
+
+/** Semua slot perlengkapan kosong; sebar lalu timpa slot yang perlu diisi. */
+export const NO_GEAR: Equipment = {
+  weapon: null,
+  offhand: null,
+  head: null,
+  armor: null,
+  feet: null,
+  accessory1: null,
+  accessory2: null,
+};
 
 /** Monster uji: tahan lama dan menyerang lemah kecuali ditimpa. */
 export const mon = (id: string, over: Partial<MonsterDef> = {}): MonsterDef => ({

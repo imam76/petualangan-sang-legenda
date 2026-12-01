@@ -129,18 +129,38 @@ export interface MonsterDef extends DefBase {
 }
 
 /**
- * - `consumable`: habis pakai, dipakai di battle.
+ * - `consumable`: habis pakai, dipakai di battle atau dari tas.
  * - `relic`: jimat pasif; selalu aktif selama dibawa (slot terbatas).
- * - `weapon`, `armor`, `accessory`: equipment; aktif hanya saat terpasang, satu per slot.
+ * - `weapon`, `shield`, `helmet`, `armor`, `boots`, `accessory`: perlengkapan; aktif
+ *   hanya saat terpasang, satu per slot (lihat `slotsOf`).
  */
-export type ItemKind = 'consumable' | 'relic' | 'weapon' | 'armor' | 'accessory';
+export type ItemKind =
+  | 'consumable'
+  | 'relic'
+  | 'weapon'
+  | 'shield'
+  | 'helmet'
+  | 'armor'
+  | 'boots'
+  | 'accessory';
 export type ItemRarity = 'common' | 'rare' | 'legendary';
 
 export const ITEM_RARITIES = ['common', 'rare', 'legendary'] as const;
 
-/** Slot equipment untuk item `kind` ini, atau `null` kalau bukan equipment. */
-export function slotOf(kind: ItemKind): EquipSlot | null {
-  return (EQUIP_SLOTS as readonly string[]).includes(kind) ? (kind as EquipSlot) : null;
+const KIND_SLOTS: Record<ItemKind, readonly EquipSlot[]> = {
+  consumable: [],
+  relic: [],
+  weapon: ['weapon'],
+  shield: ['offhand'],
+  helmet: ['head'],
+  armor: ['armor'],
+  boots: ['feet'],
+  accessory: ['accessory1', 'accessory2'],
+};
+
+/** Slot yang bisa ditempati item `kind` ini, urut dari yang diisi lebih dulu. Kosong kalau bukan perlengkapan. */
+export function slotsOf(kind: ItemKind): readonly EquipSlot[] {
+  return KIND_SLOTS[kind];
 }
 
 /**
@@ -178,6 +198,10 @@ export interface ItemDef extends DefBase, PassiveDef {
   readonly description?: string;
   /** Dadu serang sebuah senjata, misalnya `1d8` atau `1d4+1`. Wajib untuk `weapon`. */
   readonly weaponDice?: string;
+  /** Senjata dua tangan: selama terpasang, tangan kiri harus kosong. Hanya untuk `weapon`. */
+  readonly twoHanded?: boolean;
+  /** Status yang tidak bisa menempel pada hero selama item ini aktif (misalnya helm yang kebal Lemah). */
+  readonly immuneTo?: readonly string[];
   /**
    * Item terkutuk punya untung dan rugi, dan tidak bisa dilepas atau dibuang
    * sampai kutukannya dihapus di pedagang (item itu ikut lenyap).
@@ -1067,6 +1091,20 @@ export function validateContent(content: ContentDb): ContentIssue[] {
       issues.push({ where, message: 'item habis pakai harus punya use (efek saat dipakai)' });
     }
 
+    for (const immune of item.immuneTo ?? []) {
+      if (!statusIds.has(immune)) {
+        issues.push({
+          where,
+          message: `immuneTo merujuk status yang tidak ada: ${JSON.stringify(immune)}`,
+        });
+      }
+    }
+    if (item.twoHanded !== undefined && item.kind !== 'weapon') {
+      issues.push({
+        where,
+        message: `twoHanded hanya berlaku untuk senjata, tetapi kind-nya ${item.kind}`,
+      });
+    }
     if (item.kind === 'weapon') {
       if (item.weaponDice === undefined) {
         issues.push({ where, message: 'senjata harus punya weaponDice, misalnya "1d8"' });
@@ -1178,10 +1216,10 @@ export function validateContent(content: ContentDb): ContentIssue[] {
           where,
           message: `equipment.${slot} merujuk item yang tidak ada: ${JSON.stringify(itemId)}`,
         });
-      } else if (item.kind !== slot) {
+      } else if (!slotsOf(item.kind).includes(slot as EquipSlot)) {
         issues.push({
           where,
-          message: `equipment.${slot} harus item ${slot}, tetapi ${JSON.stringify(itemId)} berjenis ${item.kind}`,
+          message: `equipment.${slot} tidak bisa diisi ${JSON.stringify(itemId)} yang berjenis ${item.kind}`,
         });
       } else if (item.cursed === true) {
         issues.push({ where, message: `equipment.${slot} tidak boleh item terkutuk` });

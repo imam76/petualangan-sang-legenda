@@ -3,7 +3,13 @@ import fontRegularUrl from '@fontsource/alegreya/files/alegreya-latin-400-normal
 import fontBoldUrl from '@fontsource/alegreya/files/alegreya-latin-700-normal.woff2?url';
 import type { Sound } from '@pixi/sound';
 import { Assets, type AssetsManifest, type Texture } from 'pixi.js';
-import { FONT_FAMILY, MATERIAL_ICONS, OBJECT_ICON_DIR } from './theme';
+import {
+  FONT_FAMILY,
+  ITEM_ICONS,
+  MATERIAL_ICONS,
+  OBJECT_ICON_DIR,
+  PREMIUM_SPRITE_DIR,
+} from './theme';
 
 const publicUrl = (path: string) => `${import.meta.env.BASE_URL}${encodeURI(path)}`;
 /** Gambar dari paket UI "Cozy Free" (ZSSGameLab); lihat docs/lisensi-aset.md. */
@@ -12,8 +18,13 @@ const cozyButton = (name: string) => cozy(`ui_components/buttons/cozy_button_${n
 /** Ikon benda dari paket "Cozy World UI Premium Pack"; lihat docs/lisensi-aset.md. */
 const objectIcon = (file: string) => publicUrl(`${OBJECT_ICON_DIR}/${file}.png`);
 
+/** Gambar lain dari paket yang sama (ikon item, lampu, dan sejenisnya). */
+const premiumSprite = (file: string) => publicUrl(`${PREMIUM_SPRITE_DIR}/${file}.png`);
+
 /** Alias tekstur ikon bahan `materialId` (#69). */
 export const materialIconAlias = (materialId: string) => `bahan/${materialId}`;
+/** Alias tekstur ikon item `itemId`; hanya ada untuk item di `ITEM_ICONS`. */
+export const itemIconAlias = (itemId: string) => `item/${itemId}`;
 
 /** Daftar semua aset, dikelompokkan per bundle. */
 const manifest: AssetsManifest = {
@@ -31,6 +42,12 @@ const manifest: AssetsManifest = {
           alias: materialIconAlias(materialId),
           src: objectIcon(file),
         })),
+        ...Object.entries(ITEM_ICONS).map(([itemId, file]) => ({
+          alias: itemIconAlias(itemId),
+          src: premiumSprite(file),
+        })),
+        { alias: 'ikon/tas', src: objectIcon('c/icon_backpack') },
+        { alias: 'ikon/hati', src: objectIcon('d/icon_heart') },
         { alias: 'tombol/utama', src: cozyButton('primary_normal__353x76') },
         { alias: 'tombol/utama-sorot', src: cozyButton('primary_hover__353x76') },
         { alias: 'tombol/utama-tekan', src: cozyButton('primary_pressed__353x76') },

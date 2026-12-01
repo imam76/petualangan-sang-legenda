@@ -17,12 +17,14 @@ export interface Modal {
 /**
  * Panel di tengah layar dengan latar yang meredupkan papan. Ketukan di luar
  * panel diserap supaya tidak menembus ke papan; `onDismiss` (kalau ada) dipanggil.
+ * Tanpa `framed`, bingkainya tidak digambar dan isinya menata kotak-kotaknya sendiri.
  */
 export function createModal(
   width: number,
   height: number,
   label: string,
   onDismiss?: () => void,
+  { framed = true }: { framed?: boolean } = {},
 ): Modal {
   const view = new Container();
   view.label = label;
@@ -34,11 +36,14 @@ export function createModal(
 
   const left = (DESIGN_WIDTH - width) / 2;
   const top = (DESIGN_HEIGHT - height) / 2;
-  const frame = new Graphics()
-    .roundRect(left, top, width, height, 30)
-    .fill(COLORS.panel)
-    .stroke({ color: COLORS.gold, width: 5 });
-  frame.eventMode = 'static';
+  const frame = new Graphics();
+  if (framed) {
+    frame
+      .roundRect(left, top, width, height, 30)
+      .fill(COLORS.panel)
+      .stroke({ color: COLORS.gold, width: 5 });
+    frame.eventMode = 'static';
+  }
 
   const body = new Container();
   body.position.set(left, top);
@@ -50,7 +55,10 @@ export const ITEM_KIND_LABELS: Record<ItemKind, string> = {
   consumable: 'Habis pakai',
   relic: 'Jimat',
   weapon: 'Senjata',
+  shield: 'Tameng',
+  helmet: 'Helm',
   armor: 'Zirah',
+  boots: 'Sepatu',
   accessory: 'Aksesori',
 };
 
@@ -64,6 +72,7 @@ export function itemTag(item: ItemDef): string {
   // Benda cerita tidak punya kelangkaan yang berarti; yang penting asalnya.
   if (item.keepsake === true) return 'Benda cerita';
   const parts = [ITEM_KIND_LABELS[item.kind], RARITY_COLORS[item.rarity].label];
+  if (item.twoHanded === true) parts.push('Dua tangan');
   if (item.cursed === true) parts.push('TERKUTUK');
   return parts.join(' · ');
 }

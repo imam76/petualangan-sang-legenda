@@ -36,6 +36,9 @@ export const cards: readonly CardDef[] = [
       'taring_serigala',
       'lentera_tua',
       'gulungan_pelindung',
+      'tameng_kayu',
+      'topi_kulit',
+      'sepatu_kulit',
     ],
   },
   {
@@ -51,6 +54,9 @@ export const cards: readonly CardDef[] = [
       'kantong_rejeki',
       'gulungan_kuno',
       'ramuan_besar',
+      'tameng_besi',
+      'helm_besi',
+      'sepatu_pengembara',
     ],
   },
   {
@@ -96,6 +102,9 @@ export const cards: readonly CardDef[] = [
       'pedang_besi',
       'zirah_besi',
       'gelang_perak',
+      'tameng_kayu',
+      'sepatu_kulit',
+      'helm_besi',
     ],
   },
 

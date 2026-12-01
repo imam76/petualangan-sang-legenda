@@ -81,11 +81,13 @@ export const items: readonly ItemDef[] = [
   {
     id: 'kapak_perang',
     name: 'Kapak Perang',
-    description: 'Berat dan mematikan. Dadu serang 2d4, Kekuatan +1.',
+    description: 'Berat dan mematikan. Dadu serang 2d4, Kekuatan +1. Dipegang dua tangan.',
     kind: 'weapon',
     rarity: 'rare',
     price: 42,
     weaponDice: '2d4',
+    // Pilihan antara dadu besar dan tameng *(awal, usulan)*.
+    twoHanded: true,
     bonuses: { strength: 1 },
   },
   {
@@ -139,7 +141,102 @@ export const items: readonly ItemDef[] = [
     rules: [{ on: 'battleStart', effects: [{ type: 'gainTempShield', amount: 6 }] }],
   },
 
-  // Aksesori
+  // Tameng (tangan kiri): memperkuat Bertahan *(awal, usulan)*.
+  {
+    id: 'tameng_kayu',
+    name: 'Tameng Kayu',
+    description: 'Saat Bertahan, dapat 2 Perisai sementara tambahan.',
+    kind: 'shield',
+    rarity: 'common',
+    price: 14,
+    rules: [{ on: 'defend', effects: [{ type: 'gainTempShield', amount: 2 }] }],
+  },
+  {
+    id: 'tameng_besi',
+    name: 'Tameng Besi',
+    description: 'Saat Bertahan, dapat 4 Perisai sementara tambahan.',
+    kind: 'shield',
+    rarity: 'rare',
+    price: 40,
+    rules: [{ on: 'defend', effects: [{ type: 'gainTempShield', amount: 4 }] }],
+  },
+  {
+    id: 'tameng_fajar',
+    name: 'Tameng Fajar',
+    description: 'Saat Bertahan, dapat 5 Perisai sementara tambahan dan pulihkan 2 HP.',
+    kind: 'shield',
+    rarity: 'legendary',
+    price: 110,
+    rules: [
+      {
+        on: 'defend',
+        effects: [
+          { type: 'gainTempShield', amount: 5 },
+          { type: 'heal', amount: 2 },
+        ],
+      },
+    ],
+  },
+
+  // Helm (kepala): kebal status yang melemahkan *(awal, usulan)*.
+  {
+    id: 'topi_kulit',
+    name: 'Topi Kulit',
+    description: 'Kebal Lemah.',
+    kind: 'helmet',
+    rarity: 'common',
+    price: 12,
+    immuneTo: ['lemah'],
+  },
+  {
+    id: 'helm_besi',
+    name: 'Helm Besi',
+    description: 'Kebal Lemah dan Rentan.',
+    kind: 'helmet',
+    rarity: 'rare',
+    price: 44,
+    immuneTo: ['lemah', 'rentan'],
+  },
+  {
+    id: 'helm_pahlawan',
+    name: 'Helm Pahlawan',
+    description: 'Kebal Lemah, Rentan, dan Racun.',
+    kind: 'helmet',
+    rarity: 'legendary',
+    price: 115,
+    immuneTo: ['lemah', 'rentan', 'racun'],
+  },
+
+  // Sepatu (kaki): Kelincahan *(awal, usulan)*.
+  {
+    id: 'sepatu_kulit',
+    name: 'Sepatu Kulit',
+    description: 'Kelincahan +1.',
+    kind: 'boots',
+    rarity: 'common',
+    price: 10,
+    bonuses: { agility: 1 },
+  },
+  {
+    id: 'sepatu_pengembara',
+    name: 'Sepatu Pengembara',
+    description: 'Kelincahan +2.',
+    kind: 'boots',
+    rarity: 'rare',
+    price: 38,
+    bonuses: { agility: 2 },
+  },
+  {
+    id: 'sepatu_angin',
+    name: 'Sepatu Angin',
+    description: 'Kelincahan +3.',
+    kind: 'boots',
+    rarity: 'legendary',
+    price: 105,
+    bonuses: { agility: 3 },
+  },
+
+  // Aksesori (dua slot)
   {
     id: 'cincin_tenaga',
     name: 'Cincin Tenaga',

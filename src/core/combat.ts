@@ -1,9 +1,10 @@
 import type { DicePurpose, GameEvent } from './actions';
-import { type ContentIndex, slotOf } from './content';
+import { type ContentIndex, slotsOf } from './content';
 import { parseDice, rollDice, rollSkillCheck } from './dice';
 import type { Draft } from './draft';
 import type { Amount, HeroStatName } from './effects';
-import { heroStat, weaponDiceOf } from './hero';
+import { activeItemIds, heroStat, passiveAwake, weaponDiceOf } from './hero';
+import { freeSlotFor } from './inventory';
 import { nextInt } from './rng';
 import {
   BAG_LIMIT,
@@ -356,7 +357,8 @@ export function addXp(
 
 /**
  * Beri hero sebuah item. Item habis pakai masuk inventory; jimat masuk daftar
- * jimat; equipment langsung dipasang kalau slotnya kosong, kalau tidak masuk
+ * jimat; perlengkapan langsung dipasang kalau ada slot kosong yang tidak terhalang
+ * (senjata dua tangan dan tameng saling menghalangi), kalau tidak masuk
  * tas. Kalau tempatnya penuh, item terbuang, kecuali benda cerita yang selalu muat.
  */
 export function grantItem(
@@ -367,7 +369,7 @@ export function grantItem(
 ): void {
   const hero = state.hero;
   const item = content.item(itemId);
-  const slot = slotOf(item.kind);
+  const slot = freeSlotFor(hero, content, itemId);
 
   if (item.kind === 'consumable') {
     if (hero.consumables.length >= INVENTORY_LIMIT) {
@@ -376,8 +378,8 @@ export function grantItem(
     }
     hero.consumables.push(itemId);
     events.push({ type: 'itemGained', itemId });
-  } else if (slot !== null) {
-    if (hero.equipment[slot] === null) {
+  } else if (slotsOf(item.kind).length > 0) {
+    if (slot !== null) {
       hero.equipment[slot] = itemId;
       events.push({ type: 'itemGained', itemId });
       events.push({ type: 'itemEquipped', itemId, slot });
@@ -415,9 +417,14 @@ export function applyStatusTo(
   if (!who) return;
   const def = content.status(statusId);
 
-  const immune = who.statuses.some((status) =>
-    content.status(status.id).immuneTo?.includes(statusId),
-  );
+  // Kebal karena status lain (Tegar), atau karena item aktif hero yang sedang bangun (helm).
+  const immune =
+    who.statuses.some((status) => content.status(status.id).immuneTo?.includes(statusId)) ||
+    (target.side === 'hero' &&
+      activeItemIds(state.hero).some((id) => {
+        const item = content.item(id);
+        return item.immuneTo?.includes(statusId) === true && passiveAwake(state.hero, item);
+      }));
   if (immune) {
     events.push({ type: 'statusResisted', target, status: statusId });
     return;

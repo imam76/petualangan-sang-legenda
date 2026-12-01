@@ -54,9 +54,11 @@ export const REGION_EMBLEMS: Record<string, string> = {
   hutan_luar: 'ikon/herba',
 };
 
-/** Folder ikon benda paket "Cozy World UI Premium Pack" di `public/`; lihat docs/lisensi-aset.md. */
-export const OBJECT_ICON_DIR =
-  'assets/ui/COZY WORLD UI PREMIUM PACK/COZY WORLD UI PREMIUM PACK/ASSETS/ALL SPRITES/Icons objects';
+/** Folder gambar paket "Cozy World UI Premium Pack" di `public/`; lihat docs/lisensi-aset.md. */
+export const PREMIUM_SPRITE_DIR =
+  'assets/ui/COZY WORLD UI PREMIUM PACK/COZY WORLD UI PREMIUM PACK/ASSETS/ALL SPRITES';
+/** Folder ikon benda paket yang sama. */
+export const OBJECT_ICON_DIR = `${PREMIUM_SPRITE_DIR}/Icons objects`;
 
 /**
  * Ikon tiap bahan menurut id bahan (#69): berkas di `OBJECT_ICON_DIR`, tanpa `.png`.
@@ -70,6 +72,43 @@ export const MATERIAL_ICONS: Record<string, string> = {
   batu: 'b/icon_stone',
   tanaman_obat: 'a/icon_herbs',
   telur: 'b/icon_eggs',
+};
+
+/**
+ * Ikon tiap item menurut id item: berkas di `PREMIUM_SPRITE_DIR`, tanpa `.png`.
+ * Dimuat sebagai alias `item/<id>`. Item yang belum punya ikon di paket (cincin,
+ * gelang, taring, topeng) memakai gambar cadangan dari `itemIcon`.
+ */
+export const ITEM_ICONS: Record<string, string> = {
+  ramuan_penyembuh: 'Icons objects/b/icon_potion_green',
+  ramuan_besar: 'Icons objects/b/icon_potion_red',
+  gulungan_pelindung: 'Icons objects/b/icon_scroll',
+  penawar_racun: 'Icons objects/b/icon_potion_blue',
+  pedang_latih: 'Icons objects/c/icon_sword_copper',
+  belati_tajam: 'Icons objects/b/icon_knife',
+  pedang_besi: 'Icons objects/c/icon_sword_iron',
+  kapak_perang: 'Icons objects/c/icon_war_axe_iron',
+  bilah_fajar: 'Icons objects/c/icon_sword_gold',
+  jubah_pengembara: 'Icons objects/c/icon_cloak_green',
+  rompi_kulit: 'Icons objects/c/icon_vest',
+  zirah_besi: 'Icons objects/c/icon_chestplate_iron',
+  zirah_naga: 'Icons objects/c/icon_chestplate_emerald',
+  tameng_kayu: 'Icons objects/c/icon_shield_wood_copper',
+  tameng_besi: 'Icons objects/c/icon_shield_round_iron',
+  tameng_fajar: 'Icons objects/c/icon_shield_round_gold',
+  topi_kulit: 'Icons objects/c/icon_cap_leather',
+  helm_besi: 'Icons objects/c/icon_helmet_iron',
+  helm_pahlawan: 'Icons objects/c/icon_helmet_gold',
+  sepatu_kulit: 'Icons objects/c/icon_boots_short',
+  sepatu_pengembara: 'Icons objects/c/icon_boots_tall',
+  sepatu_angin: 'Icons objects/c/icon_armor_boots_emerald',
+  kalung_cendekia: 'Icons objects/c/icon_necklace_emerald',
+  liontin_kehidupan: 'Icons objects/c/icon_necklace_ruby',
+  dompet_bertuah: 'Icons objects/b/icon_sack_berries',
+  lentera_tua: 'Others/lamp_01',
+  kantong_rejeki: 'Icons objects/c/icon_satchel',
+  gulungan_kuno: 'Icons objects/b/icon_map',
+  jubah_terkutuk: 'Icons objects/c/icon_cloak_red',
 };
 
 /** Warna per kelangkaan item dan perk. */

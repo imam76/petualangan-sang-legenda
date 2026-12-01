@@ -24,6 +24,17 @@ import { enter, makeContent, mon, mustApply, play, tweak } from './test-kit';
 const content = makeContent({
   monsters: [mon('alot', { maxHp: 60, attack: 2 })],
   cards: [{ id: 'pedagang', name: 'Pedagang', kind: 'merchant' }],
+  items: [
+    {
+      id: 'tombak',
+      name: 'Tombak',
+      kind: 'weapon',
+      rarity: 'common',
+      price: 10,
+      weaponDice: '1d8',
+    },
+    { id: 'cincin', name: 'Cincin', kind: 'accessory', rarity: 'common', price: 10 },
+  ],
 });
 
 const roundTrip = (state: GameState) => {
@@ -250,9 +261,27 @@ describe('versi skema dan migrasi', () => {
     });
   });
 
-  test('versi terkini adalah 5, dan tiap versi lama punya migrasi ke versi berikutnya', () => {
+  test('save versi 5 (tiga slot perlengkapan) dimuat dengan tujuh slot; aksesori pindah ke aksesori 1', () => {
+    const state = tweak(enter(content, ['koin', 'koin', 'koin']).state, (draft) => {
+      draft.hero.equipment.weapon = 'tombak';
+      draft.hero.equipment.accessory1 = 'cincin';
+    });
+    const raw = JSON.parse(serializeSave(state));
+    raw.version = 5;
+    for (const hero of [raw.state.hero, raw.state.departure.hero]) {
+      const { weapon, armor, accessory1 } = hero.equipment;
+      hero.equipment = { weapon, armor, accessory: accessory1 };
+    }
+    const result = parseSave(JSON.stringify(raw), content);
+    if (!result.ok) throw new Error(result.message);
+    expect(result.migratedFrom).toBe(5);
+    expect(result.state.hero.equipment).toEqual(state.hero.equipment);
+    expect(result.state.departure.hero.equipment).toEqual(state.departure.hero.equipment);
+  });
+
+  test('versi terkini adalah 6, dan tiap versi lama punya migrasi ke versi berikutnya', () => {
     // Saat skema berubah, naikkan SAVE_VERSION dan tambahkan migrasinya; test ini menunjuk kewajiban itu.
-    expect(SAVE_VERSION).toBe(5);
+    expect(SAVE_VERSION).toBe(6);
     for (let version = 1; version < SAVE_VERSION; version++) {
       expect(SAVE_MIGRATIONS.some((migration) => migration.from === version)).toBe(true);
     }

@@ -5,6 +5,7 @@ import {
   createGame,
   describeChoice,
   diceRange,
+  displacedBy,
   type GameEvent,
   type GameState,
   type HeroStart,
@@ -13,7 +14,7 @@ import {
   legalActions,
   parseDice,
   previewBattle,
-  slotOf,
+  slotsOf,
   stockPrice,
 } from '../src/core';
 
@@ -126,15 +127,30 @@ function gearScore(content: ContentIndex, itemId: string): number {
   return RARITY_RANK[item.rarity] * 2 + bonus + (item.rules ? 1 : 0);
 }
 
-/** Pasang equipment di tas yang lebih baik dari yang terpasang. */
+/**
+ * Slot terlemah untuk item `kind`: kosong dulu, lalu yang isinya bernilai paling
+ * rendah. Slot berisi barang terkutuk dilewati. `null` kalau tidak ada.
+ */
+function weakestSlot(state: GameState, content: ContentIndex, itemId: string) {
+  const slots = slotsOf(content.item(itemId).kind).flatMap((slot) => {
+    const current = state.hero.equipment[slot];
+    if (current !== null && content.item(current).cursed) return [];
+    return [{ slot, score: current === null ? -Infinity : gearScore(content, current) }];
+  });
+  return slots.sort((a, b) => a.score - b.score)[0] ?? null;
+}
+
+/**
+ * Pasang perlengkapan di tas yang lebih baik dari yang terpasang. Barang yang akan
+ * menurunkan barang lain (senjata dua tangan dan tameng) dilewati, supaya bot tidak
+ * bolak-balik menukar keduanya.
+ */
 function chooseGearAction(state: GameState, content: ContentIndex): Action | null {
   for (const itemId of state.hero.bag) {
-    const slot = slotOf(content.item(itemId).kind);
-    if (!slot) continue;
-    const current = state.hero.equipment[slot];
-    if (current !== null && content.item(current).cursed) continue;
-    if (current === null || gearScore(content, itemId) > gearScore(content, current)) {
-      return { type: 'equip', itemId };
+    if (displacedBy(state.hero, content, itemId) !== null) continue;
+    const target = weakestSlot(state, content, itemId);
+    if (target && gearScore(content, itemId) > target.score) {
+      return { type: 'equip', itemId, slot: target.slot };
     }
   }
   return null;
@@ -172,13 +188,10 @@ function chooseShopAction(state: GameState, content: ContentIndex): Action {
     const item = content.item(entry.itemId);
     let score = gearScore(content, item.id);
     if (item.kind === 'consumable') score = hero.consumables.length < 2 ? 5 : 0;
-    else {
-      const slot = slotOf(item.kind);
-      const current = slot ? hero.equipment[slot] : null;
-      // Hanya beli equipment yang benar-benar lebih baik dari yang terpasang.
-      if (slot && current !== null && gearScore(content, item.id) <= gearScore(content, current)) {
-        score = 0;
-      }
+    else if (slotsOf(item.kind).length > 0) {
+      // Hanya beli perlengkapan yang benar-benar lebih baik dari yang terpasang.
+      const target = weakestSlot(state, content, item.id);
+      if (!target || gearScore(content, item.id) <= target.score) score = 0;
     }
     if (score > 0 && (!best || score > best.score)) best = { action, score };
   }

@@ -65,9 +65,9 @@ describe('item (#22)', () => {
     expect(items.filter((item) => item.cursed === true).length).toBeGreaterThanOrEqual(2);
   });
 
-  test('semua jenis item terwakili: habis pakai, jimat, senjata, zirah, aksesori', () => {
+  test('semua jenis item terwakili: habis pakai, jimat, dan perlengkapan tiap slot', () => {
     expect(new Set(items.map((item) => item.kind))).toEqual(
-      new Set(['consumable', 'relic', 'weapon', 'armor', 'accessory']),
+      new Set(['consumable', 'relic', 'weapon', 'shield', 'helmet', 'armor', 'boots', 'accessory']),
     );
   });
 

@@ -46,8 +46,8 @@ export const REINFORCEMENT_ROUND = 2;
 export const INVENTORY_LIMIT = 3;
 /** Jimat (item pasif) yang boleh dibawa sekaligus (awal). Penuh berarti pemain harus memilih. */
 export const RELIC_LIMIT = 4;
-/** Equipment cadangan di tas, di luar tiga slot yang terpasang (awal). */
-export const BAG_LIMIT = 3;
+/** Perlengkapan yang sedang tidak dipakai, di tas (awal). Isinya tidak aktif. */
+export const BAG_LIMIT = 8;
 /** Durasi status tidak bisa menumpuk melebihi ini. */
 export const MAX_STATUS_DURATION = 99;
 /** Angka kesulitan skill check (awal): `1d20 + stat` harus sama dengan atau lebih dari ini. */
@@ -58,8 +58,20 @@ export const SKILL_CHECK_DICE = '1d20';
 /** Bobot undian per kelangkaan, dipakai tawaran perk dan stok toko (awal). */
 export const RARITY_WEIGHTS = { common: 6, rare: 3, legendary: 1 } as const;
 
-/** Tiga slot equipment hero. Satu item terpasang per slot. */
-export const EQUIP_SLOTS = ['weapon', 'armor', 'accessory'] as const;
+/**
+ * Slot perlengkapan hero, urut seperti aturannya menyala: tangan kanan (senjata),
+ * tangan kiri (tameng), kepala (helm), badan (zirah), kaki (sepatu), dan dua
+ * aksesori. Satu item terpasang per slot.
+ */
+export const EQUIP_SLOTS = [
+  'weapon',
+  'offhand',
+  'head',
+  'armor',
+  'feet',
+  'accessory1',
+  'accessory2',
+] as const;
 export type EquipSlot = (typeof EQUIP_SLOTS)[number];
 /** Jumlah skill yang dimiliki sebuah kelas (#24). */
 export const CLASS_SKILL_COUNT = 4;
@@ -72,6 +84,6 @@ export const HERO_NAME_MAX_LENGTH = 16;
 /** Nama hero kalau pemain tidak menulis apa pun. */
 export const DEFAULT_HERO_NAME = 'Hero';
 /** Versi skema save. Naikkan tiap bentuk `GameState` berubah, dan tambahkan migrasinya di `save.ts`. */
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 /** Versi skema profil (hero yang dibawa terus), terpisah dari save run. Naikkan tiap bentuk `Profile` berubah. */
-export const PROFILE_VERSION = 3;
+export const PROFILE_VERSION = 4;

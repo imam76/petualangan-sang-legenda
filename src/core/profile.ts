@@ -1,4 +1,4 @@
-import { type ContentIndex, slotOf } from './content';
+import { type ContentIndex, slotsOf } from './content';
 import { cloneAsDraft, type Draft } from './draft';
 import { carriedIds, removeCarried } from './inventory';
 import { questsDone } from './quest';
@@ -93,16 +93,14 @@ export function newHeroProfile(start: HeroStart, content: ContentIndex): Profile
   const skills = [...(start.skills ?? cls?.skills ?? [])];
   for (const skillId of skills) content.skill(skillId);
 
-  const equipment: { -readonly [K in keyof Equipment]: string | null } = {
-    weapon: null,
-    armor: null,
-    accessory: null,
+  const equipment = Object.fromEntries(EQUIP_SLOTS.map((slot) => [slot, null])) as {
+    -readonly [K in keyof Equipment]: string | null;
   };
   const wanted = { ...cls?.equipment, ...start.equipment };
   for (const slot of EQUIP_SLOTS) {
     const itemId = wanted[slot];
     if (itemId === undefined) continue;
-    if (slotOf(content.item(itemId).kind) !== slot) {
+    if (!slotsOf(content.item(itemId).kind).includes(slot)) {
       throw new Error(`Equipment awal "${itemId}" bukan item ${slot}`);
     }
     equipment[slot] = itemId;

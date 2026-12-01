@@ -64,6 +64,8 @@ export interface SaveMigration {
  * - 4 ke 5: bahan (#69). Hero mendapat daftar bahan, kosong untuk run lama. Hutan Awal
  *   berganti id menjadi Hutan Luar, jadi run lama di `hutan_awal` dipetakan ke `hutan_luar`;
  *   kartu yang sudah di papannya tetap kartu lama dan tetap ada di konten.
+ * - 5 ke 6: tujuh slot perlengkapan. Senjata dan zirah tetap di slotnya, aksesori pindah
+ *   ke aksesori 1, slot baru kosong. Berlaku untuk hero dan hero saat berangkat.
  */
 export const SAVE_MIGRATIONS: readonly SaveMigration[] = [
   {
@@ -110,7 +112,35 @@ export const SAVE_MIGRATIONS: readonly SaveMigration[] = [
       return { ...state, regionId, hero: { ...state.hero, materials: {} } };
     },
   },
+  {
+    from: 5,
+    migrate: (state) => {
+      if (!isRecord(state)) return state;
+      const departure = isRecord(state.departure)
+        ? { ...state.departure, hero: withSevenSlots(state.departure.hero) }
+        : state.departure;
+      return { ...state, hero: withSevenSlots(state.hero), departure };
+    },
+  },
 ];
+
+/** Hero bertiga slot (senjata, zirah, aksesori) menjadi hero bertujuh slot (skema save 6, profil 4). */
+function withSevenSlots(hero: unknown): unknown {
+  if (!isRecord(hero) || !isRecord(hero.equipment)) return hero;
+  const { weapon = null, armor = null, accessory = null } = hero.equipment;
+  return {
+    ...hero,
+    equipment: {
+      weapon,
+      offhand: null,
+      head: null,
+      armor,
+      feet: null,
+      accessory1: accessory,
+      accessory2: null,
+    },
+  };
+}
 
 /**
  * Migrasi profil yang dikenal, urut menurut versi.
@@ -120,6 +150,7 @@ export const SAVE_MIGRATIONS: readonly SaveMigration[] = [
  *   dicatat selesai supaya Nenek tidak menawarkan cincin kedua. Hero lain mulai
  *   dari daftar kosong.
  * - 2 ke 3: gudang (#69). Profil mendapat gudang bahan yang masih kosong.
+ * - 3 ke 4: tujuh slot perlengkapan, seperti migrasi save 5 ke 6.
  *
  * Migrasi profil 1 ke 2 dan migrasi save 4 ke 5 adalah satu-satunya tempat core
  * menyebut id konten; hanya untuk data lama itu.
@@ -142,6 +173,11 @@ export const PROFILE_MIGRATIONS: readonly SaveMigration[] = [
     from: 2,
     migrate: (profile) =>
       isRecord(profile) ? { ...profile, storage: { materials: {} } } : profile,
+  },
+  {
+    from: 3,
+    migrate: (profile) =>
+      isRecord(profile) ? { ...profile, hero: withSevenSlots(profile.hero) } : profile,
   },
 ];
 

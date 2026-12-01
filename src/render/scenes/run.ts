@@ -14,7 +14,7 @@ import { Animator, easeInOutCubic } from '../animator';
 import { texture } from '../assets';
 import { BattlePreviewPanel } from '../board/battle-preview';
 import { CardView } from '../board/card-view';
-import { describeStep, type FeedbackTone } from '../board/describe';
+import { describeStep, describeStoryEffects, type FeedbackTone } from '../board/describe';
 import { EventPanel } from '../board/event-panel';
 import { HeroCardView } from '../board/hero-card';
 import { HeroDrag } from '../board/hero-drag';
@@ -426,6 +426,21 @@ export function createRunScene(context: SceneContext): Scene {
 
   /** Teks singkat tentang apa yang baru terjadi di panel, dari event. */
   const panelNote = (events: readonly GameEvent[]): string | null => {
+    // Memasang bisa menurunkan beberapa barang sekaligus: yang lama di slot itu, dan
+    // tameng atau senjata dua tangan yang saling menghalangi.
+    // Barang yang dibeli langsung terpasang kalau slotnya kosong; yang disebut tetap pembeliannya.
+    const bought = events.some((event) => event.type === 'itemBought');
+    const nameOf = (itemId: string) => content.item(itemId).name;
+    const equipped = events.find((event) => event.type === 'itemEquipped');
+    const removed = events.flatMap((event) =>
+      event.type === 'itemUnequipped' ? [nameOf(event.itemId)] : [],
+    );
+    if (!bought && equipped?.type === 'itemEquipped') {
+      return removed.length > 0
+        ? `${nameOf(equipped.itemId)} dipasang; ${removed.join(' dan ')} masuk tas.`
+        : `${nameOf(equipped.itemId)} dipasang.`;
+    }
+    if (!bought && removed.length > 0) return `${removed[0]} dilepas ke tas.`;
     for (const event of events) {
       if (event.type === 'itemBought') {
         return `Membeli ${content.item(event.itemId).name} seharga ${event.price} koin.`;
@@ -435,10 +450,12 @@ export function createRunScene(context: SceneContext): Scene {
       if (event.type === 'itemRemoved' && event.reason === 'uncursed') {
         return `Kutukan ${content.item(event.itemId).name} dihapus; itemnya lenyap.`;
       }
+      if (event.type === 'itemUsed') {
+        const effects = describeStoryEffects(events, content);
+        const name = content.item(event.itemId).name;
+        return effects.length > 0 ? `${name} dipakai: ${effects.join(', ')}.` : `${name} dipakai.`;
+      }
       if (event.type === 'itemRemoved') return `${content.item(event.itemId).name} dibuang.`;
-      if (event.type === 'itemEquipped') return `${content.item(event.itemId).name} dipasang.`;
-      if (event.type === 'itemUnequipped')
-        return `${content.item(event.itemId).name} dilepas ke tas.`;
     }
     return null;
   };
@@ -457,6 +474,8 @@ export function createRunScene(context: SceneContext): Scene {
     // Mode kartu mengikuti action yang sah: memilih perk atau meninggalkan toko membuka papan lagi.
     if (!animating) refreshModes();
     const note = panelNote(events);
+    // Item yang dipakai lewat tas juga tercatat di HUD, supaya terlihat setelah tas ditutup.
+    if (note && events.some((event) => event.type === 'itemUsed')) hud.setLog(note, 'good');
     if (note) {
       inventoryPanel?.sync(state);
       inventoryPanel?.say(note);

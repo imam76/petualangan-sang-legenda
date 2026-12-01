@@ -1,5 +1,6 @@
-import { Graphics, Sprite } from 'pixi.js';
-import { materialIconAlias, texture } from '../assets';
+import { type Container, Graphics, Sprite } from 'pixi.js';
+import { itemIconAlias, materialIconAlias, texture } from '../assets';
+import { COLORS, ITEM_ICONS } from '../theme';
 import type { CardLook } from './describe';
 
 /**
@@ -11,6 +12,27 @@ export function materialIcon(materialId: string, size: number): Sprite {
   sprite.anchor.set(0.5);
   sprite.scale.set(size / Math.max(sprite.texture.width, sprite.texture.height));
   return sprite;
+}
+
+/**
+ * Ikon item dimuatkan ke kotak `size`, titik acuan di tengah. Item yang belum
+ * punya ikon di `ITEM_ICONS` memakai gambar cadangan: cincin bermata berwarna `color`.
+ */
+export function itemIcon(itemId: string, color: number, size: number): Container {
+  if (ITEM_ICONS[itemId] !== undefined) {
+    const sprite = new Sprite(texture(itemIconAlias(itemId)));
+    sprite.anchor.set(0.5);
+    sprite.scale.set(size / Math.max(sprite.texture.width, sprite.texture.height));
+    return sprite;
+  }
+  const ring = new Graphics()
+    .circle(0, 14, 30)
+    .stroke({ color, width: 9 })
+    .poly([0, -42, 17, -24, 0, -6, -17, -24])
+    .fill(color)
+    .stroke({ color: COLORS.letterbox, width: 3 });
+  ring.scale.set(size / 110);
+  return ring;
 }
 
 /**

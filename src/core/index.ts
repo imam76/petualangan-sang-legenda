@@ -56,7 +56,7 @@ export {
   type StatusStacking,
   type StoryDef,
   type StoryUses,
-  slotOf,
+  slotsOf,
 } from './content';
 export { findDeckViolations, generateRegionDeck } from './deck';
 export {
@@ -101,7 +101,13 @@ export {
   weaponDiceOf,
 } from './hero';
 export { intentDamage } from './intent';
-export { cursedCarried, hasRoomFor, type ItemPlace, locateItem } from './inventory';
+export {
+  cursedCarried,
+  displacedBy,
+  hasRoomFor,
+  type ItemPlace,
+  locateItem,
+} from './inventory';
 export { eligiblePerks } from './perks';
 export {
   cleanHeroName,

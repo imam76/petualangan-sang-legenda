@@ -5,7 +5,7 @@ import { type Action, legalActions } from './index';
 import { cleanHeroName } from './profile';
 import { HERO_NAME_MAX_LENGTH } from './rules';
 import type { GameState, Portrait } from './state';
-import { makeContent, mon, mustApply } from './test-kit';
+import { makeContent, mon, mustApply, NO_GEAR } from './test-kit';
 
 /**
  * Kerangka kelas (#24), latar belakang, dan portrait (#25). Kelas kedua di sini
@@ -101,7 +101,7 @@ describe('kelas menentukan bekal awal (#24)', () => {
     expect(hero.hp).toBe(34);
     // Stat yang tidak ditulis kelas bernilai 0.
     expect(hero.stats).toEqual({ strength: 3, agility: 1, wit: 0, charisma: 0 });
-    expect(hero.equipment).toEqual({ weapon: 'pedang_uji', armor: 'baju_uji', accessory: null });
+    expect(hero.equipment).toEqual({ ...NO_GEAR, weapon: 'pedang_uji', armor: 'baju_uji' });
     expect(hero.consumables).toEqual(['ramuan_uji']);
     expect(hero.skills).toEqual(['a1', 'a2', 'a3', 'a4']);
     expect(hero.level).toBe(1);
@@ -112,7 +112,7 @@ describe('kelas menentukan bekal awal (#24)', () => {
     const { hero } = create(undefined);
     expect(hero.classId).toBeNull();
     expect(hero.stats).toEqual({ strength: 2, agility: 1, wit: 1, charisma: 1 });
-    expect(hero.equipment).toEqual({ weapon: null, armor: null, accessory: null });
+    expect(hero.equipment).toEqual(NO_GEAR);
     expect(hero.skills).toEqual([]);
   });
 

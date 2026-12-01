@@ -30,7 +30,7 @@ export type Action =
       readonly type: 'defend';
     }
   | {
-      /** Pakai satu item habis pakai dari inventory. Memakai 1 aksi. */
+      /** Pakai satu item habis pakai dari inventory. Di battle memakai 1 aksi; di luar battle (lewat tas) tidak. */
       readonly type: 'useItem';
       readonly itemId: string;
     }
@@ -51,9 +51,14 @@ export type Action =
       readonly perkId: string;
     }
   | {
-      /** Pasang equipment dari tas; yang terpasang di slot itu pindah ke tas. Tidak di battle. */
+      /**
+       * Pasang perlengkapan dari tas; yang terpasang di slot itu pindah ke tas, begitu
+       * juga tameng yang terhalang senjata dua tangan (atau sebaliknya). Tidak di battle.
+       */
       readonly type: 'equip';
       readonly itemId: string;
+      /** Slot tujuan, untuk jenis yang punya beberapa slot (aksesori). Tanpa ini: slot kosong pertama, lalu slot pertama. */
+      readonly slot?: EquipSlot;
     }
   | {
       /** Lepas equipment ke tas. Tidak di battle, dan tidak untuk item terkutuk. */
