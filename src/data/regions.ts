@@ -18,10 +18,12 @@ export const regions: readonly RegionDef[] = [
     description: 'Hutan dekat desa, tempat mencari bahan. Monster jarang.',
     fromVillage: true,
     length: 10,
-    // Babak hanya suasana; isi deknya sama sepanjang hari.
+    // Babak hanya suasana; isi deknya sama sepanjang hari. Baris 1-5 siang, 6-8 senja
+    // (misi Nenek), 9-10 malam *(awal, usulan)*.
     acts: [
       { id: 'siang', name: 'Siang', fromRow: 0, mood: 'siang' },
-      { id: 'senja', name: 'Senja', fromRow: 7, mood: 'senja' },
+      { id: 'senja', name: 'Senja', fromRow: 5, mood: 'senja' },
+      { id: 'malam', name: 'Malam', fromRow: 8, mood: 'malam' },
     ],
     // Bobot dari tabel GDD tanpa buruan (#71) *(awal, usulan)*. Tanpa potion, jadi aturan
     // potion tiap 4 baris tidak berlaku di sini. Bahan langka baru muncul di baris belakang.

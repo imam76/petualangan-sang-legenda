@@ -22,7 +22,7 @@ Yang sudah berupa data sekarang:
 | Teks, pilihan, cabang, akibat | naskah `.ink` di `src/data/story/` | tidak ada |
 | Quest: wilayah, peluang muncul, baris, kartu pembuka dan penutup, urutan antar-quest | `src/data/quests.ts` | tidak ada |
 | Cerita wajib yang tidak boleh terlewat (level, flag, babak, item) | `beats` di `src/data/regions.ts` | tidak ada |
-| Suasana dan isi dek per babak (siang, senja) | `acts` dan `deck` di `regions.ts` | tidak ada |
+| Suasana dan isi dek per babak (siang, senja, malam) | `acts` dan `deck` di `regions.ts`; gambar latar per suasana di `REGION_SCENERY` (`src/render/theme.ts`) | tidak ada |
 | Benda cerita dan kapan kemampuannya terbangun | `keepsake` dan `activeWhen` di `src/data/items.ts` | tidak ada |
 | Akhir cerita | `endings` di `src/data/stories.ts`, dipanggil naskah lewat `tamat(id)` | tidak ada |
 
@@ -34,7 +34,7 @@ Kode baru hanya perlu kalau cerita butuh **kemampuan baru**, misalnya fungsi nas
 
 Prolog terjadi di dua wilayah yang dipilih dari desa. Hero dibawa terus dari run ke run (level, perk, barang, koin; #67), dan desa terbuka sejak awal (#68). Ceritanya menumpang di wilayah sebagai **quest** (#78): kartunya muncul dengan peluang, boleh dilewati tanpa akibat apa pun, dan quest yang selesai tidak muncul lagi. Wilayahnya sendiri tetap hutan biasa.
 
-**Hutan Luar** (10 baris, babak Siang dan Senja; dulu Hutan Awal, #69). Hutan dekat desa, tempat mencari bahan: kebanyakan kartu bahan (ranting, rumput, kayu, jamur; batu, tanaman obat, dan telur di baris belakang), sesekali temuan langka, dan tikus yang jarang sekali. Tanpa potion dan tanpa kartu penutup.
+**Hutan Luar** (10 baris, babak Siang, Senja, dan Malam; dulu Hutan Awal, #69). Hutan dekat desa, tempat mencari bahan: kebanyakan kartu bahan (ranting, rumput, kayu, jamur; batu, tanaman obat, dan telur di baris belakang), sesekali temuan langka, dan tikus yang jarang sekali. Tanpa potion dan tanpa kartu penutup.
 
 | Quest | Di papan | Naskah |
 | --- | --- | --- |

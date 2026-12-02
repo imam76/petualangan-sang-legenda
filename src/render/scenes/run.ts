@@ -7,6 +7,7 @@ import {
   type GameEvent,
   type GameState,
   isQuickWin,
+  passingAttacks,
   previewBattle,
   VISIBLE_ROWS,
 } from '../../core';
@@ -14,7 +15,13 @@ import { Animator, easeInOutCubic } from '../animator';
 import { texture } from '../assets';
 import { BattlePreviewPanel } from '../board/battle-preview';
 import { CardView } from '../board/card-view';
-import { describeStep, describeStoryEffects, type FeedbackTone } from '../board/describe';
+import {
+  describePassing,
+  describeStep,
+  describeStoryEffects,
+  type FeedbackTone,
+  type PassingSummary,
+} from '../board/describe';
 import { EventPanel } from '../board/event-panel';
 import { HeroCardView } from '../board/hero-card';
 import { HeroDrag } from '../board/hero-drag';
@@ -97,27 +104,51 @@ export function createRunScene(context: SceneContext): Scene {
   });
 
   // Suasana babak: latar papan dan selubung tipis di atas kartu berganti saat babak berganti.
-  // Gambar latar wilayah (kalau ada) menutupi warna latar; selubungnya tetap di atas.
+  // Gambar latar wilayah (kalau ada) menutupi warna latar. Gambar yang dilukis untuk
+  // suasananya (senja, malam) tidak diberi selubung; gambar pengganti tetap diberi.
   const backdrop = new Container();
   const backdropFill = new Graphics();
-  backdrop.addChild(backdropFill);
-  const sceneryAlias = REGION_SCENERY[region.id];
-  if (sceneryAlias) {
-    const scenery = new Sprite(texture(sceneryAlias));
-    scenery.setSize(DESIGN_WIDTH, DESIGN_HEIGHT);
-    backdrop.addChild(scenery);
-  }
+  const scenery = REGION_SCENERY[region.id];
+  /** Gambar latar yang tampil, dan gambar berikutnya yang memudar masuk di atasnya. */
+  const sceneryBack = new Sprite();
+  const sceneryFront = new Sprite();
+  backdrop.addChild(backdropFill, sceneryBack, sceneryFront);
   const veil = new Graphics();
   let mood: string | null = null;
-  const applyMood = (state: GameState) => {
+  const showScenery = (alias: string, fade: boolean) => {
+    const next = texture(alias);
+    if (next === sceneryBack.texture) return;
+    if (!fade) {
+      sceneryBack.texture = next;
+      sceneryBack.setSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+      return;
+    }
+    sceneryFront.texture = next;
+    sceneryFront.setSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+    sceneryFront.alpha = 0;
+    void animator
+      .run(900, (progress) => {
+        sceneryFront.alpha = progress;
+      })
+      .then(() => {
+        if (destroyed) return;
+        sceneryBack.texture = next;
+        sceneryBack.setSize(DESIGN_WIDTH, DESIGN_HEIGHT);
+        sceneryFront.alpha = 0;
+      });
+  };
+  const applyMood = (state: GameState, fade = true) => {
     const wanted = actAt(region, state.depth)?.mood ?? MOOD_FALLBACK;
     if (wanted === mood) return;
     mood = wanted;
     const colors = MOOD_COLORS[wanted] ?? MOOD_COLORS[MOOD_FALLBACK];
     if (!colors) return;
     backdropFill.clear().rect(0, 0, DESIGN_WIDTH, DESIGN_HEIGHT).fill(colors.backdrop);
+    const painted = scenery?.[wanted];
+    const alias = painted ?? scenery?.[MOOD_FALLBACK];
+    if (alias) showScenery(alias, fade);
     veil.clear();
-    if (colors.veilAlpha > 0) {
+    if (!painted && colors.veilAlpha > 0) {
       veil.rect(0, 0, DESIGN_WIDTH, DESIGN_HEIGHT).fill({
         color: colors.veil,
         alpha: colors.veilAlpha,
@@ -273,6 +304,15 @@ export function createRunScene(context: SceneContext): Scene {
         if (!card) return;
         if (rowIndex > 0) card.setMode('upcoming');
         else card.setMode(reachable.has(column) ? 'selectable' : 'blocked');
+        // Kartu yang membuat hero diserang monster yang dilewati diberi tanda besar serangannya.
+        card.setPassingDamage(
+          rowIndex === 0 && reachable.has(column)
+            ? passingAttacks(session.state, content, column).reduce(
+                (sum, attack) => sum + attack.damage,
+                0,
+              )
+            : 0,
+        );
         // Kartu di baris terdepan yang akan dilewati cepat diberi tanda.
         card.setQuickWin(
           rowIndex === 0 && session.state.phase === 'exploring'
@@ -485,6 +525,39 @@ export function createRunScene(context: SceneContext): Scene {
     }
   };
 
+  /** Monster yang dilewati menerjang ke arah hero, lalu HP hero berkurang. */
+  const playPassing = async (
+    state: GameState,
+    passing: PassingSummary,
+    front: readonly (CardView | null)[],
+  ) => {
+    const attackers = passing.columns.flatMap((column) => front[column] ?? []);
+    await Promise.all(
+      attackers.map((card) => {
+        const { x, y } = card.view;
+        const reach = { x: (hero.x - x) * 0.18, y: (HERO_Y - y) * 0.22 };
+        return animator.run(260, (progress) => {
+          const push = Math.sin(progress * Math.PI);
+          card.view.position.set(x + reach.x * push, y + reach.y * push);
+        });
+      }),
+    );
+    if (destroyed) return;
+    hud.sync(state);
+    heroCard.sync(state.hero);
+    hud.setLog(passing.log, passing.hpLost > 0 ? 'bad' : 'neutral');
+    hud.bump('hp', animator);
+    if (passing.absorbed > 0) hud.bump('shield', animator);
+    heroCard.bump(animator);
+    showPopup(
+      passing.hpLost > 0 ? `-${passing.hpLost} HP` : 'Tertahan',
+      passing.hpLost > 0 ? 'bad' : 'neutral',
+      hero.x,
+      HERO_Y - 120,
+    );
+    await animator.wait(320);
+  };
+
   /** Animasikan satu langkah mengikuti event dari core, lalu samakan tampilan dengan state. */
   const playStep = async (state: GameState, events: readonly GameEvent[]) => {
     animating = true;
@@ -511,6 +584,15 @@ export function createRunScene(context: SceneContext): Scene {
       if (destroyed) return;
     }
 
+    // Monster yang dilewati menyerang lebih dulu, sebelum kartunya selesai.
+    const passing = describePassing(events, content);
+    if (passing) {
+      await playPassing(state, passing, front);
+      if (destroyed) return;
+    }
+    /** Catatan HUD yang didahului serangan saat lewat, kalau ada. */
+    const withPassing = (log: string) => (passing ? `${passing.log} ${log}` : log);
+
     // Kartu monster membuka battle; papan menunggu sampai battle selesai.
     if (events.some((event) => event.type === 'battleStarted')) {
       await animator.wait(180);
@@ -522,7 +604,7 @@ export function createRunScene(context: SceneContext): Scene {
     if (events.some((event) => event.type === 'shopOpened')) {
       hud.sync(state);
       heroCard.sync(state.hero);
-      hud.setLog('Pedagang membuka dagangannya.', 'neutral');
+      hud.setLog(withPassing('Pedagang membuka dagangannya.'), passing ? 'bad' : 'neutral');
       animating = false;
       refreshModes();
       syncPanels(state);
@@ -539,7 +621,7 @@ export function createRunScene(context: SceneContext): Scene {
         if (!destroyed) context.goTo('result');
         return;
       }
-      hud.setLog('Sebuah cerita terbuka.', 'neutral');
+      hud.setLog(withPassing('Sebuah cerita terbuka.'), passing ? 'bad' : 'neutral');
       animating = false;
       refreshModes();
       syncPanels(state);
@@ -553,8 +635,8 @@ export function createRunScene(context: SceneContext): Scene {
     applyMood(state);
     const feedback = describeStep(events, content);
     if (feedback) {
-      hud.setLog(feedback.log, feedback.tone);
-      if (pickedCard)
+      hud.setLog(feedback.log, feedback.logTone ?? feedback.tone);
+      if (pickedCard && feedback.popup)
         showPopup(feedback.popup, feedback.tone, pickedCard.view.x, pickedCard.view.y - 60);
     }
     for (const event of events) {
@@ -696,7 +778,7 @@ export function createRunScene(context: SceneContext): Scene {
 
   rebuild(session.state);
   hud.sync(session.state);
-  applyMood(session.state);
+  applyMood(session.state, false);
   refreshModes();
   // Hasil battle yang baru selesai tampil sebagai catatan pertama di HUD.
   const note = context.takeNote();

@@ -108,6 +108,15 @@ export type DicePurpose = 'attack' | 'skill' | 'effect' | 'skillCheck';
 export type GameEvent =
   | { readonly type: 'cardPicked'; readonly column: number; readonly cardId: string }
   | {
+      /**
+       * Monster di baris terdepan yang dilewati hero menyerang sekali saat hero
+       * melangkah; damage-nya menyusul sebagai `heroDamaged`.
+       */
+      readonly type: 'passingAttack';
+      readonly column: number;
+      readonly monsterId: string;
+    }
+  | {
       readonly type: 'heroDamaged';
       /** Damage sebelum diserap Perisai, setelah dipengaruhi status. */
       readonly amount: number;

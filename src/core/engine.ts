@@ -2,6 +2,7 @@ import type { Action, ActionError, ActionResult, GameEvent } from './actions';
 import {
   checkBattleAction,
   isQuickWin,
+  passingAttacks,
   performBattleAction,
   resolveQuickWin,
   startBattle,
@@ -10,6 +11,7 @@ import { placeStoryRow } from './beats';
 import {
   addCoins,
   addMaterial,
+  dealDamage,
   gainShield,
   grantItem,
   HERO_REF,
@@ -367,6 +369,17 @@ function pickCard(
   events.push({ type: 'cardPicked', column, cardId });
   state.stats.cardsTaken += 1;
   noteQuestCard(state, content, cardId);
+
+  // Monster dalam jangkauan yang dilewati menyerang lebih dulu, saat hero melangkah.
+  for (const attack of passingAttacks(state, content, column)) {
+    events.push({ type: 'passingAttack', column: attack.column, monsterId: attack.monsterId });
+    dealDamage(state, content, HERO_REF, attack.damage, {}, events);
+    runTriggers(state, [{ type: 'damageTaken' }], content, events);
+    if (state.hero.hp === 0) {
+      endRun(state, 'lost', events);
+      return;
+    }
+  }
 
   // Kartunya selesai lebih dulu; aturan item dan status baru menyala sesudahnya.
   const occurrences = resolveCard(state, card, content, events);

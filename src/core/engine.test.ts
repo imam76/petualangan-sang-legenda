@@ -289,6 +289,64 @@ describe('kartu dasar (#8)', () => {
   });
 });
 
+describe('serangan saat lewat', () => {
+  const passing = (events: readonly GameEvent[]) =>
+    events.filter((event) => event.type === 'passingAttack');
+
+  test('monster di sebelah kartu yang dipilih menyerang sekali sebesar Serang-nya', () => {
+    const state = stateWith({
+      frontRow: ['m_serigala', 'koin', 'koin'],
+      hero: { hp: 20, shield: 1 },
+    });
+    const { state: next, events } = mustApply(state, pick(1));
+    expect(events.slice(0, 4)).toEqual([
+      { type: 'cardPicked', column: 1, cardId: 'koin' },
+      { type: 'passingAttack', column: 0, monsterId: 'serigala' },
+      { type: 'heroDamaged', amount: 4, absorbed: 1, hp: 17, shield: 0, tempShield: 0 },
+      { type: 'coinsGained', amount: 4, coins: 4 },
+    ]);
+    expect(next.depth).toBe(1);
+
+    // Monster yang tidak bersebelahan dengan kartu tujuan diam, walau terjangkau hero.
+    expect(passing(mustApply(state, pick(2)).events)).toEqual([]);
+    // Yang menentukan kartu tujuan, bukan kolom asal hero: dari tepi kiri, melangkah ke
+    // tengah tetap berarti berdiri di sebelah monster di tepi kanan.
+    const fromEdge = stateWith({
+      frontRow: ['koin', 'koin', 'm_serigala'],
+      hero: { column: 0 },
+    });
+    expect(passing(mustApply(fromEdge, pick(1)).events)).toEqual([
+      { type: 'passingAttack', column: 2, monsterId: 'serigala' },
+    ]);
+  });
+
+  test('memilih monster tidak memancing serangan: tetangganya menjadi bala bantuan', () => {
+    const together = mustApply(
+      stateWith({ frontRow: ['m_tikus', 'm_serigala', 'koin'], hero: { hp: 20 } }),
+      pick(0),
+    );
+    expect(passing(together.events)).toEqual([]);
+    expect(together.state.hero.hp).toBe(20);
+    expect(together.state.battle?.reinforcements).toEqual([{ slot: 1, monsterId: 'serigala' }]);
+  });
+
+  test('monster yang jauh di bawah level hero diam; serangan yang mematikan mengakhiri run', () => {
+    const weak = mustApply(
+      stateWith({ frontRow: ['m_tikus', 'koin', 'koin'], hero: { level: 4 } }),
+      pick(1),
+    );
+    expect(passing(weak.events)).toEqual([]);
+
+    const lethal = mustApply(
+      stateWith({ frontRow: ['m_serigala', 'ramuan', 'koin'], hero: { hp: 3 } }),
+      pick(1),
+    );
+    expect(lethal.state).toMatchObject({ phase: 'ended', outcome: 'lost' });
+    // Hero tumbang sebelum kartunya selesai: ramuan tidak sempat diminum.
+    expect(lethal.events.some((event) => event.type === 'heroHealed')).toBe(false);
+  });
+});
+
 describe('determinisme', () => {
   test('seed dan urutan action yang sama menghasilkan state akhir yang identik', () => {
     for (const seed of ['a', 'b', 'legenda', '12345']) {

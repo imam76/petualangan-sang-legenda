@@ -85,12 +85,12 @@ Empat tingkat, dipakai untuk item dan untuk seberapa jarang sebuah kartu muncul 
 
 ### Hutan Luar
 
-*Berlaku sejak #69, kecuali buruan (#71).* Wilayah untuk mencari bahan; monster sangat jarang. 10 baris, babak Siang dan Senja hanya sebagai suasana (isi deknya sama), tanpa kartu penutup.
+*Berlaku sejak #69, kecuali buruan (#71).* Wilayah untuk mencari bahan; monster sangat jarang. 10 baris, tanpa kartu penutup. Babak Siang (baris 1 sampai 5), Senja (6 sampai 8, tempat misi Nenek), dan Malam (9 dan 10) *(awal, usulan)* hanya suasana: isi deknya sama, yang berganti gambar latar papan.
 
 - **Bahan:** ranting, rumput, kayu, dan jamur paling sering (Biasa); lalu batu, tanaman obat, dan telur (Langka) *(awal, usulan)*. Kartu bahan memberi satu bahan sejumlah tertentu *(awal, usulan)*: Ranting ×1, Rumput ×2, Kayu ×3, Jamur ×1, Batu ×2, Tanaman Obat ×1, Sarang Telur (Telur ×2). Bahan langka baru muncul mulai baris 4 (batu), 6 (tanaman obat), dan 7 (sarang telur) *(awal, usulan)*.
 - **Temuan langka:** kartu yang memberi satu item acak dari daftar isinya di data *(awal, usulan)*, boleh di atas level hero. Item seperti itu menjadi pilihan pemain: dijual (begitu toko desa ada, #76) atau disimpan sampai levelnya cukup (#74).
 - **Buruan:** burung dan ikan (Biasa), rusa dan babi hutan (Sangat Langka). Belum dibuat (#71).
-- **Monster level 1** (Legendaris): Tikus Hutan, monster biasa, jadi tetap lewat battle.
+- **Monster level 1** (Legendaris): Tikus Hutan, monster biasa, jadi tetap lewat battle, dan menyerang kalau hero mengambil kartu di sebelahnya (lihat Serangan saat lewat).
 - **Tanpa potion**, jadi aturan potion tiap 4 baris tidak berlaku di sini (lihat Dek wilayah).
 
 **Menangkap buruan** memakai lemparan dadu, stat hero melawan stat dasar buruan, tanpa battle. Bentuknya skill check biasa: `1d20 +` stat efektif hero melawan DC = 10 + stat buruan *(awal)*. Rata-ratanya sama dengan kalau buruan ikut melempar dadu, tetapi peluangnya cukup ditulis sebagai satu angka, dan stat, DC, serta peluang itu terlihat sebelum kartu dipilih. Berhasil: hero mendapat bahan dan XP dari buruan itu. Gagal: buruan kabur dan kartunya habis tanpa hasil.
@@ -145,6 +145,17 @@ Bobot dek *(awal, usulan)*, untuk 10 baris atau sekitar 30 kartu per run. Yang b
 | Cerita  | Membuka kartu event; papan menunggu sampai cerita ditutup (lihat Cerita dan event).        |
 
 Kartu monster tidak langsung selesai: memilihnya membuka pratinjau, lalu battle (lihat Battle). Papan baru maju, dan baris terdepan baru dibuang, setelah hero menang; kartu lain di baris itu ikut hilang.
+
+### Serangan saat lewat
+
+Monster tidak bisa dilewati gratis. Jangkauan monster adalah kolomnya sendiri dan kolom sebelahnya, jadi hero yang mengambil kartu tepat di sebelah monster melangkah ke dalam jangkauannya.
+
+- Saat hero memilih kartu yang bukan monster, tiap monster di baris terdepan yang bersebelahan langsung dengan kartu itu menyerang sekali, sebesar angka Serang di kartunya. Monster yang lebih jauh diam, walau terjangkau dari kolom hero. Yang menentukan adalah kartu tujuan, bukan kolom asal hero: dari tepi kiri, mengambil kartu tengah tetap memancing monster di tepi kanan.
+- Memilih monster tidak memancing serangan lewat, karena monster di sebelahnya sudah ikut battle sebagai bala bantuan.
+- Serangannya terjadi saat hero melangkah, sebelum kartu yang dipilih diselesaikan. Perisai menyerap lebih dulu, Rentan pada hero ikut berlaku, dan trigger "saat kena damage" menyala.
+- Serangan yang menghabiskan HP mengakhiri run, dan kartu yang dipilih tidak sempat diselesaikan.
+- Monster yang akan dilewati cepat (biasa, 3 level atau lebih di bawah hero) tidak menyerang.
+- Sebelum memilih, kartu terjangkau yang akan memancing serangan ditandai pita merah "Diserang N" di tepi bawahnya.
 
 ### Dek wilayah
 
@@ -281,7 +292,7 @@ Semua trigger sudah dipicu kecuali "saat masuk wilayah", yang menunggu peta (#45
 
 ### Lewati cepat
 
-Monster biasa yang levelnya 3 atau lebih di bawah level hero *(awal)*, dan tidak membawa bala bantuan, dikalahkan seketika tanpa pratinjau dan battle: koin dan drop penuh, XP 50% *(awal)*, dan papan maju. Elite dan boss tidak pernah dilewati. Kartu yang akan dilewati ditandai pita hijau LEWATI di papan. Level monster ada di data (`MonsterDef.level`).
+Monster biasa yang levelnya 3 atau lebih di bawah level hero *(awal)*, dan tidak membawa bala bantuan, dikalahkan seketika tanpa pratinjau dan battle: koin dan drop penuh, XP 50% *(awal)*, dan papan maju. Monster biasa sejauh itu di bawah level hero juga tidak menyerang saat dilewati. Elite dan boss tidak pernah dilewati. Kartu yang akan dilewati ditandai pita hijau LEWATI di papan. Level monster ada di data (`MonsterDef.level`).
 
 ### Simpan dan lanjutkan
 
@@ -302,7 +313,7 @@ Cerita adalah data. Naskah ditulis dengan Ink di `src/data/story`, dan cara mena
 - **Akibat.** Naskah bisa memberi atau mengambil item dan koin, memulihkan atau mengurangi HP (menembus Perisai), memberi Perisai dan XP, dan memasang **flag cerita** (nama ke bilangan bulat, tersimpan di state run). HP 0 di tengah cerita mengakhiri run.
 - **Quest** (#78). Cerita yang menumpang di sebuah wilayah sampai selesai; wilayahnya sendiri tetap sama. Langkahnya berurutan: kartu pembuka, lalu kartu penutup kalau ada. Tiap run, kartu pembuka masuk dek dengan peluang (persen, ditulis di data), paling banyak sekali, di baris dan babak yang diizinkan, di kolom mana pun (belum tentu terjangkau, seperti kartu lain), dan tidak pernah menggantikan kartu potion. Melewatinya tidak memicu apa pun, dan peluangnya tetap ada di run berikutnya. Mengambilnya memulai quest: kartu penutupnya menunggu di belakang semua baris yang tersisa, sendirian di kolom tengah. Quest selesai saat kartu penutupnya diambil (tanpa penutup: saat kartu pembukanya diambil), dan tercatat di profil kalau hero pulang; kalah berarti quest itu belum selesai. Quest yang selesai tidak muncul lagi, dan quest boleh menunggu quest lain selesai lebih dulu. Kartu quest hanya boleh muncul lewat quest-nya, jadi hadiahnya (misalnya cincin Nenek) tidak bisa didapat dengan cara lain.
 - **Alur wilayah (beat).** Untuk cerita wajib: tiap wilayah boleh punya daftar kartu cerita beserta syarat munculnya (babak, level, flag, item). Begitu syaratnya terpenuhi saat papan maju, kartu itu menjadi baris terdepan, sendirian di kolom tengah, jadi tidak bisa dilewati. Tiap beat muncul sekali, dan baris cerita tidak dihitung sebagai baris wilayah. Prolog sekarang tidak memakainya.
-- **Babak.** Wilayah bisa dibagi menjadi babak menurut baris (siang, senja). Papannya sama; yang berubah suasana tampilan dan isi dek.
+- **Babak.** Wilayah bisa dibagi menjadi babak menurut baris (siang, senja, malam). Papannya sama; yang berubah suasana tampilan dan isi dek. Wilayah yang punya gambar latar per suasana memakai gambar itu; suasana tanpa gambar memakai gambar siang dengan selubung warna.
 - **Benda cerita** memakan slot jimat seperti jimat lain, jadi ada harganya. Pemberian cerita saat slot penuh dikunci dengan syarat tempat (`muat=`): pemain membuang sesuatu lewat Tas, atau menolak. Benda cerita boleh dibuang, dan cerita yang membutuhkannya ikut tertutup. Ia tidak dijual dan tidak terkutuk. Kemampuan sebuah item bisa **tertidur** sampai syaratnya terpenuhi, misalnya level 5.
 - **Akhir cerita.** Naskah bisa menutup run sebagai kemenangan dengan akhir tertentu, yang tampil di layar hasil.
 
@@ -325,6 +336,7 @@ Aturan dua pemain ditulis di sini saat #39 dikerjakan.
 | Ronde             | Giliran hero diikuti giliran semua musuh.                                         |
 | Niat              | Aksi musuh untuk giliran berikutnya, yang terlihat oleh pemain.                   |
 | Bala bantuan      | Monster tetangga yang menyusul masuk battle di ronde ke-2.                        |
+| Serangan saat lewat | Serangan sekali dari monster yang bersebelahan dengan kartu bukan monster yang diambil hero. |
 | Elite, boss       | Monster kuat; boss menutup wilayah. Keduanya tidak bisa dilewati cepat.           |
 | Skill check       | Lemparan `1d20 + stat` melawan DC untuk menentukan hasil sebuah pilihan.          |
 | DC                | Angka kesulitan yang harus disamai atau dilampaui skill check.                    |
@@ -377,3 +389,4 @@ Aturan dua pemain ditulis di sini saat #39 dikerjakan.
 - 1 Desember 2026: #69, Hutan Luar. Hutan Awal menjadi Hutan Luar (`hutan_luar`), wilayah untuk mencari bahan: tujuh bahan sebagai data baru (empat Biasa, tiga Langka *(awal, usulan)*), kartu bahan yang memberi satu bahan sejumlah tertentu, kartu Temuan Langka, dan dek dari tabel bobot GDD tanpa buruan (#71), dengan Tikus Hutan berbobot 1 dan bahan langka baru muncul di baris belakang. Babak Siang dan Senja tinggal suasana. Ditetapkan pemilik proyek, mengikuti usulan: aturan potion tiap 4 baris hanya berlaku untuk wilayah yang deknya memuat potion, karena dek Hutan Luar tanpa potion. Bahan dibawa hero selama run tanpa batas slot dan tampil di HUD; pulang memindahkannya ke gudang desa (dilihat lewat tombol Gudang), kalah membuangnya. Save run naik ke versi 5 (bahan hero; run di `hutan_awal` dipetakan ke `hutan_luar`), profil ke versi 3 (gudang). Simulasi bot (500 run, hero baru): Hutan Luar 100% selamat, 0 battle per run (bot selalu memilih bahan atau temuan di atas Tikus Hutan), 12,9 bahan per run, 2,4 item per run; kartu Nenek muncul di 51% run dan bot sampai ke rumah Nenek di 39% run (dari 40%). Hutan Dalam tidak berubah: 94% selamat, 6,5 battle per run. `tests/tempo.test.ts` menjaga Hutan Luar (battle di bawah 1 dan minimal 10 bahan per run) dan tetap menjaga misi Nenek.
 - 1 Desember 2026: ditetapkan pemilik proyek: item habis pakai boleh dipakai dari tas di luar battle. Ramuan dan Penawar Racun bisa; Gulungan Pelindung tetap hanya di battle karena Perisai sementaranya akan menjadi Perisai tetap di luar battle. Item yang tidak mengubah apa pun (ramuan saat HP penuh) ditolak. Bot simulasi tidak memakai aturan ini, jadi angka `tests/tempo.test.ts` tidak berubah. Panel tas ditata ulang mengikuti mockup pemilik proyek: kartu hero, slot perlengkapan dan tas cadangan, grid ikon per kelompok (habis pakai, jimat, bahan) dengan kapasitas per kelompok, dan panel detail untuk item yang dipilih.
 - 1 Desember 2026: ditetapkan pemilik proyek, mengikuti usulan: perlengkapan menjadi tujuh slot (tangan kanan, tangan kiri, helm, zirah, kaki, aksesori 1 dan 2), tas menjadi 8 slot dan hanya berisi perlengkapan yang tidak dipakai (sebelumnya disebut "tas cadangan"), jimat tetap 4. Tangan kiri khusus tameng; Kapak Perang menjadi senjata dua tangan yang mengunci tangan kiri. Ditambah tiga jenis item (tameng, helm, sepatu) masing-masing tiga item Biasa, Langka, dan Legendaris *(awal, usulan)*, trigger "saat Bertahan", dan kekebalan status dari item (`immuneTo`). Item Biasa dan Langka baru masuk Peti Kayu, Peti Besi, dan Temuan Langka; yang Legendaris hanya dijual. Save run naik ke versi 6 dan profil ke versi 4: aksesori lama pindah ke aksesori 1. Simulasi bot (500 run, Hutan Dalam): 94,6% selamat (dari 94%), 6,5 battle per run; `tests/tempo.test.ts` tetap lulus.
+- 2 Desember 2026: ditetapkan pemilik proyek: serangan saat lewat, dengan serangan penuh dulu, dan hanya dari monster terdekat. Tiap monster yang bersebelahan langsung dengan kartu bukan monster yang diambil hero menyerang sekali sebesar Serang-nya saat hero melangkah; monster yang akan dilewati cepat tidak menyerang, dan memilih monster tidak memancing serangan karena tetangganya menjadi bala bantuan. Versi pertama hari itu (semua monster dalam jangkauan kolom hero menyerang) dicabut karena monster di sisi seberang ikut menyerang padahal hero menjauh darinya; dengan versi itu Hutan Dalam hanya 69,4% selamat. Bot simulasi kini menimbang damage itu saat memilih kartu. Simulasi bot (500 run, hero baru): Hutan Dalam 82,4% selamat (dari 94,6%), 8,2 battle per run (dari 6,5), sekitar 3,4 serangan lewat per run yang menghabiskan rata-rata 14 HP; tidak ada bot yang tumbang tepat saat lewat. `tests/tempo.test.ts` gagal di batas 85% selamat Hutan Dalam, menunggu keputusan penyetelan. Hutan Luar 100% selamat, 0,21 battle per run (dari 0), 12,5 bahan per run. Hutan Luar juga mendapat babak Malam: Siang baris 1 sampai 5, Senja 6 sampai 8, Malam 9 dan 10 *(awal, usulan)*, masing-masing dengan gambar latar dari pemilik proyek; kartu Nenek tetap muncul di 51% run dan bot sampai ke rumah Nenek di 39% run.

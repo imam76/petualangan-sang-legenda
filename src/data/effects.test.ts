@@ -23,10 +23,9 @@ function startWith(frontRow: readonly string[], hero: Partial<GameState['hero']>
 
 describe('contoh efek pada konten game yang sebenarnya', () => {
   test('Dompet Bertuah: pulih 1 HP tiap mengambil kartu koin', () => {
-    const state = startWith(['koin_segenggam', 'potion_kecil', 'monster_tikus_gua'], {
-      hp: 10,
-      items: ['dompet_bertuah'],
-    });
+    const hero = { hp: 10, items: ['dompet_bertuah'] };
+    // Tanpa monster di jangkauan, supaya tidak ada serangan saat lewat.
+    const state = startWith(['koin_segenggam', 'potion_kecil', 'perisai_kayu'], hero);
 
     const coin = applyAction(state, { type: 'pickCard', column: 0 }, content);
     if (!coin.ok) throw new Error(coin.error.message);
@@ -38,7 +37,8 @@ describe('contoh efek pada konten game yang sebenarnya', () => {
     expect(potion.state.hero.hp).toBe(15);
 
     // Kartu monster membuka battle: tidak menyembuhkan dan, sebelum ada pukulan, tidak melukai.
-    const monster = applyAction(state, { type: 'pickCard', column: 2 }, content);
+    const withMonster = startWith(['koin_segenggam', 'potion_kecil', 'monster_tikus_gua'], hero);
+    const monster = applyAction(withMonster, { type: 'pickCard', column: 2 }, content);
     if (!monster.ok) throw new Error(monster.error.message);
     expect(monster.state.phase).toBe('battle');
     expect(monster.state.hero.hp).toBe(10);

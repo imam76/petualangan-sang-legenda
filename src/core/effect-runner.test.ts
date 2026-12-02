@@ -97,8 +97,9 @@ const coinAmounts = (events: readonly GameEvent[]) =>
 
 describe('contoh dari issue, hanya dengan data', () => {
   test('pulih 1 HP tiap mengambil kartu koin', () => {
+    // Tanpa monster di baris terdepan, supaya tidak ada serangan saat lewat.
     const state = stateWith({
-      frontRow: ['koin', 'ramuan', 'm_tikus'],
+      frontRow: ['koin', 'ramuan', 'perisai'],
       hero: { hp: 20, items: ['dompet'] },
     });
 

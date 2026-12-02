@@ -35,6 +35,8 @@ const manifest: AssetsManifest = {
       assets: [
         { alias: 'ui/lambang', src: publicUrl('assets/ui/lambang.svg') },
         { alias: 'latar/hutan-luar', src: publicUrl('assets/ui/hutan-luar.png') },
+        { alias: 'latar/hutan-luar-senja', src: publicUrl('assets/ui/hutan-luar-senja.png') },
+        { alias: 'latar/hutan-luar-malam', src: publicUrl('assets/ui/hutan-luar-malam.png') },
         { alias: 'hero/petualang-pemula', src: publicUrl('assets/ui/petualang-pemula.png') },
         { alias: 'ikon/koin', src: publicUrl('assets/ui/coin.png') },
         { alias: 'ikon/herba', src: cozy('icons/cozy_icon_herb_bundle__97x107.png') },

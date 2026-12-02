@@ -39,6 +39,27 @@ test('tiap bahan di data punya ikon, dan berkas ikonnya ada (#69)', () => {
 describe('describeStep', () => {
   const picked = (cardId: string): GameEvent => ({ type: 'cardPicked', column: 1, cardId });
 
+  test('serangan saat lewat mendahului akibat kartunya, dan angka kartunya tetap milik kartu itu', () => {
+    const passing: GameEvent[] = [
+      picked('koin'),
+      { type: 'passingAttack', column: 0, monsterId: 'serigala' },
+      { type: 'heroDamaged', amount: 4, absorbed: 1, hp: 27, shield: 0, tempShield: 0 },
+    ];
+    expect(
+      describeStep([...passing, { type: 'coinsGained', amount: 4, coins: 4 }], fixture),
+    ).toEqual({
+      log: 'Serigala menyerang saat kamu lewat: 4 damage (1 diserap Perisai). Koin: dapat 4 koin.',
+      popup: '+4 Koin',
+      tone: 'good',
+      logTone: 'bad',
+    });
+    expect(describeStep([...passing, { type: 'runEnded', outcome: 'lost' }], fixture)).toEqual({
+      log: 'Serigala menyerang saat kamu lewat: 4 damage (1 diserap Perisai). Hero tumbang.',
+      popup: '',
+      tone: 'bad',
+    });
+  });
+
   test('monster: damage ke HP', () => {
     expect(
       describeStep(

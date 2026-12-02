@@ -13,6 +13,7 @@ import {
   intentDamage,
   legalActions,
   parseDice,
+  passingAttacks,
   previewBattle,
   slotsOf,
   stockPrice,
@@ -35,6 +36,7 @@ export const THINK_SECONDS = { boardPick: 4, battleAction: 2.5 };
  */
 const ANIMATION_SECONDS: Partial<Record<GameEvent['type'], number>> = {
   diceRolled: 1.0,
+  passingAttack: 0.45,
   heroAttacked: 0.11,
   enemyDamaged: 0.3,
   heroDamaged: 0.3,
@@ -202,6 +204,21 @@ function chooseShopAction(state: GameState, content: ContentIndex): Action {
   return has('leaveShop') ?? (legal[0] as Action);
 }
 
+/**
+ * Nilai kartu dikurangi serangan monster yang dilewati: damage-nya pasti, jadi
+ * ditimbang seperti bahaya battle, makin berat saat HP makin rendah.
+ */
+function scorePick(state: GameState, content: ContentIndex, column: number): number {
+  const passing = passingAttacks(state, content, column).reduce(
+    (sum, attack) => sum + attack.damage,
+    0,
+  );
+  const hpRatio = state.hero.hp / state.hero.maxHp;
+  // Serangan yang menumbangkan hero tidak pernah dipilih kalau ada jalan lain.
+  if (passing >= state.hero.hp + state.hero.shield) return Number.NEGATIVE_INFINITY;
+  return scoreCard(state, content, column) - passing * (1.45 - hpRatio);
+}
+
 function chooseBoardAction(state: GameState, content: ContentIndex): Action {
   const gear = chooseGearAction(state, content);
   if (gear) return gear;
@@ -209,7 +226,7 @@ function chooseBoardAction(state: GameState, content: ContentIndex): Action {
     action.type === 'pickCard' ? [action] : [],
   );
   const best = picks.reduce((a, b) =>
-    scoreCard(state, content, b.column) > scoreCard(state, content, a.column) ? b : a,
+    scorePick(state, content, b.column) > scorePick(state, content, a.column) ? b : a,
   );
   return best;
 }

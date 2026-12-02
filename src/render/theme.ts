@@ -42,11 +42,17 @@ export const MOOD_COLORS: Record<
 export const MOOD_FALLBACK = 'siang';
 
 /**
- * Gambar latar papan per wilayah (alias aset). Wilayah yang belum punya gambar
- * memakai warna suasana di atas saja; selubung suasana tetap berlaku di atas gambar.
+ * Gambar latar papan per wilayah dan suasana babak (alias aset). Gambar yang
+ * dilukis untuk suasananya sudah membawa warnanya sendiri, jadi tanpa selubung.
+ * Suasana yang belum punya gambar memakai gambar `MOOD_FALLBACK` beserta
+ * selubungnya; wilayah tanpa gambar memakai warna suasana saja.
  */
-export const REGION_SCENERY: Record<string, string> = {
-  hutan_luar: 'latar/hutan-luar',
+export const REGION_SCENERY: Record<string, Readonly<Record<string, string>>> = {
+  hutan_luar: {
+    siang: 'latar/hutan-luar',
+    senja: 'latar/hutan-luar-senja',
+    malam: 'latar/hutan-luar-malam',
+  },
 };
 
 /** Ikon di lambang wilayah pada HUD papan (alias aset). Wilayah lain memakai lambang game. */

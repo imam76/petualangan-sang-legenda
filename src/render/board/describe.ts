@@ -123,9 +123,50 @@ export type FeedbackTone = 'bad' | 'good' | 'neutral';
 export interface StepFeedback {
   /** Kalimat untuk catatan di HUD. */
   readonly log: string;
-  /** Angka singkat yang melayang dari kartu, misalnya `-4 HP`. */
+  /** Angka singkat yang melayang dari kartu, misalnya `-4 HP`. Kosong berarti tanpa angka. */
   readonly popup: string;
   readonly tone: FeedbackTone;
+  /** Warna catatan HUD kalau berbeda dari `tone`, misalnya kartu yang baik tetapi hero diserang saat lewat. */
+  readonly logTone?: FeedbackTone;
+}
+
+export interface PassingSummary {
+  /** Kolom kartu monster yang menyerang. */
+  readonly columns: readonly number[];
+  /** Kalimat untuk catatan HUD. */
+  readonly log: string;
+  /** HP yang benar-benar hilang, sesudah Perisai menyerap. */
+  readonly hpLost: number;
+  readonly absorbed: number;
+}
+
+/** Monster yang menyerang saat hero lewat dalam satu langkah, atau `null` kalau tidak ada. */
+export function describePassing(
+  events: readonly GameEvent[],
+  content: ContentIndex,
+): PassingSummary | null {
+  const columns: number[] = [];
+  const names: string[] = [];
+  let amount = 0;
+  let absorbed = 0;
+  events.forEach((event, index) => {
+    if (event.type !== 'passingAttack') return;
+    columns.push(event.column);
+    names.push(content.monster(event.monsterId).name);
+    const hit = events[index + 1];
+    if (hit?.type === 'heroDamaged') {
+      amount += hit.amount;
+      absorbed += hit.absorbed;
+    }
+  });
+  if (columns.length === 0) return null;
+  const shielded = absorbed > 0 ? ` (${absorbed} diserap Perisai)` : '';
+  return {
+    columns,
+    log: `${names.join(' dan ')} menyerang saat kamu lewat: ${amount} damage${shielded}.`,
+    hpLost: amount - absorbed,
+    absorbed,
+  };
 }
 
 /**
@@ -136,6 +177,24 @@ export function describeStep(
   events: readonly GameEvent[],
   content: ContentIndex,
 ): StepFeedback | null {
+  const passing = describePassing(events, content);
+  // Damage dari monster yang dilewati bukan akibat kartunya; kartunya diringkas tanpa itu.
+  const own = events.filter(
+    (event, index) =>
+      !(event.type === 'heroDamaged' && events[index - 1]?.type === 'passingAttack'),
+  );
+  const card = describeTaken(own, content);
+  if (!passing) return card;
+  const logTone: FeedbackTone = passing.hpLost > 0 ? 'bad' : (card?.tone ?? 'neutral');
+  if (!card) {
+    const lost = events.some((event) => event.type === 'runEnded' && event.outcome === 'lost');
+    return { log: `${passing.log}${lost ? ' Hero tumbang.' : ''}`, popup: '', tone: logTone };
+  }
+  return { ...card, log: `${passing.log} ${card.log}`, logTone };
+}
+
+/** Umpan balik dari kartu yang diambil saja. */
+function describeTaken(events: readonly GameEvent[], content: ContentIndex): StepFeedback | null {
   const picked = events.find((event) => event.type === 'cardPicked');
   if (picked?.type !== 'cardPicked') return null;
   const name = content.card(picked.cardId).name;

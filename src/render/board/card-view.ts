@@ -1,5 +1,6 @@
 import { Container, Graphics, Rectangle, type Text } from 'pixi.js';
 import type { CardDef, ContentIndex } from '../../core';
+import { destroyView } from '../destroy';
 import { CARD_COLORS, COLORS } from '../theme';
 import { createLabel } from '../ui';
 import { type CardLook, describeCard } from './describe';
@@ -79,6 +80,8 @@ export class CardView {
   readonly #kindText: string;
   readonly #bandColor: number;
   #quickWin = false;
+  #passingDamage = 0;
+  #passingTag: Container | null = null;
   readonly #border = new Graphics();
   #mode: CardMode = 'upcoming';
   #hint: DropHint = 'none';
@@ -160,6 +163,36 @@ export class CardView {
 
   get quickWin(): boolean {
     return this.#quickWin;
+  }
+
+  /**
+   * Tandai kartu yang, kalau dipilih, membuat hero diserang monster yang dilewati:
+   * pita merah di tepi bawah kartu dengan besar serangannya. 0 menghapus tanda.
+   */
+  setPassingDamage(amount: number): void {
+    if (amount === this.#passingDamage) return;
+    this.#passingDamage = amount;
+    if (this.#passingTag) destroyView(this.#passingTag);
+    this.#passingTag = null;
+    if (amount <= 0) return;
+    const tag = new Container();
+    tag.label = 'passing';
+    const label = createLabel(`Diserang ${amount}`, { size: 20, bold: true });
+    const width = label.width + 28;
+    const height = 32;
+    const pill = new Graphics()
+      .roundRect(-width / 2, -height / 2, width, height, height / 2)
+      .fill(COLORS.danger)
+      .stroke({ color: COLORS.letterbox, width: 3 });
+    tag.addChild(pill, label);
+    // Di bawah angka kartu, menggantung di tepi bawahnya, dan tetap di atas kartu hero.
+    tag.position.set(0, HALF_H + 8);
+    this.#body.addChild(tag);
+    this.#passingTag = tag;
+  }
+
+  get passingDamage(): number {
+    return this.#passingDamage;
   }
 
   #drawBand(color: number): void {

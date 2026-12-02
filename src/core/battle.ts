@@ -1,6 +1,7 @@
 import type { Action, ActionError, GameEvent } from './actions';
 import {
   applyStatusTo,
+  attackDamage,
   clearStatuses,
   dealDamage,
   enemyRef,
@@ -104,9 +105,60 @@ export function isQuickWin(
 ): boolean {
   const preview = previewBattle(state, content, column);
   if (!preview || preview.reinforcements.length > 0) return false;
-  const monster = content.monster(preview.main.monsterId);
+  return outclassed(state.hero, content, preview.main.monsterId);
+}
+
+/** Monster biasa yang levelnya cukup jauh di bawah hero: dilewati cepat, dan tidak menyerang saat dilewati. */
+function outclassed(
+  hero: Pick<GameState['hero'], 'level'>,
+  content: ContentIndex,
+  monsterId: string,
+): boolean {
+  const monster = content.monster(monsterId);
   if (monster.tier !== 'normal') return false;
-  return state.hero.level - monster.level >= content.db.progression.quickWinLevelGap;
+  return hero.level - monster.level >= content.db.progression.quickWinLevelGap;
+}
+
+/** Satu monster yang menyerang hero saat hero melangkah melewatinya. */
+export interface PassingAttack {
+  /** Kolom kartu monster di baris terdepan. */
+  readonly column: number;
+  readonly monsterId: string;
+  /** Damage sebelum diserap Perisai, sesudah dipengaruhi status hero. */
+  readonly damage: number;
+}
+
+/**
+ * Monster yang menyerang sekali kalau hero memilih kartu di `column`: monster di
+ * baris terdepan yang bersebelahan langsung dengan kartu itu, karena hero melangkah
+ * ke dalam jangkauannya, kecuali yang terlalu lemah untuk melawan (selisih level
+ * lewati cepat). Besarnya Serang monster itu. Papan memakai fungsi ini untuk
+ * peringatan sebelum memilih, dan `pickCard` untuk serangan yang sebenarnya, jadi
+ * keduanya selalu sama.
+ */
+export function passingAttacks(
+  state: Pick<GameState, 'board' | 'hero'>,
+  content: ContentIndex,
+  column: number,
+): PassingAttack[] {
+  const row = state.board.rows[0];
+  const chosen = row?.[column];
+  // Memilih monster: tetangganya ikut battle sebagai bala bantuan, bukan menyerang saat lewat.
+  if (!row || !chosen || content.card(chosen).kind === 'monster') return [];
+  const attacks: PassingAttack[] = [];
+  for (const at of [column - 1, column + 1]) {
+    const cardId = row[at];
+    if (!cardId) continue;
+    const card = content.card(cardId);
+    if (card.kind !== 'monster' || outclassed(state.hero, content, card.monsterId)) continue;
+    const { attack } = content.monster(card.monsterId);
+    attacks.push({
+      column: at,
+      monsterId: card.monsterId,
+      damage: attackDamage(content, [], state.hero.statuses, attack),
+    });
+  }
+  return attacks;
 }
 
 /**

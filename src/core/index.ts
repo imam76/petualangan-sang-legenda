@@ -6,7 +6,13 @@ export type {
   DicePurpose,
   GameEvent,
 } from './actions';
-export { type BattlePreview, isQuickWin, previewBattle } from './battle';
+export {
+  type BattlePreview,
+  isQuickWin,
+  type PassingAttack,
+  passingAttacks,
+  previewBattle,
+} from './battle';
 export { enemyRef, HERO_REF, performSkillCheck } from './combat';
 export {
   type Condition,
