@@ -4,8 +4,14 @@ import { join } from 'node:path';
 import type { GameEvent } from '../../core';
 import { fixture } from '../../core/test-fixtures';
 import { contentDb } from '../../data';
-import { MATERIAL_ICONS, OBJECT_ICON_DIR } from '../theme';
-import { describeCard, describeStep } from './describe';
+import {
+  MATERIAL_ICONS,
+  OBJECT_ICON_DIR,
+  REGION_SCENERY,
+  SPEAKER_ART,
+  STORY_SCENERY,
+} from '../theme';
+import { describeCard, describeDialogPages, describeStep } from './describe';
 
 const PUBLIC_DIR = join(import.meta.dir, '../../../public');
 
@@ -34,6 +40,20 @@ test('tiap bahan di data punya ikon, dan berkas ikonnya ada (#69)', () => {
     expect(file, material.id).toBeDefined();
     expect(existsSync(join(PUBLIC_DIR, OBJECT_ICON_DIR, `${file}.png`)), material.id).toBe(true);
   }
+});
+
+test('gambar latar dan tokoh di theme.ts ada berkasnya, dan cerita berlatarnya ada', () => {
+  const aliases = [
+    ...Object.values(REGION_SCENERY).flatMap((moods) => Object.values(moods)),
+    ...Object.values(SPEAKER_ART),
+    ...Object.values(STORY_SCENERY),
+  ];
+  // Alias aset milik proyek sama dengan path berkasnya (lihat `own()` di assets.ts).
+  for (const alias of aliases) {
+    expect(existsSync(join(PUBLIC_DIR, 'assets', `${alias}.png`)), alias).toBe(true);
+  }
+  const storyIds = contentDb.stories.map((story) => story.id);
+  for (const storyId of Object.keys(STORY_SCENERY)) expect(storyIds).toContain(storyId);
 });
 
 describe('describeStep', () => {
@@ -131,5 +151,38 @@ describe('describeStep', () => {
 
   test('langkah tanpa kartu tidak menghasilkan umpan balik', () => {
     expect(describeStep([{ type: 'heroMoved', column: 1 }], fixture)).toBeNull();
+  });
+});
+
+describe('describeDialogPages', () => {
+  const lines = [
+    { text: 'Seorang nenek berdiri di tepi jalan.', tags: [] },
+    { text: 'Nak, kamu lihat jalan ke desa?', tags: ['pembicara: Nenek'] },
+    { text: 'Kalian berjalan pulang.', tags: [] },
+    { text: 'Cincin memakan satu slot jimat.', tags: ['catatan'] },
+  ];
+
+  test('tiap baris jadi satu halaman, dan tokoh tetap berdiri selama narasi', () => {
+    const pages = describeDialogPages(lines, null, fixture);
+    expect(pages.map((page) => [page.tone, page.speaker, page.stage])).toEqual([
+      ['line', null, null],
+      ['line', 'Nenek', 'Nenek'],
+      ['line', null, 'Nenek'],
+      ['note', null, 'Nenek'],
+    ]);
+  });
+
+  test('sesudah pilihan hanya teks baru yang tampil, diapit hasil uji dan akibatnya', () => {
+    const events: GameEvent[] = [
+      { type: 'skillCheckResolved', stat: 'charisma', dc: 8, total: 9, success: true },
+      { type: 'eventText', text: lines[2]?.text ?? '', tags: [] },
+      { type: 'eventText', text: lines[3]?.text ?? '', tags: ['catatan'] },
+      { type: 'coinsGained', amount: 5, coins: 12 },
+    ];
+    const pages = describeDialogPages(lines, events, fixture);
+    expect(pages.map((page) => page.tone)).toEqual(['success', 'line', 'note', 'gain']);
+    // Nenek berbicara di langkah sebelumnya, jadi ia masih berdiri di adegan.
+    expect(pages.every((page) => page.stage === 'Nenek')).toBe(true);
+    expect(pages[3]?.text).toBe('+5 koin');
   });
 });

@@ -49,10 +49,29 @@ export const MOOD_FALLBACK = 'siang';
  */
 export const REGION_SCENERY: Record<string, Readonly<Record<string, string>>> = {
   hutan_luar: {
-    siang: 'latar/hutan-luar',
+    siang: 'latar/hutan-luar-siang',
     senja: 'latar/hutan-luar-senja',
     malam: 'latar/hutan-luar-malam',
   },
+};
+
+/**
+ * Gambar tokoh di adegan percakapan (alias aset), menurut nama pembicara di
+ * naskah (`# pembicara: Nenek`). Pembicara yang tidak tercantum hanya tampil
+ * namanya. Gambarnya badan penuh berdiri dengan latar transparan
+ * (`scripts/hapus-latar.ts`).
+ */
+export const SPEAKER_ART: Record<string, string> = {
+  Nenek: 'tokoh/nenek-gia',
+};
+
+/**
+ * Latar adegan percakapan per cerita (alias aset), menurut id cerita (nama
+ * berkas `.ink`). Cerita yang tidak tercantum memakai latar papan: wilayah dan
+ * babak tempat kartunya muncul.
+ */
+export const STORY_SCENERY: Record<string, string> = {
+  rumah_nenek: 'latar/rumah-nenek-gia-malam',
 };
 
 /** Ikon di lambang wilayah pada HUD papan (alias aset). Wilayah lain memakai lambang game. */

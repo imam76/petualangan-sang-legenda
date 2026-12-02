@@ -23,6 +23,7 @@ Yang sudah berupa data sekarang:
 | Quest: wilayah, peluang muncul, baris, kartu pembuka dan penutup, urutan antar-quest | `src/data/quests.ts` | tidak ada |
 | Cerita wajib yang tidak boleh terlewat (level, flag, babak, item) | `beats` di `src/data/regions.ts` | tidak ada |
 | Suasana dan isi dek per babak (siang, senja, malam) | `acts` dan `deck` di `regions.ts`; gambar latar per suasana di `REGION_SCENERY` (`src/render/theme.ts`) | tidak ada |
+| Adegan percakapan: latar dan tokoh | latar = `STORY_SCENERY` per cerita (`src/render/theme.ts`), atau gambar wilayah dan babak tempat kartunya muncul kalau cerita tidak punya latar sendiri; tokoh = tag `# pembicara:` di naskah, gambarnya di `SPEAKER_ART` | tidak ada |
 | Benda cerita dan kapan kemampuannya terbangun | `keepsake` dan `activeWhen` di `src/data/items.ts` | tidak ada |
 | Akhir cerita | `endings` di `src/data/stories.ts`, dipanggil naskah lewat `tamat(id)` | tidak ada |
 
@@ -52,6 +53,8 @@ Ceritanya lurus. Pilihan dialog hanya mengubah cara (dan untung-rugi kecil); yan
 
 **Mimpi Besar** adalah tujuan jangka panjang game: hero ingin menjadi legenda, dan tujuan itu tercapai lewat grinding dan quest-quest penting. Konsep lengkapnya sengaja dipangkas dulu untuk menekan biaya awal; yang ada sekarang hanya kartu pembukanya.
 
+Gambar tokoh dibuat badan penuh berdiri di atas latar satu warna polos dan disimpan di `aset-mentah/tokoh/`, lalu latarnya dibuang dengan `bun scripts/hapus-latar.ts aset-mentah/tokoh/<nama>.png` (hasilnya di `public/assets/tokoh/`). Aturan nama berkas ada di `lisensi-aset.md`.
+
 Aset yang dibutuhkan: 1 latar desa, 2 latar hutan (dekat desa dan Hutan Dalam), 1 variasi pencahayaan senja, hero, Nenek, dan 3 monster (Tikus Hutan, Serigala Hutan, Beruang Buas sebagai elite). Boss Penjaga Gerbang tidak dipakai prolog; datanya disimpan untuk bab berikutnya. Naskah `hutan_dalam`, `cincin_terjaga`, dan `pulang` beserta kartu dan akhir ceritanya tidak dipakai lagi; menunggu keputusan pemilik proyek sebelum dihapus.
 
 ## Cara menambah cabang cerita
@@ -72,9 +75,9 @@ Di dalam naskah:
   - `# syarat: akal>=3` membuat pilihan terkunci (tetap terlihat, dengan alasannya) kalau syarat tidak terpenuhi. Bentuk lain: `level>=5`, `koin>=10`, `item=id`, `muat=id` (masih ada slot untuk item itu), `kelas=id`, `latar=id`, `flag:nama`, `!flag:nama`; beberapa syarat dipisah koma.
   - `# uji: karisma mudah` melempar skill check saat pilihan diambil; naskah membaca hasilnya dengan `lolos()`. Gagal tidak boleh menjadi jalan buntu.
   - `# lawan: id_monster` memulai battle dulu; naskah lanjut kalau hero menang.
-- **Tag pada baris**: `# pembicara: Nenek` untuk dialog, `# catatan` untuk keterangan bagi pemain.
+- **Tag pada baris**: `# pembicara: Nenek` untuk dialog, `# catatan` untuk keterangan bagi pemain. Pembicara yang punya gambar di `SPEAKER_ART` berdiri di tengah adegan sejak kalimat pertamanya dan tetap di sana selama narasi, sampai pembicara lain mengambil alih. Pembicara tanpa gambar hanya tampil namanya.
 
-Pedoman menulis: orang kedua ("kamu"), kalimat pendek, satu layar sekitar 60 kata (pilihan tunggal bisa dipakai sebagai jeda halaman). Lihat `nenek_tersesat.ink` sebagai contoh yang memakai syarat item dan skill check.
+Pedoman menulis: orang kedua ("kamu"), kalimat pendek. Tiap baris naskah tampil sebagai satu halaman di kotak dialog, jadi jaga satu baris di bawah sekitar 35 kata (baris yang lebih panjang diperkecil hurufnya). Pilihan tunggal tetap bisa dipakai sebagai jeda sebelum bagian berikutnya. Lihat `nenek_tersesat.ink` sebagai contoh yang memakai syarat item dan skill check.
 
 ## Belum diputuskan
 

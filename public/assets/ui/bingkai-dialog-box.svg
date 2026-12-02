@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1897 488" width="1897" height="488">
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f7d58a"/>
+      <stop offset="0.5" stop-color="#e9b35f"/>
+      <stop offset="1" stop-color="#d9993f"/>
+    </linearGradient>
+    <linearGradient id="cream" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fdf3e4"/>
+      <stop offset="1" stop-color="#fbeedb"/>
+    </linearGradient>
+    <linearGradient id="brown" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#684135"/>
+      <stop offset="1" stop-color="#553327"/>
+    </linearGradient>
+    <path id="star" d="M0,-1 Q0.14,-0.14 1,0 Q0.14,0.14 0,1 Q-0.14,0.14 -1,0 Q-0.14,-0.14 0,-1 Z"/>
+    <filter id="shadow" x="-5%" y="-10%" width="110%" height="130%">
+      <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#5a3510" flood-opacity="0.25"/>
+    </filter>
+  </defs>
+
+  <!-- ===== BADAN DIALOG ===== -->
+  <g filter="url(#shadow)">
+    <path d="M130 85 L1770 85
+             C1825 85 1855 105 1862 150
+             C1866 185 1885 215 1893 255
+             C1896 270 1896 270 1893 285
+             C1885 325 1866 355 1862 390
+             C1855 440 1825 462 1770 462
+             L130 462
+             C75 462 45 440 40 390
+             C36 355 15 325 7 285
+             C4 270 4 270 7 255
+             C15 215 36 185 40 150
+             C45 105 75 85 130 85 Z"
+          fill="url(#gold)" stroke="#8a5528" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M135 101 L1765 101
+             C1815 101 1840 118 1846 160
+             C1849 192 1864 218 1872 255
+             C1875 270 1875 270 1872 285
+             C1864 322 1849 348 1846 380
+             C1840 432 1815 447 1765 447
+             L135 447
+             C85 447 60 432 55 380
+             C52 348 33 322 25 285
+             C22 270 22 270 25 255
+             C33 218 52 192 55 160
+             C60 118 85 101 135 101 Z"
+          fill="url(#cream)" stroke="#8a5528" stroke-width="3" stroke-linejoin="round"/>
+  </g>
+
+  <!-- watermark bintang halus (di dalam panel krem kanan) -->
+  <use href="#star" transform="translate(1620 270) scale(95 88)" fill="#ecd3ae" opacity="0.26"/>
+  <use href="#star" transform="translate(1620 270) scale(43 40)" fill="#f7e8d0" opacity="0.5"/>
+
+  <!-- garis dalam tipis emas -->
+  <path d="M140 114 L1760 114
+           C1805 114 1826 128 1831 165
+           C1834 195 1850 222 1857 255
+           C1859 270 1859 270 1857 285
+           C1850 318 1834 345 1831 375
+           C1826 420 1805 434 1760 434
+           L140 434
+           C95 434 74 420 69 375
+           C66 345 50 318 43 285
+           C41 270 41 270 43 255
+           C50 222 66 195 69 165
+           C74 128 95 114 140 114 Z"
+        fill="none" stroke="#efc275" stroke-width="3"/>
+
+  <!-- bintang emas kiri & kanan (sudah di dalam garis tipis) -->
+  <g transform="translate(84 270)">
+    <use href="#star" transform="scale(30 36)" fill="url(#gold)" stroke="#a8692a" stroke-width="0.07"/>
+    <use href="#star" transform="scale(13 15)" fill="#fff3c9"/>
+  </g>
+  <g transform="translate(1816 270)">
+    <use href="#star" transform="scale(30 36)" fill="url(#gold)" stroke="#a8692a" stroke-width="0.07"/>
+    <use href="#star" transform="scale(13 15)" fill="#fff3c9"/>
+  </g>
+
+  <!-- ornamen lengkung sudut -->
+  <path d="M1770 128 C1810 132 1824 150 1826 182" fill="none" stroke="#e5b36a" stroke-width="5" stroke-linecap="round"/>
+  <path d="M1770 420 C1810 416 1824 398 1826 366" fill="none" stroke="#e5b36a" stroke-width="5" stroke-linecap="round"/>
+  <path d="M100 420 C78 416 70 400 68 372" fill="none" stroke="#e5b36a" stroke-width="5" stroke-linecap="round"/>
+
+  <!-- ===== PLAKAT NAMA (kosong) ===== -->
+  <g filter="url(#shadow)">
+    <path d="M106 66 Q108 60 114 54 L160 14 Q168 8 180 8 L676 8 Q690 8 700 18 L744 60 Q750 68 744 76 L700 118 Q690 128 676 128 L180 128 Q168 128 160 122 L114 82 Q108 76 106 66 Z"
+          fill="url(#gold)" stroke="#8a5528" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M140 68 Q142 63 148 58 L178 28 Q184 22 194 22 L664 22 Q674 22 682 30 L708 60 Q713 68 708 76 L682 106 Q674 114 664 114 L194 114 Q184 114 178 108 L148 78 Q142 73 140 68 Z"
+          fill="url(#brown)" stroke="#7a4a22" stroke-width="3" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(206 69)">
+    <use href="#star" transform="scale(30 34)" fill="url(#gold)"/>
+    <use href="#star" transform="scale(12 14)" fill="#fff3c9"/>
+  </g>
+</svg>

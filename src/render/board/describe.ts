@@ -1,4 +1,10 @@
-import type { CardDef, ContentIndex, GameEvent } from '../../core';
+import {
+  type CardDef,
+  type ContentIndex,
+  type EventLine,
+  type GameEvent,
+  STAT_LABELS,
+} from '../../core';
 
 /** Ragam tampilan kartu. Elite dan boss dibedakan dari monster biasa. */
 export type CardLook =
@@ -280,8 +286,8 @@ function describeTaken(events: readonly GameEvent[], content: ContentIndex): Ste
 
 /**
  * Yang didapat dan hilang dari hero selama satu langkah cerita, sebagai potongan
- * pendek seperti `+4 Perisai` atau `Mendapat Cincin Nenek`. Dipakai panel event
- * supaya akibat sebuah pilihan langsung terlihat. Daftar kosong berarti tidak ada
+ * pendek seperti `+4 Perisai` atau `Mendapat Cincin Nenek`. Dipakai adegan
+ * percakapan supaya akibat sebuah pilihan langsung terlihat. Daftar kosong berarti tidak ada
  * yang berubah.
  */
 export function describeStoryEffects(
@@ -326,4 +332,93 @@ export function describeStoryEffects(
     }
   }
   return parts;
+}
+
+/** Jenis halaman di kotak dialog; menentukan warna tulisannya. */
+export type DialogTone = 'line' | 'note' | 'success' | 'danger' | 'gain';
+
+/** Satu halaman kotak dialog di adegan percakapan. */
+export interface DialogPage {
+  readonly text: string;
+  /** Nama pembicara (tag `pembicara`), atau `null` untuk narasi dan keterangan. */
+  readonly speaker: string | null;
+  readonly tone: DialogTone;
+  /**
+   * Tokoh yang berdiri di adegan saat halaman ini tampil: pembicara terakhir
+   * sejauh ini. Narasi tidak mengubahnya, jadi tokoh tetap berdiri di antara
+   * kalimatnya.
+   */
+  readonly stage: string | null;
+}
+
+/** Nilai tag `kunci: nilai` pada sebuah baris, atau `null`. */
+function tagValue(tags: readonly string[], key: string): string | null {
+  for (const tag of tags) {
+    const [name = '', ...rest] = tag.split(':');
+    if (name.trim() === key) return rest.join(':').trim();
+  }
+  return null;
+}
+
+/** Hasil skill check dari event sebuah langkah cerita, sebagai satu kalimat. */
+function describeSkillCheck(
+  events: readonly GameEvent[],
+): { text: string; success: boolean } | null {
+  const resolved = events.find((event) => event.type === 'skillCheckResolved');
+  if (resolved?.type !== 'skillCheckResolved') return null;
+  const roll = events.find(
+    (event) => event.type === 'diceRolled' && event.purpose === 'skillCheck',
+  );
+  const detail =
+    roll?.type === 'diceRolled'
+      ? `dadu ${roll.rolls.join(' + ')}${roll.modifier === 0 ? '' : ` + ${roll.modifier}`} = ${resolved.total}`
+      : `hasil ${resolved.total}`;
+  return {
+    text: `Uji ${STAT_LABELS[resolved.stat]}: ${detail}, lawan ${resolved.dc}. ${resolved.success ? 'Berhasil!' : 'Gagal.'}`,
+    success: resolved.success,
+  };
+}
+
+/**
+ * Halaman kotak dialog untuk satu langkah cerita. Tiap baris naskah menjadi satu
+ * halaman; baris bertag `catatan` menjadi keterangan. `events` adalah event dari
+ * action yang baru diterima: yang tampil hanya teks barunya, diawali hasil skill
+ * check dan diakhiri apa yang didapat atau hilang. Tanpa `events` (cerita dibuka
+ * lagi, misalnya dari save) seluruh teksnya diputar ulang dari awal.
+ */
+export function describeDialogPages(
+  lines: readonly EventLine[],
+  events: readonly GameEvent[] | null,
+  content: ContentIndex,
+): DialogPage[] {
+  const fresh = events ? events.filter((event) => event.type === 'eventText').length : lines.length;
+  const start = Math.max(0, lines.length - fresh);
+  let stage: string | null = null;
+  const speakerOf = (line: EventLine) => tagValue(line.tags, 'pembicara');
+  for (const line of lines.slice(0, start)) stage = speakerOf(line) ?? stage;
+
+  const pages: DialogPage[] = [];
+  const check = events ? describeSkillCheck(events) : null;
+  if (check) {
+    pages.push({
+      text: check.text,
+      speaker: null,
+      tone: check.success ? 'success' : 'danger',
+      stage,
+    });
+  }
+  for (const line of lines.slice(start)) {
+    if (line.tags.some((tag) => tag.trim() === 'catatan')) {
+      pages.push({ text: line.text, speaker: null, tone: 'note', stage });
+      continue;
+    }
+    const speaker = speakerOf(line);
+    stage = speaker ?? stage;
+    pages.push({ text: line.text, speaker, tone: 'line', stage });
+  }
+  const effects = events ? describeStoryEffects(events, content) : [];
+  if (effects.length > 0) {
+    pages.push({ text: effects.join('  ·  '), speaker: null, tone: 'gain', stage });
+  }
+  return pages;
 }

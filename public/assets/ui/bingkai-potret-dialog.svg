@@ -1,0 +1,170 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1536 1024" width="1536" height="1024">
+  <defs>
+    <!-- Gradasi bingkai utama -->
+    <linearGradient id="frame" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#fffaf0"/>
+      <stop offset="35%" stop-color="#fbeed0"/>
+      <stop offset="70%" stop-color="#f3dfb6"/>
+      <stop offset="100%" stop-color="#e3c68f"/>
+    </linearGradient>
+
+    <!-- Bayangan kecoklatan sisi kanan-bawah -->
+    <linearGradient id="frameShade" x1="0.2" y1="0.1" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#b88a4a" stop-opacity="0"/>
+      <stop offset="60%" stop-color="#b88a4a" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#a87a3a" stop-opacity="0.38"/>
+    </linearGradient>
+
+    <!-- Highlight tepi kiri-atas -->
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="1"/>
+      <stop offset="45%" stop-color="#ffffff" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Sayap belakang -->
+    <linearGradient id="wing" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#e9c98d"/>
+      <stop offset="50%" stop-color="#e2bd80"/>
+      <stop offset="100%" stop-color="#c9964f"/>
+    </linearGradient>
+    <linearGradient id="wingEdge" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.5"/>
+      <stop offset="45%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Area dalam -->
+    <radialGradient id="inner" cx="50%" cy="50%" r="58%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="70%" stop-color="#fffefb"/>
+      <stop offset="90%" stop-color="#fbf5ea"/>
+      <stop offset="100%" stop-color="#f1e5d0"/>
+    </radialGradient>
+
+    <!-- Ornamen belah ketupat -->
+    <linearGradient id="cap" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0%" stop-color="#fffaf0"/>
+      <stop offset="55%" stop-color="#f6e4bd"/>
+      <stop offset="100%" stop-color="#e2c48c"/>
+    </linearGradient>
+    <linearGradient id="cap2" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0%" stop-color="#fff6dc"/>
+      <stop offset="100%" stop-color="#efd7a2"/>
+    </linearGradient>
+
+    <!-- Bintang emas -->
+    <radialGradient id="gold" cx="42%" cy="38%" r="70%">
+      <stop offset="0%" stop-color="#fff2b0"/>
+      <stop offset="40%" stop-color="#ffd35c"/>
+      <stop offset="100%" stop-color="#e8962a"/>
+    </radialGradient>
+
+    <!-- Bayangan jatuh -->
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="9"/>
+      <feOffset dx="0" dy="10" result="b"/>
+      <feFlood flood-color="#6b4420" flood-opacity="0.38"/>
+      <feComposite in2="b" operator="in"/>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+
+    <filter id="wingShadow" x="-15%" y="-15%" width="130%" height="140%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="7"/>
+      <feOffset dx="0" dy="7" result="b"/>
+      <feFlood flood-color="#5a3a18" flood-opacity="0.3"/>
+      <feComposite in2="b" operator="in"/>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+
+    <!-- Bayangan dalam area putih -->
+    <filter id="innerShadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feFlood flood-color="#8a5a2b" flood-opacity="0.4" result="c"/>
+      <feComposite in="c" in2="SourceAlpha" operator="out" result="inv"/>
+      <feGaussianBlur in="inv" stdDeviation="13" result="blur"/>
+      <feOffset dx="0" dy="9" in="blur" result="off"/>
+      <feComposite in="off" in2="SourceAlpha" operator="in" result="s"/>
+      <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="s"/></feMerge>
+    </filter>
+
+    <!-- Cahaya bintang -->
+    <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="6" result="b"/>
+      <feFlood flood-color="#ffd36b" flood-opacity="0.7"/>
+      <feComposite in2="b" operator="in" result="g"/>
+      <feMerge><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+
+    <!-- Bentuk bingkai (simetris kiri-kanan dan atas-bawah, pusat 768,504) -->
+    <path id="outerP" d="M 768,100 C 900,110 1060,250 1170,380 C 1230,450 1245,480 1242,504
+           C 1245,528 1230,558 1170,628 C 1060,758 900,898 768,908
+           C 636,898 476,758 366,628 C 306,558 291,528 294,504
+           C 291,480 306,450 366,380 C 476,250 636,110 768,100 Z"/>
+    <path id="innerP" d="M 768,128 C 860,130 980,240 1070,345 C 1120,405 1140,450 1131,504
+           C 1140,558 1120,603 1070,663 C 980,768 860,878 768,880
+           C 676,878 556,768 466,663 C 416,603 396,558 405,504
+           C 396,450 416,405 466,345 C 556,240 676,130 768,128 Z"/>
+    <path id="ringP" fill-rule="evenodd" d="M 768,100 C 900,110 1060,250 1170,380 C 1230,450 1245,480 1242,504
+           C 1245,528 1230,558 1170,628 C 1060,758 900,898 768,908
+           C 636,898 476,758 366,628 C 306,558 291,528 294,504
+           C 291,480 306,450 366,380 C 476,250 636,110 768,100 Z
+           M 768,128 C 860,130 980,240 1070,345 C 1120,405 1140,450 1131,504
+           C 1140,558 1120,603 1070,663 C 980,768 860,878 768,880
+           C 676,878 556,768 466,663 C 416,603 396,558 405,504
+           C 396,450 416,405 466,345 C 556,240 676,130 768,128 Z"/>
+    <clipPath id="outerClip"><use href="#outerP"/></clipPath>
+
+    <!-- Sayap (sisi kiri, simetris atas-bawah) -->
+    <g id="wingG">
+      <path d="M 462,288 L 390,305 L 388,342 L 262,470 C 250,488 250,498 256,504
+               C 250,510 250,520 262,538 L 388,666 L 390,703 L 462,720
+               L 420,640 L 380,504 L 420,368 Z"
+            fill="url(#wing)" stroke="#8a5a2b" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M 462,288 L 390,305 L 388,342 L 262,470 C 250,488 250,498 256,504
+               C 250,510 250,520 262,538 L 388,666 L 390,703 L 462,720
+               L 420,640 L 380,504 L 420,368 Z" fill="url(#wingEdge)"/>
+      <path d="M 400,300 L 440,292 L 392,342 Z" fill="#c99a55" opacity="0.55"/>
+      <path d="M 400,708 L 440,716 L 392,666 Z" fill="#c99a55" opacity="0.55"/>
+    </g>
+
+    <!-- Ornamen: belah ketupat simetris + bintang di tengah -->
+    <g id="orn">
+      <path d="M 0,-66 L 66,0 L 0,66 L -66,0 Z" fill="url(#cap)" stroke="#8a5a2b" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M 0,-60 L 60,0" fill="none" stroke="#fff" stroke-opacity="0.8" stroke-width="3" stroke-linecap="round"/>
+      <path d="M 0,-60 L -60,0" fill="none" stroke="#fff" stroke-opacity="0.8" stroke-width="3" stroke-linecap="round"/>
+      <path d="M 0,-47 L 47,0 L 0,47 L -47,0 Z" fill="url(#cap2)" stroke="#8a5a2b" stroke-width="3" stroke-linejoin="round"/>
+      <g transform="scale(0.62)" filter="url(#glow)">
+        <path d="M0,-55 Q7,-7 55,0 Q7,7 0,55 Q-7,7 -55,0 Q-7,-7 0,-55 Z"
+              fill="url(#gold)" stroke="#8a5a2b" stroke-width="5" stroke-linejoin="round"/>
+        <path d="M0,0 L0,-55 Q7,-7 55,0 Z" fill="#fff" opacity="0.22"/>
+        <path d="M0,0 L55,0 Q7,7 0,55 Z" fill="#c9801f" opacity="0.38"/>
+        <path d="M0,0 L0,55 Q-7,7 -55,0 Z" fill="#c9801f" opacity="0.22"/>
+        <path d="M0,0 L-55,0 Q-7,-7 0,-55 Z" fill="#fff" opacity="0.35"/>
+      </g>
+    </g>
+  </defs>
+
+  <!-- ===== Sayap belakang ===== -->
+  <g filter="url(#wingShadow)"><use href="#wingG"/></g>
+  <g transform="translate(1536,0) scale(-1,1)" filter="url(#wingShadow)"><use href="#wingG"/></g>
+
+  <!-- ===== Bingkai utama ===== -->
+  <g filter="url(#shadow)">
+    <use href="#ringP" fill="url(#frame)" stroke="#8a5a2b" stroke-width="6" stroke-linejoin="round"/>
+  </g>
+  <use href="#ringP" fill="url(#frameShade)"/>
+
+  <!-- Highlight tepi kiri-atas -->
+  <g clip-path="url(#outerClip)">
+    <use href="#outerP" fill="none" stroke="url(#rim)" stroke-width="14"/>
+  </g>
+
+  <!-- ===== Area dalam ===== -->
+  <use href="#innerP" fill="url(#inner)" filter="url(#innerShadow)"/>
+  <use href="#innerP" fill="none" stroke="#8a5a2b" stroke-width="4" stroke-linejoin="round" opacity="0.9"/>
+
+  <!-- ===== Ornamen (atas, bawah, kiri, kanan) ===== -->
+  <use href="#orn" transform="translate(768,104)" filter="url(#shadow)"/>
+  <use href="#orn" transform="translate(768,904)" filter="url(#shadow)"/>
+  <use href="#orn" transform="translate(360,504)" filter="url(#shadow)"/>
+  <use href="#orn" transform="translate(1176,504)" filter="url(#shadow)"/>
+</svg>

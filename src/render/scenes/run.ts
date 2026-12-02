@@ -22,7 +22,7 @@ import {
   type FeedbackTone,
   type PassingSummary,
 } from '../board/describe';
-import { EventPanel } from '../board/event-panel';
+import { DialogPanel } from '../board/dialog-panel';
 import { HeroCardView } from '../board/hero-card';
 import { HeroDrag } from '../board/hero-drag';
 import { Hud } from '../board/hud';
@@ -171,7 +171,7 @@ export function createRunScene(context: SceneContext): Scene {
   let previewPanel: BattlePreviewPanel | null = null;
   let perkPanel: PerkPanel | null = null;
   let shopPanel: ShopPanel | null = null;
-  let eventPanel: EventPanel | null = null;
+  let eventPanel: DialogPanel | null = null;
   let inventoryPanel: InventoryPanel | null = null;
   const overlayOpen = () =>
     previewPanel !== null ||
@@ -359,11 +359,16 @@ export function createRunScene(context: SceneContext): Scene {
     inventoryPanel.destroy();
     inventoryPanel = null;
   };
+  /** Selama percakapan papan disembunyikan; yang tersisa hanya latar wilayah di belakang adegan. */
+  const showBoard = (shown: boolean) => {
+    for (const layer of [hud.view, cardLayer, hero, popupLayer]) layer.visible = shown;
+  };
   const closeEventPanel = () => {
     if (!eventPanel) return;
     panelLayer.removeChild(eventPanel.view);
     eventPanel.destroy();
     eventPanel = null;
+    showBoard(true);
   };
 
   const choosePerk = (perkId: string) => {
@@ -420,16 +425,16 @@ export function createRunScene(context: SceneContext): Scene {
       closeShopPanel();
     }
 
-    // Kartu event: panel cerita terbuka selama event berjalan (juga sepulang dari battle yang dimulainya).
+    // Kartu event: adegan percakapan terbuka selama event berjalan (juga sepulang dari battle yang dimulainya).
     if (state.phase === 'event' && state.event) {
       if (eventPanel === null) {
         closeInventory();
-        const card = content.card(state.board.rows[0]?.[state.event.column] ?? '');
-        eventPanel = new EventPanel(content, card.name, {
+        eventPanel = new DialogPanel(content, {
           dispatch: dispatchFromPanel,
           onBag: openInventory,
         });
         panelLayer.addChild(eventPanel.view);
+        showBoard(false);
         eventPanel.sync(state);
       }
     } else {

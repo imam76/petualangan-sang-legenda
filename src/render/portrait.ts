@@ -9,7 +9,7 @@ import { COLORS } from './theme';
  * Pilihan lapis (kulit, wajah, pakaian, rambut, hiasan) tetap disimpan di state;
  * gambar per lapis menggantikan ini di #52.
  */
-const HERO_ART = 'hero/petualang-pemula';
+const HERO_ART = 'tokoh/petualang-pemula';
 /** Bagian gambar yang masuk lingkaran potret (kepala dan bahu), dalam piksel gambar. */
 const ART_FOCUS = { x: 495, y: 490, radius: 340 };
 /**

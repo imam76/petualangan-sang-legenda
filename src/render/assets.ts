@@ -12,6 +12,15 @@ import {
 } from './theme';
 
 const publicUrl = (path: string) => `${import.meta.env.BASE_URL}${encodeURI(path)}`;
+/**
+ * Aset milik proyek: aliasnya sama dengan path berkasnya di `public/assets/`
+ * tanpa ekstensi, misalnya `latar/hutan-luar-siang` untuk
+ * `assets/latar/hutan-luar-siang.png`. Aturan namanya di docs/lisensi-aset.md.
+ */
+const own = (alias: string, extension = 'png') => ({
+  alias,
+  src: publicUrl(`assets/${alias}.${extension}`),
+});
 /** Gambar dari paket UI "Cozy Free" (ZSSGameLab); lihat docs/lisensi-aset.md. */
 const cozy = (path: string) => publicUrl(`assets/ui/Cozy Free/png/${path}`);
 const cozyButton = (name: string) => cozy(`ui_components/buttons/cozy_button_${name}.png`);
@@ -33,12 +42,27 @@ const manifest: AssetsManifest = {
       // Dimuat di layar loading, sebelum layar judul.
       name: 'inti',
       assets: [
-        { alias: 'ui/lambang', src: publicUrl('assets/ui/lambang.svg') },
-        { alias: 'latar/hutan-luar', src: publicUrl('assets/ui/hutan-luar.png') },
-        { alias: 'latar/hutan-luar-senja', src: publicUrl('assets/ui/hutan-luar-senja.png') },
-        { alias: 'latar/hutan-luar-malam', src: publicUrl('assets/ui/hutan-luar-malam.png') },
-        { alias: 'hero/petualang-pemula', src: publicUrl('assets/ui/petualang-pemula.png') },
-        { alias: 'ikon/koin', src: publicUrl('assets/ui/coin.png') },
+        own('ui/lambang', 'svg'),
+        own('ui/bingkai-potret-dialog', 'svg'),
+        own('ui/bingkai-dialog-box', 'svg'),
+        own('ui/bingkai-dialog-box-tanpa-plakat', 'svg'),
+        own('latar/hutan-luar-siang'),
+        own('latar/hutan-luar-senja'),
+        own('latar/hutan-luar-malam'),
+        own('latar/rumah-nenek-gia-malam'),
+        // Tokoh berlatar transparan, hasil scripts/hapus-latar.ts dari aset-mentah/tokoh/.
+        own('tokoh/petualang-pemula'),
+        own('tokoh/nenek-gia'),
+        own('ikon/koin'),
+        {
+          alias: 'ikon/obrolan',
+          src: premiumSprite('Icons system/a system brown/icon_system_chat_brown'),
+        },
+        {
+          alias: 'ikon/main',
+          src: premiumSprite('Icons system/b system beige/icon_system_play_beige'),
+        },
+        { alias: 'ikon/pedang', src: objectIcon('c/icon_sword_iron') },
         { alias: 'ikon/herba', src: cozy('icons/cozy_icon_herb_bundle__97x107.png') },
         ...Object.entries(MATERIAL_ICONS).map(([materialId, file]) => ({
           alias: materialIconAlias(materialId),
@@ -90,7 +114,7 @@ const manifest: AssetsManifest = {
     {
       // Dimuat lewat `loadAudio`, setelah interaksi pertama pemain.
       name: 'audio',
-      assets: [{ alias: 'sfx/klik', src: publicUrl('assets/audio/klik.wav') }],
+      assets: [own('audio/klik', 'wav')],
     },
   ],
 };
