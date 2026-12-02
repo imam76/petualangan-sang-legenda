@@ -1,13 +1,19 @@
-import { Container, Graphics, Rectangle, type Text } from 'pixi.js';
+import { Container, Graphics, Rectangle, Sprite, type Text } from 'pixi.js';
 import type { CardDef, ContentIndex } from '../../core';
+import { texture } from '../assets';
 import { destroyView } from '../destroy';
 import { CARD_COLORS, COLORS } from '../theme';
 import { createLabel } from '../ui';
-import { type CardLook, describeCard } from './describe';
+import { describeCard } from './describe';
 import { drawIcon, materialIcon } from './icons';
 
-export const CARD_WIDTH = 220;
-export const CARD_HEIGHT = 280;
+/**
+ * Ukuran kartu papan, sama di semua baris dan sama dengan kartu hero, supaya
+ * tiga baris papan dan kartu hero muat setinggi layar. Perbandingan sisinya
+ * mengikuti gambar bingkai kartu (400 x 561 piksel).
+ */
+export const CARD_WIDTH = 180;
+export const CARD_HEIGHT = 252;
 
 /**
  * - `selectable`: bisa dipilih sekarang; ditandai bingkai emas dan berdenyut.
@@ -25,38 +31,65 @@ export type CardMode = 'selectable' | 'blocked' | 'upcoming';
  */
 export type DropHint = 'none' | 'valid' | 'target' | 'rejected';
 
-const BAND_HEIGHT = 46;
-/** Warna pita kartu monster yang akan dilewati cepat. */
+/** Warna penanda kartu monster yang akan dilewati cepat. */
 const QUICK_WIN_BAND = 0x7fbf7a;
 const HALF_W = CARD_WIDTH / 2;
 const HALF_H = CARD_HEIGHT / 2;
+/** Jari-jari sudut bingkai kartu. */
+const CORNER = 7;
 
-/** Kartu monster bersudut terpotong; kartu lain bersudut bulat. Bentuk ikut membedakan jenis. */
-function traceOutline(g: Graphics, look: CardLook, inset: number): Graphics {
-  const w = HALF_W - inset;
-  const h = HALF_H - inset;
-  if (look === 'monster' || look === 'elite' || look === 'boss') {
-    const cut = 26 - inset / 2;
-    return g.poly([
-      -w + cut,
-      -h,
-      w - cut,
-      -h,
-      w,
-      -h + cut,
-      w,
-      h - cut,
-      w - cut,
-      h,
-      -w + cut,
-      h,
-      -w,
-      h - cut,
-      -w,
-      -h + cut,
-    ]);
-  }
-  return g.roundRect(-w, -h, w * 2, h * 2, 20 - inset / 2);
+/**
+ * Gambar bingkai kartu, dan warna perkamennya: untuk detail di dalam ikon
+ * gambaran kode (mata, tanda tambah) dan tepi tulisan di atas lanskap bingkai.
+ */
+interface CardFrame {
+  readonly alias: string;
+  readonly parchment: number;
+}
+
+/** Monster, elite, dan boss memakai bingkai merah; hero bingkai biru keperakan; kartu lain bingkai krem-biru. */
+export const CARD_FRAMES = {
+  monster: { alias: 'ui/bingkai-kartu-monster-v2', parchment: 0xfbe2cb },
+  hero: { alias: 'ui/bingkai-kartu-hero', parchment: 0xf1e6e4 },
+  card: { alias: 'ui/bingkai-kartu-v2', parchment: 0xfae5ce },
+} as const satisfies Record<string, CardFrame>;
+
+/**
+ * Letak bagian bingkai, sama di ketiga gambar bingkai (diukur dari gambarnya,
+ * 400 x 561): titik tengah tiap bagian dalam piksel desain dari tengah kartu.
+ * Bagian atas bingkai dibiarkan polos. Kalau gambarnya diganti dengan tata letak
+ * lain, ukur ulang.
+ */
+export const CARD_LAYOUT = {
+  /** Bidang gambar: titik tengah ikon dan sisi terpanjangnya. */
+  artY: -45,
+  artSize: 98,
+  /** Nilai kartu, di bawah ikon dalam bidang gambar, di atas lanskap bingkai. */
+  valueY: 25,
+  /** Pita kecil di bawah bidang gambar: jenis kartu. */
+  kindY: 56,
+  /** Bidang bawah yang lebar, di atas medali: nama kartu. */
+  nameY: 83,
+  /** Lebar tulisan paling lebar di kartu; yang lebih panjang dikecilkan. */
+  textWidth: 150,
+} as const;
+
+/** Warna tulisan di atas perkamen bingkai. */
+export const CARD_INK = 0x4a2e14;
+
+function traceOutline(g: Graphics, inset: number): Graphics {
+  return g.roundRect(
+    -HALF_W + inset,
+    -HALF_H + inset,
+    CARD_WIDTH - inset * 2,
+    CARD_HEIGHT - inset * 2,
+    CORNER - inset / 2,
+  );
+}
+
+/** Kecilkan teks secukupnya supaya tidak lebih lebar dari `maxWidth`. */
+export function fitWidth(label: Text, maxWidth: number): void {
+  if (label.width > maxWidth) label.scale.set(maxWidth / label.width);
 }
 
 /**
@@ -73,12 +106,12 @@ export class CardView {
   /** Dipanggil saat kartu ditekan dalam mode `blocked`. */
   onBlockedTap: (() => void) | null = null;
 
-  readonly #look: CardLook;
   readonly #body = new Container();
-  readonly #band = new Graphics();
+  /** Alas hijau di belakang tulisan jenis, hanya saat kartu ditandai LEWATI. */
+  readonly #kindPill = new Graphics();
   readonly #kind: Text;
   readonly #kindText: string;
-  readonly #bandColor: number;
+  readonly #kindColor: number;
   #quickWin = false;
   #passingDamage = 0;
   #passingTag: Container | null = null;
@@ -93,41 +126,56 @@ export class CardView {
     this.cardId = card.id;
     this.view.label = `card:${card.id}`;
     const text = describeCard(card, content);
-    this.#look = text.look;
     const colors = CARD_COLORS[text.look];
+    const monster = text.look === 'monster' || text.look === 'elite' || text.look === 'boss';
+    const look = monster ? CARD_FRAMES.monster : CARD_FRAMES.card;
+    const layout = CARD_LAYOUT;
 
-    const base = traceOutline(new Graphics(), text.look, 0).fill(colors.base);
-    const band = this.#band;
-    this.#bandColor = colors.band;
+    const frame = new Sprite(texture(look.alias));
+    frame.anchor.set(0.5);
+    frame.setSize(CARD_WIDTH, CARD_HEIGHT);
+
+    // Jenis kartu berwarna per jenis, jadi elite dan boss tetap terbedakan dari monster biasa.
     this.#kindText = text.kindLabel;
-    this.#drawBand(colors.band);
-    const bandMask = traceOutline(new Graphics(), text.look, 0).fill(0xffffff);
-    band.mask = bandMask;
-
-    const kind = createLabel(text.kindLabel, { size: 24, bold: true, letterSpacing: 3 });
-    kind.position.set(0, -HALF_H + BAND_HEIGHT / 2);
+    this.#kindColor = colors.band;
+    const kind = createLabel(text.kindLabel, {
+      size: 14,
+      bold: true,
+      letterSpacing: 1.5,
+      color: this.#kindColor,
+    });
+    kind.position.set(0, layout.kindY);
     this.#kind = kind;
 
     // Kartu bahan memakai gambar bahannya; kartu lain memakai ikon jenis kartu.
     let icon: Container;
     if (card.kind === 'material') {
-      icon = materialIcon(card.materialId, 150);
+      icon = materialIcon(card.materialId, layout.artSize);
     } else {
-      icon = drawIcon(text.look, colors.icon, colors.base);
-      icon.scale.set(0.95);
+      // Ditengahkan menurut bentuknya, supaya bintang elite dan mahkota boss tidak keluar dari bidang gambar.
+      icon = drawIcon(text.look, colors.band, look.parchment);
+      const bounds = icon.getLocalBounds();
+      icon.pivot.set(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+      icon.scale.set(layout.artSize / Math.max(bounds.width, bounds.height));
     }
-    icon.position.set(0, -22);
+    icon.position.set(0, layout.artY);
 
-    const name = createLabel(text.name, { size: 27, wrapWidth: CARD_WIDTH - 28 });
-    name.position.set(0, 66);
-
-    const value = createLabel(text.value, { size: 32, bold: true, color: colors.icon });
-    value.position.set(0, 112);
     // Nilai yang panjang (misalnya `+1 Tanaman Obat`) dikecilkan supaya tetap di dalam kartu.
-    const valueWidth = CARD_WIDTH - 24;
-    if (value.width > valueWidth) value.scale.set(valueWidth / value.width);
+    // Tepi sewarna perkamen menjaganya terbaca di atas lanskap bingkai atau gambar kartu.
+    const value = createLabel(text.value, {
+      size: 20,
+      bold: true,
+      color: colors.band,
+    });
+    value.style.stroke = { color: look.parchment, width: 5, join: 'round' };
+    fitWidth(value, layout.textWidth);
+    value.position.set(0, layout.valueY);
 
-    this.#body.addChild(base, bandMask, band, kind, icon, name, value, this.#border);
+    const name = createLabel(text.name, { size: 24, bold: true, color: CARD_INK });
+    fitWidth(name, layout.textWidth);
+    name.position.set(0, layout.nameY);
+
+    this.#body.addChild(frame, this.#kindPill, kind, icon, name, value, this.#border);
     this.view.addChild(this.#body);
 
     this.view.hitArea = new Rectangle(-HALF_W, -HALF_H, CARD_WIDTH, CARD_HEIGHT);
@@ -150,15 +198,20 @@ export class CardView {
   }
 
   /**
-   * Tandai kartu monster yang akan dilewati cepat (#21): pita jenis kartu menjadi
-   * hijau bertuliskan LEWATI, jadi pemain tahu dari papan tanpa perlu membuka pratinjau.
+   * Tandai kartu monster yang akan dilewati cepat (#21): tulisan jenis kartu menjadi
+   * LEWATI di atas alas hijau, jadi pemain tahu dari papan tanpa perlu membuka pratinjau.
    */
   setQuickWin(on: boolean): void {
     if (on === this.#quickWin) return;
     this.#quickWin = on;
-    this.#drawBand(on ? QUICK_WIN_BAND : this.#bandColor);
     this.#kind.text = on ? 'LEWATI' : this.#kindText;
-    this.#kind.style.fill = on ? COLORS.letterbox : COLORS.text;
+    this.#kind.style.fill = on ? COLORS.letterbox : this.#kindColor;
+    this.#kindPill.clear();
+    if (on) {
+      const width = this.#kind.width + 18;
+      const y = CARD_LAYOUT.kindY;
+      this.#kindPill.roundRect(-width / 2, y - 8, width, 16, 8).fill(QUICK_WIN_BAND);
+    }
   }
 
   get quickWin(): boolean {
@@ -185,18 +238,14 @@ export class CardView {
       .fill(COLORS.danger)
       .stroke({ color: COLORS.letterbox, width: 3 });
     tag.addChild(pill, label);
-    // Di bawah angka kartu, menggantung di tepi bawahnya, dan tetap di atas kartu hero.
-    tag.position.set(0, HALF_H + 8);
+    // Menempel di tepi bawah kartu, tanpa sampai ke kartu hero di bawahnya (yang digambar di atas kartu papan).
+    tag.position.set(0, HALF_H - 2);
     this.#body.addChild(tag);
     this.#passingTag = tag;
   }
 
   get passingDamage(): number {
     return this.#passingDamage;
-  }
-
-  #drawBand(color: number): void {
-    this.#band.clear().rect(-HALF_W, -HALF_H, CARD_WIDTH, BAND_HEIGHT).fill(color);
   }
 
   /** Apakah titik di koordinat global (layar desain) jatuh di atas kartu ini. */
@@ -230,36 +279,22 @@ export class CardView {
     // Kartu tak terjangkau digelapkan, bukan dibuat tembus pandang, supaya latar tidak menembus.
     this.#body.tint = mode === 'blocked' ? (rejected ? 0x9a9a9a : 0x5c5c5c) : 0xffffff;
 
+    // Tanpa penanda, bingkai gambar kartu sudah cukup.
     this.#border.clear();
     if (selectable) {
       const target = this.#hint === 'target';
       const valid = this.#hint === 'valid' || target;
-      traceOutline(this.#border, this.#look, valid ? -9 : -5).stroke({
+      traceOutline(this.#border, valid ? -9 : -5).stroke({
         color: COLORS.gold,
         width: valid ? 26 : 16,
         alpha: target ? 0.55 : valid ? 0.4 : 0.3,
       });
-      traceOutline(this.#border, this.#look, 0).stroke({
+      traceOutline(this.#border, 0).stroke({
         color: target ? COLORS.text : COLORS.gold,
         width: valid ? 10 : 7,
       });
     } else if (rejected) {
-      traceOutline(this.#border, this.#look, 0).stroke({ color: COLORS.danger, width: 9 });
-    } else {
-      const special = this.#look === 'elite' || this.#look === 'boss';
-      traceOutline(this.#border, this.#look, 0).stroke({
-        color: special ? CARD_COLORS[this.#look].icon : COLORS.textMuted,
-        width: 4,
-        alpha: special ? 0.9 : 0.6,
-      });
-    }
-    // Elite dan boss selalu punya bingkai dalam, supaya tetap terbaca saat ditandai emas.
-    if (this.#look === 'elite' || this.#look === 'boss') {
-      traceOutline(this.#border, this.#look, 9).stroke({
-        color: CARD_COLORS[this.#look].icon,
-        width: 2,
-        alpha: 0.8,
-      });
+      traceOutline(this.#border, 0).stroke({ color: COLORS.danger, width: 9 });
     }
   }
 

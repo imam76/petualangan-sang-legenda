@@ -1,30 +1,36 @@
 /**
- * Buang latar polos dari gambar tokoh, supaya tokoh bisa berdiri di atas latar
- * adegan. Pakai: `bun scripts/hapus-latar.ts aset-mentah/tokoh/<nama>.png...`
+ * Buang latar polos dari gambar tokoh atau bingkai, supaya bisa berdiri di atas
+ * latar adegan. Pakai: `bun scripts/hapus-latar.ts [--lebar=<px>] aset-mentah/<jenis>/<nama>.png...`
  *
- * Gambar mentah disimpan di `aset-mentah/tokoh/` (di luar `public/`, jadi tidak
- * ikut dimuat game). Hasilnya ditulis ke `public/assets/tokoh/` dengan nama yang
- * sama; berkas mentah tidak diubah. Butuh `ffmpeg` dan `ffprobe`.
+ * Gambar mentah disimpan di `aset-mentah/<jenis>/` (di luar `public/`, jadi tidak
+ * ikut dimuat game). Hasilnya ditulis ke `public/assets/<jenis>/` dengan nama yang
+ * sama; berkas mentah tidak diubah. `--lebar` memperkecil gambar lebih dulu ke
+ * lebar itu (tinggi mengikuti). Butuh `ffmpeg` dan `ffprobe`.
  *
  * Syarat gambar: latarnya SATU warna polos (tanpa gradasi atau tekstur), dan
  * warna itu tidak dipakai tokohnya. Bayangan di kaki (latar yang digelapkan)
  * diubah menjadi bayangan hitam tembus pandang, jadi tetap wajar di latar apa pun.
  */
 import { mkdirSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 
-const OUT_DIR = 'public/assets/tokoh';
 /** Jarak warna (RGB) dari latar: di bawah `HARD` transparan penuh, sampai `SOFT` tepi yang memudar. */
 const HARD = 28;
 const SOFT = 60;
 
-const files = Bun.argv.slice(2);
-if (files.length === 0) {
-  console.error('Pakai: bun scripts/hapus-latar.ts <gambar.png>...');
+const args = Bun.argv.slice(2);
+const widthArg = args.find((arg) => arg.startsWith('--lebar='));
+const targetWidth = widthArg ? Number(widthArg.slice('--lebar='.length)) : null;
+const files = args.filter((arg) => !arg.startsWith('--'));
+if (files.length === 0 || (targetWidth !== null && !(targetWidth > 0))) {
+  console.error('Pakai: bun scripts/hapus-latar.ts [--lebar=<px>] <gambar.png>...');
   process.exit(1);
 }
-mkdirSync(OUT_DIR, { recursive: true });
-for (const file of files) await removeBackground(file, join(OUT_DIR, basename(file)));
+for (const file of files) {
+  const outDir = join('public/assets', basename(dirname(file)));
+  mkdirSync(outDir, { recursive: true });
+  await removeBackground(file, join(outDir, basename(file)));
+}
 
 async function removeBackground(input: string, output: string): Promise<void> {
   const probe = Bun.spawnSync([
@@ -39,16 +45,19 @@ async function removeBackground(input: string, output: string): Promise<void> {
     'csv=p=0',
     input,
   ]);
-  const [w = 0, h = 0, format = ''] = new TextDecoder()
+  const [sourceW = 0, sourceH = 0, format = ''] = new TextDecoder()
     .decode(probe.stdout)
     .trim()
     .split(',')
     .map((part, index) => (index < 2 ? Number(part) : part)) as [number, number, string];
-  if (!w || !h) throw new Error(`${input}: bukan gambar yang bisa dibaca ffprobe`);
+  if (!sourceW || !sourceH) throw new Error(`${input}: bukan gambar yang bisa dibaca ffprobe`);
   if (/^(rgba|bgra|argb|abgr|ya|gbrap)/.test(format)) {
     console.log(`${input}: sudah transparan (${format}), dilewati`);
     return;
   }
+  // Diperkecil sebelum latarnya dibuang, supaya tepi yang memudar dihitung di ukuran akhirnya.
+  const w = targetWidth ?? sourceW;
+  const h = targetWidth ? Math.round((sourceH * targetWidth) / sourceW) : sourceH;
 
   const raw = Bun.spawnSync([
     'ffmpeg',
@@ -56,6 +65,7 @@ async function removeBackground(input: string, output: string): Promise<void> {
     'error',
     '-i',
     input,
+    ...(targetWidth ? ['-vf', `scale=${w}:${h}:flags=lanczos`] : []),
     '-f',
     'rawvideo',
     '-pix_fmt',
@@ -65,13 +75,22 @@ async function removeBackground(input: string, output: string): Promise<void> {
   const rgb = new Uint8Array(raw.buffer, raw.byteOffset, raw.byteLength);
   const size = w * h;
 
-  // Warna latar: median piksel di tepi gambar.
   const border: number[] = [];
   for (let x = 0; x < w; x++) border.push(x, (h - 1) * w + x);
   for (let y = 0; y < h; y++) border.push(y * w, y * w + w - 1);
-  const bg = [0, 1, 2].map(
-    (c) => border.map((i) => rgb[i * 3 + c] ?? 0).sort((a, b) => a - b)[border.length >> 1] ?? 0,
-  ) as [number, number, number];
+  const median = (pixels: readonly number[]) =>
+    [0, 1, 2].map(
+      (c) => pixels.map((i) => rgb[i * 3 + c] ?? 0).sort((a, b) => a - b)[pixels.length >> 1] ?? 0,
+    ) as [number, number, number];
+  // Warna latar: median piksel di tepi gambar. Gambar yang hampir memenuhi bidangnya (bingkai
+  // kartu) hanya menyisakan latar di sudut-sudutnya; kalau median tepi jauh dari warna sudut,
+  // warna sudut yang dipakai.
+  const edge = median(border);
+  const corner = median([0, w - 1, (h - 1) * w, h * w - 1]);
+  const bg =
+    Math.hypot(edge[0] - corner[0], edge[1] - corner[1], edge[2] - corner[2]) > HARD
+      ? corner
+      : edge;
 
   const channel = (i: number, c: number) => rgb[i * 3 + c] ?? 0;
   const distance = (i: number) =>

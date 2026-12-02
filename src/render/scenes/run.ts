@@ -14,7 +14,7 @@ import {
 import { Animator, easeInOutCubic } from '../animator';
 import { texture } from '../assets';
 import { BattlePreviewPanel } from '../board/battle-preview';
-import { CardView } from '../board/card-view';
+import { CARD_HEIGHT, CARD_WIDTH, CardView } from '../board/card-view';
 import {
   describePassing,
   describeStep,
@@ -23,7 +23,7 @@ import {
   type PassingSummary,
 } from '../board/describe';
 import { DialogPanel } from '../board/dialog-panel';
-import { HeroCardView } from '../board/hero-card';
+import { HERO_CARD_HEIGHT, HeroCardView } from '../board/hero-card';
 import { HeroDrag } from '../board/hero-drag';
 import { Hud } from '../board/hud';
 import { InventoryPanel } from '../board/inventory-panel';
@@ -36,24 +36,32 @@ import { COLORS, MOOD_COLORS, MOOD_FALLBACK, REGION_SCENERY } from '../theme';
 import { createLabel } from '../ui';
 import type { SceneContext } from './context';
 
+/** Jarak antarkartu, mendatar dan menurun: papan satu kisi yang seragam. */
+const CARD_GAP = 16;
+const ROW_STEP = CARD_HEIGHT + CARD_GAP;
 /**
- * Letak tiap baris papan. Indeks 0 baris terdepan; baris belakang digambar
- * lebih kecil. Kartu tetap pejal (tidak tembus pandang) supaya gambar latar tidak
- * terlihat menembus kartu. Baris terdepan berhenti di y 875 supaya kartu hero
- * muat di bawahnya.
+ * Titik tengah kartu hero saat diam. Kartu hero seukuran kartu papan, jadi ia
+ * dan tiga baris papan di atasnya mengisi layar dari atas sampai bawah.
+ */
+const HERO_Y = DESIGN_HEIGHT - 12 - HERO_CARD_HEIGHT / 2;
+/** Titik tengah baris terdepan, satu langkah kisi di atas kartu hero. */
+const FRONT_ROW_Y = HERO_Y - ROW_STEP;
+
+/**
+ * Letak tiap baris papan. Indeks 0 baris terdepan; semua baris seukuran. Kartu
+ * tetap pejal (tidak tembus pandang) supaya gambar latar tidak terlihat
+ * menembus kartu.
  */
 const ROW_SLOTS = [
-  { y: 735, scale: 1, alpha: 1 },
-  { y: 450, scale: 0.9, alpha: 1 },
-  { y: 185, scale: 0.8, alpha: 1 },
+  { y: FRONT_ROW_Y, scale: 1, alpha: 1 },
+  { y: FRONT_ROW_Y - ROW_STEP, scale: 1, alpha: 1 },
+  { y: FRONT_ROW_Y - 2 * ROW_STEP, scale: 1, alpha: 1 },
 ] as const;
-/** Letak baris baru sebelum masuk ke papan. */
-const ENTRY_SLOT = { y: 50, scale: 0.72, alpha: 0 } as const;
+/** Letak baris baru sebelum masuk ke papan: sedikit di atas baris terjauh, memudar masuk. */
+const ENTRY_SLOT = { y: ROW_SLOTS[2].y - 80, scale: 0.9, alpha: 0 } as const;
 
 const BOARD_CENTER_X = 1230;
-const COLUMN_SPACING = 264;
-/** Titik tengah kartu hero saat diam, tepat di bawah baris terdepan. */
-const HERO_Y = 982;
+const COLUMN_SPACING = CARD_WIDTH + CARD_GAP;
 
 const POPUP_COLORS: Record<FeedbackTone, number> = {
   bad: COLORS.danger,

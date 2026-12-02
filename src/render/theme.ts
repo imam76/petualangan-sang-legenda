@@ -146,15 +146,18 @@ export const RARITY_COLORS = {
 /** Warna untuk hal terkutuk. */
 export const CURSE_COLOR = 0xc77dff;
 
-/** Kartu hero bukan kartu papan, jadi warnanya terpisah: ungu dengan bingkai lavender. */
+/** Ungu hero: tulisan HERO di kartunya, dan tombol tutup Tas. */
 export const HERO_CARD_COLORS = {
-  base: 0x2c2342,
   band: 0x6b5a9a,
-  border: 0xc9b8f2,
 } as const;
 
 /** Nama keluarga huruf yang dimuat lewat `assets.ts`. */
 export const FONT_FAMILY = 'Alegreya';
+/**
+ * Huruf untuk tulisan informasi (keterangan, angka, label kecil): pasangan sans
+ * dari Alegreya, lebih mudah dibaca di ukuran kecil. Alegreya tetap untuk judul.
+ */
+export const TEXT_FONT_FAMILY = 'Alegreya Sans';
 
 /** Huruf cadangan untuk layar loading, sebelum huruf game selesai dimuat. */
 export const FALLBACK_FONT_FAMILY = 'Georgia, serif';

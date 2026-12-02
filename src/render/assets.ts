@@ -1,6 +1,8 @@
 import fontItalicUrl from '@fontsource/alegreya/files/alegreya-latin-400-italic.woff2?url';
 import fontRegularUrl from '@fontsource/alegreya/files/alegreya-latin-400-normal.woff2?url';
 import fontBoldUrl from '@fontsource/alegreya/files/alegreya-latin-700-normal.woff2?url';
+import sansRegularUrl from '@fontsource/alegreya-sans/files/alegreya-sans-latin-400-normal.woff2?url';
+import sansBoldUrl from '@fontsource/alegreya-sans/files/alegreya-sans-latin-700-normal.woff2?url';
 import type { Sound } from '@pixi/sound';
 import { Assets, type AssetsManifest, type Texture } from 'pixi.js';
 import {
@@ -9,6 +11,7 @@ import {
   MATERIAL_ICONS,
   OBJECT_ICON_DIR,
   PREMIUM_SPRITE_DIR,
+  TEXT_FONT_FAMILY,
 } from './theme';
 
 const publicUrl = (path: string) => `${import.meta.env.BASE_URL}${encodeURI(path)}`;
@@ -46,6 +49,10 @@ const manifest: AssetsManifest = {
         own('ui/bingkai-potret-dialog', 'svg'),
         own('ui/bingkai-dialog-box', 'svg'),
         own('ui/bingkai-dialog-box-tanpa-plakat', 'svg'),
+        // Bingkai kartu papan berlatar transparan, hasil scripts/hapus-latar.ts dari aset-mentah/ui/.
+        own('ui/bingkai-kartu-v2'),
+        own('ui/bingkai-kartu-monster-v2'),
+        own('ui/bingkai-kartu-hero'),
         own('latar/hutan-luar-siang'),
         own('latar/hutan-luar-senja'),
         own('latar/hutan-luar-malam'),
@@ -72,6 +79,12 @@ const manifest: AssetsManifest = {
           alias: itemIconAlias(itemId),
           src: premiumSprite(file),
         })),
+        { alias: 'slot/isi', src: premiumSprite('Inv slots/a normal/inventory_slot_normal_01') },
+        {
+          alias: 'slot/isi-sorot',
+          src: premiumSprite('Inv slots/b highlighted/inventory_slot_hover_01'),
+        },
+        { alias: 'slot/kosong', src: premiumSprite('Inv slots/a normal/inventory_slot_normal_03') },
         { alias: 'ikon/tas', src: objectIcon('c/icon_backpack') },
         { alias: 'ikon/hati', src: objectIcon('d/icon_heart') },
         { alias: 'tombol/utama', src: cozyButton('primary_normal__353x76') },
@@ -108,6 +121,16 @@ const manifest: AssetsManifest = {
           alias: 'font/italic',
           src: fontItalicUrl,
           data: { family: FONT_FAMILY, weights: ['400'], style: 'italic' },
+        },
+        {
+          alias: 'font/sans',
+          src: sansRegularUrl,
+          data: { family: TEXT_FONT_FAMILY, weights: ['400'] },
+        },
+        {
+          alias: 'font/sans-bold',
+          src: sansBoldUrl,
+          data: { family: TEXT_FONT_FAMILY, weights: ['700'] },
         },
       ],
     },
